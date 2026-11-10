@@ -1,0 +1,34 @@
+/// Keys of the values stored in the shared preferences (never sensitive data).
+class SharedPreferencesKeys {
+  SharedPreferencesKeys._();
+
+  /* Theme */
+  static const String themeMode = 'theme_mode';
+  static const String lightThemeId = 'light_theme_id';
+  static const String darkThemeId = 'dark_theme_id';
+
+  /* Vault file */
+  static const String vaultFilePath = 'vault_file_path';
+  static const String vaultFileIsExternal = 'vault_file_is_external';
+
+  /* Security */
+  static const String lockAfterBackgroundSeconds = 'lock_after_background_seconds';
+  static const String lockAfterInactivitySeconds = 'lock_after_inactivity_seconds';
+  static const String clipboardClearSeconds = 'clipboard_clear_seconds';
+  static const String biometricUnlockEnabled = 'biometric_unlock_enabled';
+  static const String screenProtectionEnabled = 'screen_protection_enabled';
+
+  /* Password generator */
+  static const String generatedPasswordLength = 'generated_password_length';
+  static const String generatedPasswordUppercase = 'generated_password_uppercase';
+  static const String generatedPasswordLowercase = 'generated_password_lowercase';
+  static const String generatedPasswordDigits = 'generated_password_digits';
+  static const String generatedPasswordSymbols = 'generated_password_symbols';
+
+  /* Synchronisation */
+  static const String syncEnabled = 'sync_enabled';
+  static const String syncVaultId = 'sync_vault_id';
+  static const String syncLastVersion = 'sync_last_version';
+  static const String syncLastAt = 'sync_last_at';
+  static const String syncHasLocalChanges = 'sync_has_local_changes';
+}

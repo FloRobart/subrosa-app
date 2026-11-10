@@ -1,0 +1,71 @@
+/// Constants of the application: defaults, limits and formats.
+class Constantes {
+  Constantes._();
+
+  /* Vault file */
+  /// The default file is named `subrosa_keepass_<creation date>.kdbx`.
+  static const String vaultFileNamePrefix = 'subrosa_keepass_';
+  static const String vaultFileNameDateFormat = 'yyyy-MM-dd_HH-mm-ss';
+  static const String vaultFileExtension = '.kdbx';
+  static const String vaultsFolderName = 'vaults';
+  static const String vaultBackupExtension = '.bak';
+  static const String vaultTemporaryExtension = '.tmp';
+  /// Folder of the private storage under %LOCALAPPDATA% on Windows.
+  static const String windowsLocalFolderName = 'SubRosa';
+  static const int maxVaultFileNameLength = 100;
+  static const String importedThemesFolderName = 'themes';
+
+  /* KeePass database */
+  static const String databaseGenerator = 'SubRosa';
+  static const String defaultDatabaseName = 'SubRosa';
+  static const String recycleBinGroupName = 'Corbeille';
+
+  /* Key derivation function defaults (Argon2id, as strong as the KeePassDX defaults) */
+  static const int defaultKdfMemoryMebibytes = 64;
+  static const int defaultKdfIterations = 3;
+  static const int defaultKdfParallelism = 2;
+  static const int defaultAesKdfRounds = 600000;
+  static const int minKdfMemoryMebibytes = 32;
+  static const int maxKdfMemoryMebibytes = 1024;
+  /// Above this memory, a phone with little RAM may fail to open the file: the user confirms.
+  static const int kdfMemoryConfirmationMebibytes = 256;
+  static const int minKdfIterations = 2;
+  static const int maxKdfIterations = 100;
+  static const int minKdfParallelism = 1;
+  static const int maxKdfParallelism = 16;
+  static const int minAesKdfRounds = 10000;
+  static const int maxAesKdfRounds = 100000000;
+
+  /* Master password */
+  static const int minMasterPasswordLength = 8;
+
+  /* Automatic lock, in seconds. 0 means "immediately" and -1 means "never" */
+  static const int lockNever = -1;
+  static const int lockImmediately = 0;
+  static const int defaultLockAfterBackgroundSeconds = 30;
+  static const List<int> lockAfterBackgroundChoicesSeconds = [0, 30, 60, 300, 900, -1];
+  static const int defaultLockAfterInactivitySeconds = 300;
+  static const List<int> lockAfterInactivityChoicesSeconds = [60, 300, 900, 1800, 3600, -1];
+
+  /* Clipboard, in seconds. 0 means "never cleared" */
+  static const int defaultClipboardClearSeconds = 30;
+  static const List<int> clipboardClearChoicesSeconds = [10, 30, 60, 120, 0];
+
+  /* Password generator */
+  static const int defaultGeneratedPasswordLength = 20;
+  static const int minGeneratedPasswordLength = 8;
+  static const int maxGeneratedPasswordLength = 64;
+  static const String lowercaseCharacters = 'abcdefghijklmnopqrstuvwxyz';
+  static const String uppercaseCharacters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  static const String digitCharacters = '0123456789';
+  static const String symbolCharacters = '!@#\$%^&*()-_=+[]{};:,.<>?/';
+
+  /* Synchronisation */
+  static const Duration syncDebounce = Duration(seconds: 5);
+  static const int maxSyncAttempts = 3;
+  static const int maxVaultSizeBytes = 32 * 1024 * 1024;
+
+  /* Autofill: KeePassDX and Keepass2Android store the Android package in the URL with this scheme */
+  static const String androidAppUrlScheme = 'androidapp://';
+  static const String androidAppCustomFieldName = 'AndroidApp';
+}

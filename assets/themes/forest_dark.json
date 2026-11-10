@@ -1,0 +1,11 @@
+{
+  "id": "forest_dark",
+  "name": "Forêt sombre",
+  "brightness": "dark",
+  "colors": {
+    "seed": "#5FB07F"
+  },
+  "shape": {
+    "borderRadius": 12
+  }
+}

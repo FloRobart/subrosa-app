@@ -1,0 +1,11 @@
+{
+  "id": "ocean_dark",
+  "name": "Océan sombre",
+  "brightness": "dark",
+  "colors": {
+    "seed": "#4FA3E0"
+  },
+  "shape": {
+    "borderRadius": 12
+  }
+}

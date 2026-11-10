@@ -1,0 +1,71 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:subrosa_app/config/constantes.dart';
+import 'package:subrosa_app/data/repositories/vault_file/vault_file_repository.dart';
+import 'package:subrosa_app/domain/models/vault/vault_file_info.dart';
+import 'package:subrosa_app/utils/vault_file_name.dart';
+
+/// Vault files kept in memory, so that the tests never touch the disk. Like the real
+/// repository, a write keeps the previous content under the backup name.
+class FakeVaultFileRepository implements VaultFileRepository {
+  final Map<String, Uint8List> files = {};
+  VaultFileInfo? configured;
+
+  @override
+  Future<VaultFileInfo?> getConfiguredFile() async => configured;
+
+  @override
+  Future<void> setConfiguredFile(VaultFileInfo file) async {
+    configured = file;
+  }
+
+  @override
+  Future<void> forgetConfiguredFile({required bool deleteFile}) async {
+    if (deleteFile && configured != null) {
+      files.remove(configured!.path);
+      files.remove(backupPathOf(configured!));
+    }
+    configured = null;
+  }
+
+  @override
+  Future<VaultFileInfo> createPrivateFile(String fileName) async {
+    final safeName = sanitizeVaultFileName(fileName);
+
+    return VaultFileInfo(path: '/memory/$safeName', name: safeName, isExternal: false);
+  }
+
+  @override
+  Future<VaultFileInfo?> pickExistingFile() async => null;
+
+  @override
+  Future<Uint8List> readBytes(VaultFileInfo file) async {
+    final bytes = files[file.path];
+    if (bytes == null) {
+      throw FileSystemException('Vault file not found', file.path);
+    }
+
+    return bytes;
+  }
+
+  @override
+  Future<void> writeBytes(VaultFileInfo file, Uint8List bytes) async {
+    final previous = files[file.path];
+    if (previous != null) {
+      files[backupPathOf(file)] = previous;
+    }
+    files[file.path] = bytes;
+  }
+
+  @override
+  Future<void> deleteBackup(VaultFileInfo file) async {
+    files.remove(backupPathOf(file));
+  }
+
+  @override
+  Future<bool> exportBytes(String fileName, Uint8List bytes) async => true;
+
+  /// Where the previous version of [file] is kept.
+  String backupPathOf(VaultFileInfo file) => '${file.path}${Constantes.vaultBackupExtension}';
+}

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The autofill plugin loads this drawable by name at runtime: the resource shrinker must keep it -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_subrosa_autofill" />

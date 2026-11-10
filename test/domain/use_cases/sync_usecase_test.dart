@@ -1,0 +1,299 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:clock/clock.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:subrosa_app/config/constantes.dart';
+import 'package:subrosa_app/data/repositories/sync/sync_repository.dart';
+import 'package:subrosa_app/data/repositories/vault_file/vault_file_repository.dart';
+import 'package:subrosa_app/data/services/kdbx/kdbx_service.dart';
+import 'package:subrosa_app/data/services/security/biometric_key_store.dart';
+import 'package:subrosa_app/data/services/sync/sync_state_notifier.dart';
+import 'package:subrosa_app/data/services/vault/vault_session_manager.dart';
+import 'package:subrosa_app/domain/models/sync/sync_exceptions.dart';
+import 'package:subrosa_app/domain/models/sync/sync_state.dart';
+import 'package:subrosa_app/domain/models/vault/entry_draft.dart';
+import 'package:subrosa_app/domain/models/vault/vault_exceptions.dart';
+import 'package:subrosa_app/domain/models/vault/vault_session.dart';
+import 'package:subrosa_app/domain/use_cases/sync/sync_usecase.dart';
+import 'package:subrosa_app/domain/use_cases/vault/entry_usecase.dart';
+import 'package:subrosa_app/domain/use_cases/vault/vault_usecase.dart';
+
+import '../../helpers/fake_services.dart';
+import '../../helpers/fake_sync_repository.dart';
+import '../../helpers/fake_vault_file_repository.dart';
+import '../../helpers/test_container.dart';
+
+void main() {
+  const masterPassword = 'correct horse battery staple';
+  late FakeSyncServer server;
+  late ProviderContainer deviceA;
+  late ProviderContainer deviceB;
+
+  setUp(() async {
+    server = FakeSyncServer();
+    deviceA = createTestContainer(server: server);
+    deviceB = createTestContainer(server: server);
+    await logInAndEnableSync(deviceA);
+    await logInAndEnableSync(deviceB);
+  });
+
+  EntryUseCase entries(ProviderContainer device) => device.read(entryUseCaseProvider);
+  SyncUseCase sync(ProviderContainer device) => device.read(syncUseCaseProvider);
+
+  /// Runs [action] at [offset] from now, so that the modification dates are ordered.
+  Future<T> at<T>(Duration offset, Future<T> Function() action) {
+    final instant = DateTime.now().toUtc().add(offset);
+    return withClock(Clock.fixed(instant), action);
+  }
+
+  EntryDraft draft(String groupUuid, {String title = 'Site', String password = 'initial'}) {
+    return EntryDraft(
+      title: title,
+      username: 'user',
+      password: password,
+      url: 'https://site.example.com',
+      notes: '',
+      groupUuid: groupUuid,
+    );
+  }
+
+  Future<String> createVaultOnA() async {
+    await deviceA.read(vaultUseCaseProvider).createVault(
+          masterPassword: masterPassword,
+          security: fastSecurity,
+        );
+    return entries(deviceA).getGroupContent(null).group.uuid;
+  }
+
+  test('merges the changes of two devices and keeps the most recent password', () async {
+    /* Device A creates the vault and sends it to the server */
+    final root = await createVaultOnA();
+    final site = await at(const Duration(hours: 1), () => entries(deviceA).createEntry(draft(root)));
+    expect(await sync(deviceA).synchronize(), SyncOutcome.created);
+    expect(server.vaults.values.single.version, 1);
+
+    /* Device B downloads the vault from the server */
+    final remote = (await sync(deviceB).listRemoteVaults()).single;
+    await sync(deviceB).adoptRemoteVault(remote, masterPassword);
+    expect(entries(deviceB).getAllEntries().single.title, 'Site');
+
+    /* Device B changes the password, then sends it: version 2 */
+    await at(const Duration(hours: 2), () {
+      return entries(deviceB).updateEntry(site.uuid, draft(root, password: 'changed on B'));
+    });
+    expect(await sync(deviceB).synchronize(), SyncOutcome.uploaded);
+    expect(server.vaults.values.single.version, 2);
+
+    /* Device A adds another account without knowing: its synchronisation merges both */
+    await at(const Duration(hours: 3), () {
+      return entries(deviceA).createEntry(draft(root, title: 'Other', password: 'other'));
+    });
+    expect(await sync(deviceA).synchronize(), SyncOutcome.merged);
+    expect(server.vaults.values.single.version, 3);
+    expect(entries(deviceA).getEntryDetails(site.uuid)!.password, 'changed on B');
+    expect(entries(deviceA).getAllEntries().map((entry) => entry.title), containsAll(['Site', 'Other']));
+
+    /* Device B gets the new account in turn */
+    expect(await sync(deviceB).synchronize(), SyncOutcome.merged);
+    expect(entries(deviceB).getAllEntries().map((entry) => entry.title), containsAll(['Site', 'Other']));
+    expect(entries(deviceB).getEntryDetails(site.uuid)!.password, 'changed on B');
+
+    /* Nothing changed since: nothing is sent */
+    expect(await sync(deviceB).synchronize(), SyncOutcome.upToDate);
+    expect(deviceB.read(syncStateProvider).status, SyncStatus.idle);
+  });
+
+  test('a password changed on both devices keeps the most recent change', () async {
+    final root = await createVaultOnA();
+    final site = await at(const Duration(hours: 1), () => entries(deviceA).createEntry(draft(root)));
+    await sync(deviceA).synchronize();
+    await sync(deviceB).adoptRemoteVault((await sync(deviceB).listRemoteVaults()).single, masterPassword);
+
+    /* A changes first, B changes later, A sends first */
+    await at(const Duration(hours: 2), () {
+      return entries(deviceA).updateEntry(site.uuid, draft(root, password: 'older change on A'));
+    });
+    await at(const Duration(hours: 3), () {
+      return entries(deviceB).updateEntry(site.uuid, draft(root, password: 'newer change on B'));
+    });
+    expect(await sync(deviceA).synchronize(), SyncOutcome.uploaded);
+    expect(await sync(deviceB).synchronize(), SyncOutcome.merged);
+    expect(await sync(deviceA).synchronize(), SyncOutcome.merged);
+
+    expect(entries(deviceA).getEntryDetails(site.uuid)!.password, 'newer change on B');
+    expect(entries(deviceB).getEntryDetails(site.uuid)!.password, 'newer change on B');
+  });
+
+  test('refuses a server that went back to an older version', () async {
+    final root = await createVaultOnA();
+    final site = await at(const Duration(hours: 1), () => entries(deviceA).createEntry(draft(root)));
+    await sync(deviceA).synchronize();
+    await at(const Duration(hours: 2), () {
+      return entries(deviceA).updateEntry(site.uuid, draft(root, password: 'changed'));
+    });
+    expect(await sync(deviceA).synchronize(), SyncOutcome.uploaded);
+    expect(server.vaults.values.single.version, 2);
+
+    /* The server is restored from an old backup, or an old file is replayed */
+    server.vaults.values.single.version = 1;
+
+    expect(await sync(deviceA).synchronize(), SyncOutcome.skipped);
+    final state = deviceA.read(syncStateProvider);
+    expect(state.status, SyncStatus.error);
+    expect(state.errorMessage, contains('plus ancienne'));
+  });
+
+  test('reports an error instead of staying on syncing when the remote file is damaged', () async {
+    final root = await createVaultOnA();
+    await at(const Duration(hours: 1), () => entries(deviceA).createEntry(draft(root)));
+    await sync(deviceA).synchronize();
+    await sync(deviceB).adoptRemoteVault((await sync(deviceB).listRemoteVaults()).single, masterPassword);
+
+    final stored = server.vaults.values.single;
+    stored.bytes = Uint8List.fromList(List.filled(64, 1));
+    stored.version++;
+
+    expect(await sync(deviceB).synchronize(), SyncOutcome.skipped);
+    final state = deviceB.read(syncStateProvider);
+    expect(state.status, SyncStatus.error);
+    expect(state.errorMessage, contains('illisible'));
+  });
+
+  test('refuses a remote file larger than the accepted size', () async {
+    final root = await createVaultOnA();
+    await at(const Duration(hours: 1), () => entries(deviceA).createEntry(draft(root)));
+    await sync(deviceA).synchronize();
+    await sync(deviceB).adoptRemoteVault((await sync(deviceB).listRemoteVaults()).single, masterPassword);
+
+    final stored = server.vaults.values.single;
+    stored.bytes = Uint8List(Constantes.maxVaultSizeBytes + 1);
+    stored.version++;
+
+    expect(await sync(deviceB).synchronize(), SyncOutcome.skipped);
+    final state = deviceB.read(syncStateProvider);
+    expect(state.status, SyncStatus.error);
+    expect(state.errorMessage, contains('taille'));
+  });
+
+  test('a change saved during the upload stays pending and is sent next', () async {
+    final root = await createVaultOnA();
+    final site = await at(const Duration(hours: 1), () => entries(deviceA).createEntry(draft(root)));
+    await sync(deviceA).synchronize();
+    await at(const Duration(hours: 2), () {
+      return entries(deviceA).updateEntry(site.uuid, draft(root, password: 'first change'));
+    });
+
+    /* The upload of the first change is held on the network while a second change is saved */
+    server.uploadGate = Completer<void>();
+    final upload = sync(deviceA).synchronize();
+    await pumpEventQueue();
+    await at(const Duration(hours: 3), () {
+      return entries(deviceA).createEntry(draft(root, title: 'Saved meanwhile'));
+    });
+    server.uploadGate!.complete();
+    expect(await upload, SyncOutcome.uploaded);
+
+    final metadata = await deviceA.read(syncRepositoryProvider).getMetadata();
+    expect(metadata.hasLocalChanges, isTrue, reason: 'the second change is not on the server');
+    server.uploadGate = null;
+    expect(await sync(deviceA).synchronize(), SyncOutcome.uploaded);
+
+    await sync(deviceB).adoptRemoteVault((await sync(deviceB).listRemoteVaults()).single, masterPassword);
+    expect(entries(deviceB).getAllEntries().map((entry) => entry.title), containsAll(['Site', 'Saved meanwhile']));
+  });
+
+  group('Different master passwords', () {
+    const passwordB = 'password chosen on B';
+
+    Future<void> shareVaultAndChangePasswordOnB() async {
+      final root = await createVaultOnA();
+      await at(const Duration(hours: 1), () => entries(deviceA).createEntry(draft(root)));
+      await sync(deviceA).synchronize();
+      await sync(deviceB).adoptRemoteVault((await sync(deviceB).listRemoteVaults()).single, masterPassword);
+
+      await at(const Duration(hours: 2), () {
+        return deviceB.read(vaultUseCaseProvider).changeMasterPassword(
+              currentPassword: masterPassword,
+              newPassword: passwordB,
+            );
+      });
+      expect(await sync(deviceB).synchronize(), SyncOutcome.uploaded);
+    }
+
+    Future<void> expectOpensWith(ProviderContainer device, String password, {required String not}) async {
+      final vault = device.read(vaultUseCaseProvider);
+      await vault.lock();
+      await expectLater(vault.unlock(not), throwsA(isA<InvalidMasterPasswordException>()));
+      await vault.unlock(password);
+      expect(device.read(vaultSessionProvider).status, VaultStatus.unlocked);
+    }
+
+    test('asks the remote password, then which password to keep', () async {
+      await shareVaultAndChangePasswordOnB();
+
+      await expectLater(sync(deviceA).synchronize(), throwsA(isA<SyncRemotePasswordException>()));
+      expect(deviceA.read(syncStateProvider).status, SyncStatus.needsRemotePassword);
+
+      await expectLater(
+        sync(deviceA).synchronize(remotePassword: passwordB),
+        throwsA(isA<SyncPasswordChoiceException>().having((e) => e.remoteKeyIsNewer, 'remoteKeyIsNewer', isTrue)),
+      );
+      expect(deviceA.read(syncStateProvider).status, SyncStatus.needsRemotePassword);
+    });
+
+    test('adopting the remote password refreshes the file, the backup and the biometric key', () async {
+      await shareVaultAndChangePasswordOnB();
+      await deviceA.read(vaultUseCaseProvider).enableBiometricUnlock();
+      final keyStore = deviceA.read(biometricKeyStoreProvider) as FakeBiometricKeyStore;
+      final files = deviceA.read(vaultFileRepositoryProvider) as FakeVaultFileRepository;
+      final file = deviceA.read(vaultSessionProvider).file!;
+
+      final outcome = await sync(deviceA).synchronize(remotePassword: passwordB, keepRemotePassword: true);
+      expect(outcome, SyncOutcome.merged);
+
+      expect(keyStore.storedKey, KdbxService.buildCredentials(passwordB).getHash());
+      expect(files.files, isNot(contains(files.backupPathOf(file))));
+      await expectOpensWith(deviceA, passwordB, not: masterPassword);
+
+      /* B keeps working with its own password, the server file opens with it */
+      expect(await sync(deviceB).synchronize(), SyncOutcome.merged);
+      await expectOpensWith(deviceB, passwordB, not: masterPassword);
+    });
+
+    test('keeping the local password makes the other device adopt it', () async {
+      await shareVaultAndChangePasswordOnB();
+
+      final outcome = await at(const Duration(hours: 3), () {
+        return sync(deviceA).synchronize(remotePassword: passwordB, keepRemotePassword: false);
+      });
+      expect(outcome, SyncOutcome.merged);
+      await expectOpensWith(deviceA, masterPassword, not: passwordB);
+
+      /* B now sees a file protected by the password of A, changed more recently */
+      await expectLater(sync(deviceB).synchronize(), throwsA(isA<SyncRemotePasswordException>()));
+      await expectLater(
+        sync(deviceB).synchronize(remotePassword: masterPassword),
+        throwsA(isA<SyncPasswordChoiceException>().having((e) => e.remoteKeyIsNewer, 'remoteKeyIsNewer', isTrue)),
+      );
+      expect(
+        await sync(deviceB).synchronize(remotePassword: masterPassword, keepRemotePassword: true),
+        SyncOutcome.merged,
+      );
+      await expectOpensWith(deviceB, masterPassword, not: passwordB);
+    });
+  });
+
+  test('skips the synchronisation when it is disabled', () async {
+    final offlineDevice = createTestContainer(server: server);
+    await offlineDevice.read(vaultUseCaseProvider).createVault(
+          masterPassword: masterPassword,
+          security: fastSecurity,
+        );
+
+    expect(await sync(offlineDevice).synchronize(), SyncOutcome.skipped);
+    expect(server.vaults, isEmpty);
+    expect(offlineDevice.read(syncStateProvider).status, SyncStatus.disabled);
+  });
+}

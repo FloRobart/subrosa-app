@@ -1,0 +1,11 @@
+{
+  "id": "ocean_light",
+  "name": "Océan clair",
+  "brightness": "light",
+  "colors": {
+    "seed": "#1E6FA8"
+  },
+  "shape": {
+    "borderRadius": 12
+  }
+}

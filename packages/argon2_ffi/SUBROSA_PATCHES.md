@@ -1,0 +1,52 @@
+# argon2_ffi (vendored copy)
+
+This folder is a copy of the `argon2_ffi` Flutter plugin of AuthPass, version 1.0.0+2,
+taken from pub.dev (https://pub.dev/packages/argon2_ffi, sources at
+https://github.com/authpass/argon2_ffi) on 2026-11-10.
+The plugin is distributed under the MIT licence (see `LICENSE`). The reference
+implementation of Argon2 bundled in `ios/Classes/argon2src/` (and its copy in
+`macos/Classes/argon2src/`) is a copy of https://github.com/P-H-C/phc-winner-argon2
+(commit named in `ios/Classes/argon2src/README.txt`), released under CC0 1.0 or
+Apache 2.0 at the user's choice.
+
+The copy lives inside the SubRosa repository because the published plugin derives a
+**wrong key for Argon2id**: its C glue (`hp_argon2_hash` in `ios/Classes/argon2_ffi.c`,
+compiled for Android, iOS, Linux and Windows) only dispatched Argon2d (type 0) and
+Argon2i (type 1) and ignored the requested version. For Argon2id (type 2, the default of
+SubRosa, KeePassXC 2.7+ and KeePassDX) it returned the content of an uninitialised buffer,
+so a vault saved with the native library on a real device could not be opened by any other
+KeePass client, nor by SubRosa with the pure Dart implementation.
+
+The Dart side of the plugin (`argon2_ffi_base`) is unchanged and still comes from pub.dev.
+The plugin name and the native library name (`libargon2_ffi.so`, `argon2_ffi_plugin`) are
+unchanged too, so that `argon2_ffi_base` keeps loading it.
+
+## Removed files
+
+- `example/` (demo application)
+- `argon2_ffi.iml` (IDE file)
+- `test/argon2_ffi_test.dart` (empty placeholder test)
+
+## Patches
+
+1. `ios/Classes/argon2_ffi.c` and its macOS copy `macos/Classes/argon2_ffi.c`:
+   `hp_argon2_hash` calls `argon2_hash` of the reference implementation with the
+   requested type and version instead of the `if (type == 0) ... else if (type == 1) ...`
+   dispatch. The return code is checked: on any error (unknown type, bad parameters,
+   allocation failure) the buffer is freed and `NULL` is returned, so that the Dart side
+   (`toDartString()` of `package:ffi`) raises an exception instead of using garbage.
+   The debug prints are kept as they were (they are compiled out).
+2. `pubspec.yaml`: `publish_to: none`, version `1.0.0+2-subrosa.1`.
+
+Defence in depth: independently of this patch, SubRosa only uses the native library after
+a self-test comparing its Argon2d and Argon2id hashes with the pure Dart implementation
+(`lib/data/services/kdbx/native_argon2_self_test.dart`); on a mismatch it falls back to
+the Dart implementation.
+
+## Upgrading
+
+Download the new upstream version, apply the patches above again (unless upstream has
+fixed `hp_argon2_hash`), keep `ios/Classes/` and `macos/Classes/` in sync, rebuild the
+native library and check it against the pure Dart implementation for Argon2d and Argon2id
+(the tests of `lib/data/services/kdbx/` and of `packages/kdbx` exercise both), then run
+the tests of SubRosa.

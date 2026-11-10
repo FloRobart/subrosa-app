@@ -1,0 +1,71 @@
+import 'package:subrosa_app/domain/models/sync/remote_vault.dart';
+
+/// The server holds a version the device has not seen: [currentVault] describes it.
+class SyncConflictException implements Exception {
+  const SyncConflictException(this.currentVault);
+
+  final RemoteVault currentVault;
+}
+
+/// The server cannot be reached.
+class SyncOfflineException implements Exception {
+  const SyncOfflineException();
+}
+
+/// The user has no FlorAccess account open on this device.
+class SyncNotLoggedInException implements Exception {
+  const SyncNotLoggedInException();
+}
+
+/// The remote file is protected by another master password than the local one.
+class SyncRemotePasswordException implements Exception {
+  const SyncRemotePasswordException();
+}
+
+/// The remote file does not come from the same database as the local one.
+class SyncUnrelatedVaultException implements Exception {
+  const SyncUnrelatedVaultException();
+}
+
+/// The server returned a version older than the one this device already synchronised:
+/// either the server was restored from a backup, or someone is replaying an old file.
+/// Nothing is merged until the user checks the server and links the vault again.
+class SyncRollbackException implements Exception {
+  const SyncRollbackException({required this.remoteVersion, required this.lastVersion});
+
+  final int remoteVersion;
+  final int lastVersion;
+}
+
+/// The remote file is larger than what the application accepts to decrypt.
+class SyncRemoteFileTooLargeException implements Exception {
+  const SyncRemoteFileTooLargeException(this.maxBytes);
+
+  final int maxBytes;
+}
+
+/// The server answered an error.
+class SyncServerException implements Exception {
+  const SyncServerException(this.statusCode, this.message);
+
+  final int? statusCode;
+  final String message;
+
+  @override
+  String toString() => 'SyncServerException($statusCode, $message)';
+}
+
+/// The remote file and the local one have different master passwords and both are
+/// known: the user chooses which one the merged vault keeps. [remoteKeyIsNewer] says
+/// which password was changed most recently, proposed by default.
+class SyncPasswordChoiceException implements Exception {
+  const SyncPasswordChoiceException({
+    required this.remoteKeyIsNewer,
+    this.remoteKeyChangedAt,
+    this.localKeyChangedAt,
+  });
+
+  final bool remoteKeyIsNewer;
+  final DateTime? remoteKeyChangedAt;
+  final DateTime? localKeyChangedAt;
+}

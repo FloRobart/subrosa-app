@@ -1,0 +1,222 @@
+# SubRosa
+
+SubRosa est un gestionnaire de mots de passe simple et sécurisé, compatible avec le format **KeePass** (`.kdbx`). Il est pensé pour quelqu'un qui n'y connaît rien en informatique : un mot de passe principal, des comptes, des dossiers, et c'est tout. Le fichier KeePass produit s'ouvre aussi dans KeePassDX, KeePassXC ou KeePass.
+
+# Table des matières
+
+<details>
+<summary>Expand contents</summary>
+
+- [SubRosa](#subrosa)
+- [Table des matières](#table-des-matières)
+- [Présentation](#présentation)
+- [Fonctionnalités](#fonctionnalités)
+- [Sécurité](#sécurité)
+- [Technologies utilisées](#technologies-utilisées)
+- [Installation](#installation)
+  - [Prérequis](#prérequis)
+  - [Configuration des environnements](#configuration-des-environnements)
+  - [Lancer en développement](#lancer-en-développement)
+  - [Compiler](#compiler)
+- [Architecture](#architecture)
+- [Thèmes](#thèmes)
+- [Synchronisation](#synchronisation)
+- [Remplissage automatique (Android)](#remplissage-automatique-android)
+- [Auteur](#auteur)
+- [Report de bug et suggestions](#report-de-bug-et-suggestions)
+- [License](#license)
+
+</details>
+
+# Présentation
+
+SubRosa garde les comptes (identifiant, mot de passe, site, notes et champs supplémentaires) dans un fichier chiffré au format KeePass 4. Par défaut, le fichier est nommé `subrosa_keepass_<date de création>.kdbx` et rangé dans le stockage privé de l'application, inaccessible aux autres applications et exclu des sauvegardes Android. L'utilisateur peut aussi ouvrir un fichier KeePass existant.
+
+Android est la cible principale, Linux et Windows sont également supportés.
+
+# Fonctionnalités
+
+- [x] Création d'un coffre protégé par un mot de passe principal (indicateur de robustesse fondé sur la longueur et le nombre de caractères distincts)
+- [x] Ouverture d'un fichier KeePass existant (copie dans le stockage privé sur téléphone, utilisation en place sur ordinateur)
+- [x] Comptes : ajout, modification, suppression (corbeille KeePass), champs supplémentaires, notes
+- [x] Dossiers : création, renommage, suppression, fil d'Ariane
+- [x] Recherche par nom, identifiant ou site
+- [x] Générateur de mots de passe (longueur, majuscules, chiffres, symboles)
+- [x] Copie du mot de passe effacée automatiquement du presse-papiers
+- [x] Verrouillage automatique (arrière-plan, inactivité) et déverrouillage biométrique
+- [x] Thèmes clair / sombre / système, et thèmes personnalisés au format JSON
+- [x] Options avancées de KeePass (fonction de dérivation de clé, chiffrement)
+- [x] Export d'une copie du fichier, changement du mot de passe principal
+- [x] Remplissage automatique des autres applications et navigateurs (Android 10+), avec comparaison des sites par la Public Suffix List
+- [x] Compte optionnel (FlorAccess) et synchronisation optionnelle avec `subrosa-api`
+- [ ] TOTP (volontairement hors périmètre)
+
+# Sécurité
+
+- **Format** : KeePass 4, chiffrement AES-256 (ou ChaCha20), flux interne ChaCha20, compression gzip.
+- **Dérivation de clé** : Argon2id par défaut (64 Mio, 3 itérations, parallélisme 2), au moins aussi robuste que les réglages par défaut de KeePassDX. Argon2d et AES-KDF restent disponibles pour les fichiers existants. L'implémentation native d'Argon2 (plugin `argon2_ffi`) est utilisée dès qu'elle est disponible et vérifiée (voir ci-dessous), et la dérivation tourne dans un isolate pour ne pas figer l'interface.
+- **Moteur KeePass** : copie du paquet `kdbx` d'AuthPass dans `packages/kdbx`, avec un correctif pour les fichiers Argon2id (voir `packages/kdbx/SUBROSA_PATCHES.md`).
+- **Argon2 natif** : le plugin `argon2_ffi` est lui aussi vendorisé, dans `packages/argon2_ffi` (voir `packages/argon2_ffi/SUBROSA_PATCHES.md`). La version publiée (1.0.0+2) ne gère que Argon2d et Argon2i dans son code C : pour Argon2id, elle renvoyait le contenu d'un tampon non initialisé, c'est-à-dire une clé fausse et un coffre illisible par les autres clients KeePass. Le correctif passe par la fonction `argon2_hash` de l'implémentation de référence (type et version respectés) et renvoie une erreur plutôt qu'une clé fausse. Par prudence, l'application vérifie aussi au démarrage que la bibliothèque native calcule les mêmes empreintes Argon2d et Argon2id que l'implémentation Dart pure ; sinon elle utilise cette dernière.
+- **Mémoire** : les mots de passe sont gardés chiffrés en mémoire (`ProtectedValue`). Au verrouillage, la clé dérivée, les valeurs protégées des comptes et le matériel de clé des identifiants sont remplis de zéros avant d'être abandonnés. Le verrouillage en arrière-plan part d'un minuteur dès la mise en pause : le coffre ne reste pas déchiffré en mémoire tant que l'application n'est pas revenue au premier plan.
+- **Stockage** : fichier dans le stockage privé de l'application, `allowBackup="false"`, écriture atomique avec sauvegarde de la version précédente (`.bak`). Les écritures d'un même fichier sont sérialisées (un verrou par fichier, un nom de fichier temporaire unique à chaque écriture) et le fichier n'est marqué enregistré qu'une fois l'écriture terminée. Cette sauvegarde est supprimée après un changement de mot de passe principal ou de paramètres de dérivation, pour ne laisser aucune copie ouvrable avec l'ancien secret. Les noms de fichiers venant de l'extérieur (sélecteur de fichiers, serveur) sont assainis avant d'être écrits dans le stockage privé. Sur Linux et macOS, le dossier et les fichiers sont lisibles par leur propriétaire seulement (0700/0600) ; sur Windows, le coffre est rangé sous `%LOCALAPPDATA%` (profil local, non itinérant) ; un fichier externe qui est un lien symbolique est écrit à sa cible, le lien est conservé. La copie temporaire laissée par le sélecteur de fichiers après un import est supprimée.
+- **Mot de passe redemandé** : exporter une copie du fichier, changer les paramètres de dérivation et désactiver le déverrouillage biométrique demandent de ressaisir le mot de passe principal. Les paramètres Argon2 ne descendent pas sous 32 Mio et 2 itérations, et une mémoire au-delà de 256 Mio demande une confirmation (un téléphone avec peu de mémoire ne pourrait plus ouvrir le fichier).
+- **Biométrie** : sur Android, la clé composite du coffre est chiffrée par une clé du Keystore qui n'est utilisable qu'après une biométrie forte (classe 3) ; c'est le système qui affiche l'invite, l'application ne peut pas lire la valeur sans elle, et la clé devient inutilisable si les empreintes enrôlées changent (le déverrouillage biométrique se désactive alors, à réactiver après ouverture par mot de passe). Sur Windows et Linux, le stockage sécurisé de la plateforme (DPAPI, service de secrets) ne peut pas être lié à la biométrie : l'authentification est demandée avant la lecture.
+- **Écran** : captures d'écran interdites et application masquée dans les applications récentes (Android, désactivable).
+- **Presse-papiers** : le secret copié est marqué sensible (Android 13+) puis effacé après le délai choisi.
+- **Serveur** : la synchronisation n'envoie que le fichier chiffré. Le serveur ne connaît jamais le mot de passe principal. L'application se méfie aussi du serveur : taille du fichier téléchargé plafonnée (32 Mio), paramètres de dérivation lus dans l'en-tête bornés avant tout calcul, version du coffre qui ne peut que croître (un retour à une version plus ancienne est refusé), fichier d'un autre coffre refusé, aucune redirection HTTP suivie (le jeton n'est jamais renvoyé vers un autre hôte), et une version release refuse de démarrer si `AUTH_URL` ou `SYNC_URL` n'est pas en `https`. Les octets envoyés viennent toujours d'un enregistrement frais du coffre ouvert : une modification enregistrée pendant un envoi reste marquée « à envoyer » et déclenche une nouvelle synchronisation. Quand le fichier du serveur et celui de l'appareil ont deux mots de passe principaux différents, l'application fusionne les comptes puis demande lequel conserver (celui changé le plus récemment est proposé) ; la clé biométrique et la sauvegarde `.bak` suivent ce choix.
+- **Compte** : le jeton de connexion en attente et l'adresse email sont dans le stockage sécurisé de la plateforme, jamais dans les préférences en clair ; un jeton de connexion non confirmé est oublié au démarrage suivant.
+- **Journaux** : une version release n'écrit rien dans le journal système (les journaux de l'application ne sont actifs qu'en debug).
+- **Remplissage automatique** : le site annoncé par une application n'est cru que s'il vient d'un navigateur ou si Android a vérifié que l'application possède ce site ; sinon seuls les comptes liés à l'application elle-même sont proposés. Deux sites sont considérés identiques quand ils partagent le même domaine enregistrable selon la Public Suffix List (`assets/public_suffix_list.dat`) : `alice.github.io` et `bob.github.io` sont deux sites différents.
+
+# Technologies utilisées
+
+Même stack technique qu'[Econoris](https://github.com/FloRobart/econoris-app) :
+
+- [Flutter](https://flutter.dev/) 3.44 / Dart 3.12
+- [flutter_riverpod](https://pub.dev/packages/flutter_riverpod) (état), [go_router](https://pub.dev/packages/go_router) (navigation), [dio](https://pub.dev/packages/dio) (HTTP), [freezed](https://pub.dev/packages/freezed) et [json_serializable](https://pub.dev/packages/json_serializable) (modèles)
+- [kdbx](https://github.com/authpass/kdbx.dart) + [argon2_ffi](https://pub.dev/packages/argon2_ffi) (format KeePass)
+- [flutter_secure_storage](https://pub.dev/packages/flutter_secure_storage), [local_auth](https://pub.dev/packages/local_auth), [file_picker](https://pub.dev/packages/file_picker), [path_provider](https://pub.dev/packages/path_provider)
+- [flutter_autofill_service](https://pub.dev/packages/flutter_autofill_service) (remplissage automatique Android)
+
+# Installation
+
+## Prérequis
+
+- Flutter 3.44.0 (version fixée dans `pubspec.yaml`)
+- Android : SDK Android, NDK et CMake (compilation native d'Argon2), `minSdk` 29
+- Linux : `clang`, `cmake`, `ninja-build`, `pkg-config`, `libgtk-3-dev`, `libsecret-1-dev`
+- Windows : Visual Studio avec le workload « Desktop development with C++ »
+
+## Configuration des environnements
+
+L'application charge la configuration dans cet ordre de priorité :
+
+1. Fichier `.env` embarqué comme asset et chargé par `flutter_dotenv` (le fichier doit exister au moment de la compilation : copiez `.env.example` vers `.env`, il est ignoré par git)
+2. Valeurs de compilation via `--dart-define` (`--dart-define-from-file=.env`)
+3. Valeurs de fallback dans le code (`lib/config/app_config.dart`)
+
+Une version release refuse de démarrer si `AUTH_URL` ou `SYNC_URL` n'est pas une URL `https`.
+
+Variables supportées (voir `.env.example`) :
+
+- `APP_NAME`
+- `AUTH_URL` : serveur d'authentification FlorAccess
+- `SYNC_URL` : serveur de synchronisation `subrosa-api`
+- `LOCALIZATION`
+
+## Lancer en développement
+
+```bash
+flutter pub get
+```
+
+```bash
+dart run build_runner build
+```
+
+```bash
+cp .env.example .env
+```
+
+```bash
+flutter run --dart-define-from-file=.env
+```
+
+Les tests et l'analyse statique :
+
+```bash
+flutter analyze
+```
+
+```bash
+flutter test
+```
+
+Les tests du paquet KeePass vendorisé :
+
+```bash
+cd packages/kdbx && dart pub get && dart test
+```
+
+## Compiler
+
+```bash
+flutter build apk --dart-define-from-file=.env
+```
+
+```bash
+flutter build linux --dart-define-from-file=.env
+```
+
+```bash
+flutter build windows --dart-define-from-file=.env
+```
+
+Les icônes sont générées à partir de `assets/icons/` avec `scripts/generate_icons_from_assets.sh`.
+
+# Architecture
+
+```
+lib/
+├── config/            ← configuration, constantes, clés de stockage
+├── data/
+│   ├── models/        ← DTO de l'API et conversions kdbx <-> domaine
+│   ├── repositories/  ← fichier du coffre, préférences, thèmes, auth, synchronisation
+│   └── services/      ← kdbx (Argon2 en isolate), session du coffre, sécurité, API, autofill
+├── domain/
+│   ├── models/        ← modèles immuables (freezed)
+│   └── use_cases/     ← coffre, comptes, dossiers, paramètres, thèmes, auth, sync, autofill
+├── routing/           ← routes et redirections selon l'état du coffre
+└── ui/                ← écrans (widgets + view_models) et éléments partagés (ui/core)
+packages/kdbx/         ← moteur KeePass vendorisé (GPL-3.0)
+android/               ← MainActivity, AutofillActivity, canal natif (protection d'écran, presse-papiers)
+```
+
+Chaque modification d'un compte ou d'un dossier est enregistrée immédiatement dans le fichier, puis synchronisée quelques secondes plus tard si la synchronisation est activée.
+
+# Thèmes
+
+Les thèmes sont des fichiers JSON (`assets/themes/`). L'utilisateur peut importer le sien depuis « Paramètres > Thème ». Un exemple commenté se trouve dans `assets/themes/example_custom_theme.json` :
+
+```json
+{
+  "id": "mon_theme_sombre",
+  "name": "Mon thème sombre",
+  "brightness": "dark",
+  "colors": { "seed": "#7C4DFF", "primary": "#B39DFF", "secondary": "#64DDBB", "surface": "#15131F", "error": "#FF6B6B" },
+  "shape": { "borderRadius": 16 },
+  "typography": { "fontFamily": "Roboto" }
+}
+```
+
+Seule la couleur `seed` est obligatoire : les autres couleurs sont dérivées de la graine (Material 3) sauf si elles sont données. `brightness` vaut `light` ou `dark`.
+
+# Synchronisation
+
+La synchronisation est optionnelle et passe par un compte FlorAccess et le serveur [`subrosa-api`](../subrosa-api).
+
+1. Après chaque modification, le fichier chiffré est envoyé au serveur avec la version qu'il connaissait (`If-Match`).
+2. Si un autre appareil a envoyé une version entre-temps, le serveur refuse (`409`) : l'application télécharge le fichier du serveur, l'ouvre avec le mot de passe principal et le **fusionne compte par compte** (règles de synchronisation de KeePass) : pour chaque compte, la version la plus récente gagne et l'autre est conservée dans son historique. Les comptes créés d'un côté ou de l'autre sont tous gardés. Aucun mot de passe récent n'est écrasé par un fichier plus ancien.
+3. Le résultat fusionné est enregistré localement et renvoyé au serveur.
+
+Sur un nouvel appareil, « Compte et synchronisation > Coffres sur le serveur > Utiliser sur cet appareil » télécharge le coffre. Si le fichier du serveur a un autre mot de passe principal, l'application le demande.
+
+# Remplissage automatique (Android)
+
+Activez SubRosa dans « Paramètres > Remplissage automatique » (ou dans les réglages Android). Sur un formulaire de connexion, Android propose « Remplir avec SubRosa » : après déverrouillage, SubRosa propose les comptes dont le site correspond (ou dont l'application correspond, via une adresse `androidapp://<package>` ou un champ `AndroidApp`, comme KeePassDX). Les identifiants saisis dans une autre application peuvent être enregistrés comme nouveau compte.
+
+Par prudence, SubRosa signale les sites qu'Android n'a pas pu vérifier.
+
+# Auteur
+
+SubRosa est un projet open-source développé uniquement par [Floris Robart](https://florobart.github.io/)
+
+# Report de bug et suggestions
+
+Si vous découvrez une erreur, quelle qu'elle soit, cela peut être une faute de frappe ou d'orthographe, une erreur de conception, un bug qui empêche le bon fonctionnement de l'application, ou tout autre problème, merci de me le signaler par email à l'adresse [florobart.github@gmail.com](mailto:florobart.github@gmail.com). Toutes les erreurs, quelle que soit leur nature ou leur importance, seront traitées le plus rapidement possible.
+
+Si vous avez une **suggestion**, une **idée**, une **amélioration**, ou une **demande de fonctionnalité**, merci de me la communiquer par email à l'adresse [florobart.github@gmail.com](mailto:florobart.github@gmail.com). Toutes les suggestions, quelle que soit leur nature ou leur importance, seront étudiées et prises en compte dans la mesure du possible.
+
+# License
+
+SubRosa est un projet open-source sous licence [GNU General Public License v3.0](https://opensource.org/licenses/GPL-3.0).

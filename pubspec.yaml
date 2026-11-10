@@ -1,0 +1,117 @@
+name: subrosa_app
+description: "SubRosa, un client KeePass simple et sécurisé."
+# The following line prevents the package from being accidentally published to
+# pub.dev using `flutter pub publish`. This is preferred for private packages.
+publish_to: 'none' # Remove this line if you wish to publish to pub.dev
+
+# The following defines the version and build number for your application.
+# A version number is three numbers separated by dots, like 1.2.43
+# followed by an optional build number separated by a +.
+# In Android, build-name is used as versionName while build-number used as versionCode.
+version: 0.1.0+1
+
+environment:
+  sdk: 3.12.0
+  flutter: 3.44.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+
+  # Same technical stack as Econoris: state, routing, HTTP, immutable models
+  flutter_riverpod: 3.5.0
+  go_router: 18.1.3
+  dio: 5.11.1
+  freezed_annotation: 3.1.0
+  json_annotation: 4.12.0
+  shared_preferences: 2.5.6
+  flutter_dotenv: 6.0.1
+  intl: 0.20.2
+  package_info_plus: 10.2.2
+
+  # KeePass format: vendored copy of kdbx.dart (see packages/kdbx/SUBROSA_PATCHES.md)
+  # and the native Argon2 implementation it uses for the key derivation
+  kdbx:
+    path: packages/kdbx
+  # Vendored too: the published plugin ignores Argon2id (see packages/argon2_ffi/SUBROSA_PATCHES.md)
+  argon2_ffi:
+    path: packages/argon2_ffi
+  argon2_ffi_base: 1.1.1
+
+  # Storage and security
+  flutter_secure_storage: 10.3.4
+  local_auth: 2.3.0
+  path_provider: 2.1.6
+  file_picker: 13.3.2
+  path: 1.9.1
+
+  # Autofill of other applications and browsers (Android only)
+  flutter_autofill_service: 0.23.0
+
+  # Utilities
+  uuid: 4.6.0
+  crypto: 3.0.8
+  collection: 1.19.1
+  url_launcher: 6.3.3
+  logging: 1.3.0
+  # Current time of the models, replaced by a fixed clock in the tests
+  clock: 1.1.2
+  # One lock per vault file: two writes of the same file never overlap
+  synchronized: 3.6.1+1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  build_runner: 2.15.1
+  freezed: 3.2.5
+  json_serializable: 6.15.2
+  flutter_launcher_icons: 0.14.4
+
+  # The "flutter_lints" package below contains a set of recommended lints to
+  # encourage good coding practices. The lint set provided by the package is
+  # activated in the `analysis_options.yaml` file located at the root of your
+  # package. See that file for information about deactivating specific lint
+  # rules and activating additional ones.
+  flutter_lints: 6.0.0
+
+# The following section is specific to Flutter packages.
+flutter:
+
+  # The following line ensures that the Material Icons font is
+  # included with your application, so that you can use the icons in
+  # the material Icons class.
+  uses-material-design: true
+
+  assets:
+    - assets/
+    - assets/icons/
+    - assets/themes/
+    # Runtime configuration read by AppConfig (copy .env.example to .env before building)
+    - .env
+
+  # Roboto is the default font of Flutter. Embedded so that the desktop builds
+  # (Linux, Windows) render exactly like Android instead of a system font.
+  # Bold also renders the 600 and 800 weights.
+  fonts:
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/Roboto-Regular.ttf
+        - asset: assets/fonts/Roboto-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Roboto-Bold.ttf
+          weight: 700
+
+flutter_launcher_icons:
+  android: true
+  windows:
+    generate: true
+  linux:
+    generate: true
+
+  image_path: "assets/icons/icon-1024.png"
+
+  adaptive_icon_background: "#B23A5E"
+  adaptive_icon_foreground: "assets/icons/icon_foreground_transparent.png"

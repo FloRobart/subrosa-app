@@ -1,0 +1,214 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:subrosa_app/domain/models/settings/app_settings.dart';
+import 'package:subrosa_app/domain/models/sync/sync_exceptions.dart';
+import 'package:subrosa_app/domain/models/sync/sync_state.dart';
+import 'package:subrosa_app/domain/use_cases/sync/sync_usecase.dart';
+import 'package:subrosa_app/data/services/sync/sync_state_notifier.dart';
+import 'package:subrosa_app/ui/account/view_models/account_viewmodel.dart';
+import 'package:subrosa_app/ui/account/widgets/password_choice_dialog.dart';
+import 'package:subrosa_app/ui/core/settings/app_settings_controller.dart';
+import 'package:subrosa_app/ui/core/themes/theme.dart';
+import 'package:subrosa_app/ui/core/ui/utils/format_date.dart';
+import 'package:subrosa_app/ui/core/ui/widgets/app_dialogs.dart';
+import 'package:subrosa_app/ui/core/ui/widgets/card_container.dart';
+import 'package:subrosa_app/ui/core/ui/widgets/section_title.dart';
+
+/// State of the synchronisation of the open vault, with the manual actions.
+class SyncStatusCard extends ConsumerWidget {
+  const SyncStatusCard({super.key});
+
+  String _statusLabel(SyncState state) {
+    switch (state.status) {
+      case SyncStatus.disabled:
+        return 'Désactivée';
+      case SyncStatus.idle:
+        return state.hasLocalChanges ? 'Modifications à envoyer' : 'À jour';
+      case SyncStatus.syncing:
+        return 'Synchronisation en cours…';
+      case SyncStatus.offline:
+        return 'Serveur injoignable, nouvel essai à la prochaine modification';
+      case SyncStatus.needsRemotePassword:
+        return 'Le fichier du serveur a un autre mot de passe principal';
+      case SyncStatus.error:
+        return state.errorMessage ?? 'Erreur';
+    }
+  }
+
+  Color _statusColor(SyncStatus status) {
+    switch (status) {
+      case SyncStatus.idle:
+        return AppTheme.successColor;
+      case SyncStatus.syncing:
+        return AppTheme.infoColor;
+      case SyncStatus.offline:
+      case SyncStatus.needsRemotePassword:
+        return AppTheme.warningColor;
+      case SyncStatus.error:
+        return AppTheme.errorColor;
+      case SyncStatus.disabled:
+        return Colors.grey;
+    }
+  }
+
+  String _outcomeMessage(SyncOutcome outcome) {
+    switch (outcome) {
+      case SyncOutcome.created:
+        return 'Coffre envoyé sur le serveur.';
+      case SyncOutcome.uploaded:
+        return 'Modifications envoyées.';
+      case SyncOutcome.merged:
+        return 'Modifications fusionnées avec le serveur.';
+      case SyncOutcome.upToDate:
+        return 'Déjà à jour.';
+      case SyncOutcome.skipped:
+        return 'Synchronisation non effectuée.';
+    }
+  }
+
+  Future<void> _synchronize(
+    BuildContext context,
+    WidgetRef ref, {
+    String? remotePassword,
+    bool? keepRemotePassword,
+  }) async {
+    try {
+      final outcome = await ref.read(accountViewModelProvider).synchronize(
+            remotePassword: remotePassword,
+            keepRemotePassword: keepRemotePassword,
+          );
+      if (context.mounted) {
+        showAppSnackBar(context, _outcomeMessage(outcome));
+      }
+    } on SyncRemotePasswordException {
+      if (context.mounted) {
+        showAppSnackBar(
+          context,
+          'Le fichier du serveur est protégé par un autre mot de passe.',
+          isError: true,
+        );
+      }
+    } on SyncPasswordChoiceException catch (choice) {
+      if (context.mounted && remotePassword != null) {
+        await _askPasswordChoice(context, ref, remotePassword, choice);
+      }
+    }
+  }
+
+  /// Both passwords are known: the user chooses the one the merged vault keeps.
+  Future<void> _askPasswordChoice(
+    BuildContext context,
+    WidgetRef ref,
+    String remotePassword,
+    SyncPasswordChoiceException choice,
+  ) async {
+    final keepRemotePassword = await showPasswordChoiceDialog(context, choice);
+    if (keepRemotePassword == null || !context.mounted) {
+      return;
+    }
+
+    await _synchronize(
+      context,
+      ref,
+      remotePassword: remotePassword,
+      keepRemotePassword: keepRemotePassword,
+    );
+    if (keepRemotePassword && context.mounted) {
+      showAppSnackBar(context, 'Ce coffre s\'ouvre désormais avec le mot de passe du serveur.');
+    }
+  }
+
+  Future<void> _askRemotePassword(BuildContext context, WidgetRef ref) async {
+    final password = await showTextInputDialog(
+      context,
+      title: 'Mot de passe du fichier distant',
+      label: 'Mot de passe principal du serveur',
+      confirmLabel: 'Synchroniser',
+      obscureText: true,
+    );
+    if (password != null && context.mounted) {
+      await _synchronize(context, ref, remotePassword: password);
+    }
+  }
+
+  Future<void> _unlink(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showConfirmationDialog(
+      context,
+      title: 'Dissocier du serveur',
+      message: 'Le coffre de cet appareil ne sera plus synchronisé avec le fichier du '
+          'serveur. Rien n\'est supprimé. La prochaine synchronisation créera un nouveau fichier.',
+      confirmLabel: 'Dissocier',
+    );
+    if (confirmed) {
+      await ref.read(accountViewModelProvider).unlinkRemoteVault();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final state = ref.watch(syncStateProvider);
+    final settings = ref.watch(appSettingsProvider).value ?? const AppSettings();
+    final isSyncing = state.status == SyncStatus.syncing;
+
+    return CardContainer(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SectionTitle(icon: Icons.sync_outlined, title: 'Synchronisation'),
+
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Synchroniser ce coffre'),
+            subtitle: const Text('Le fichier chiffré est copié sur le serveur après chaque modification'),
+            value: settings.syncEnabled,
+            onChanged: (enabled) => ref.read(accountViewModelProvider).setSyncEnabled(enabled),
+          ),
+
+          if (settings.syncEnabled) ...[
+            Row(
+              children: [
+                Icon(Icons.circle, size: 12, color: _statusColor(state.status)),
+                const SizedBox(width: 8),
+                Expanded(child: Text(_statusLabel(state))),
+              ],
+            ),
+            if (state.lastSyncAt != null)
+              Text(
+                'Dernière synchronisation : ${formatDate(state.lastSyncAt!)}',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+
+            const SizedBox(height: 12),
+
+            ElevatedButton.icon(
+              onPressed: isSyncing ? null : () => _synchronize(context, ref),
+              icon: const Icon(Icons.sync),
+              label: const Text('Synchroniser maintenant'),
+            ),
+
+            if (state.status == SyncStatus.needsRemotePassword) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () => _askRemotePassword(context, ref),
+                icon: const Icon(Icons.key_outlined),
+                label: const Text('Saisir le mot de passe du fichier distant'),
+              ),
+            ],
+
+            if (state.remoteVaultId != null) ...[
+              const SizedBox(height: 8),
+              TextButton.icon(
+                onPressed: () => _unlink(context, ref),
+                icon: const Icon(Icons.link_off),
+                label: const Text('Dissocier du serveur'),
+              ),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "$comment": "Exemple de thème SubRosa. Copiez ce fichier, modifiez les couleurs (format #RRGGBB), puis importez-le depuis Paramètres > Thème.",
+  "id": "mon_theme_sombre",
+  "name": "Mon thème sombre",
+  "brightness": "dark",
+  "colors": {
+    "seed": "#7C4DFF",
+    "primary": "#B39DFF",
+    "secondary": "#64DDBB",
+    "surface": "#15131F",
+    "error": "#FF6B6B"
+  },
+  "shape": {
+    "borderRadius": 16
+  },
+  "typography": {
+    "fontFamily": "Roboto"
+  }
+}

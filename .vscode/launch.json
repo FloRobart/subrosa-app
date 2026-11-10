@@ -1,0 +1,26 @@
+{
+    // Launch configurations of VS Code, the .env file provides the --dart-define values.
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "subrosa_app",
+            "request": "launch",
+            "type": "dart",
+            "args": ["--dart-define-from-file", "${workspaceFolder}/.env"]
+        },
+        {
+            "name": "subrosa_app (profile mode)",
+            "request": "launch",
+            "type": "dart",
+            "flutterMode": "profile",
+            "args": ["--dart-define-from-file", "${workspaceFolder}/.env"]
+        },
+        {
+            "name": "subrosa_app (release mode)",
+            "request": "launch",
+            "type": "dart",
+            "flutterMode": "release",
+            "args": ["--dart-define-from-file", "${workspaceFolder}/.env"]
+        }
+    ]
+}

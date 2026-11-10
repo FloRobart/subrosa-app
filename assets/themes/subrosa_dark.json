@@ -1,0 +1,11 @@
+{
+  "id": "subrosa_dark",
+  "name": "SubRosa sombre",
+  "brightness": "dark",
+  "colors": {
+    "seed": "#D9607F"
+  },
+  "shape": {
+    "borderRadius": 12
+  }
+}

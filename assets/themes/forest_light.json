@@ -1,0 +1,11 @@
+{
+  "id": "forest_light",
+  "name": "Forêt clair",
+  "brightness": "light",
+  "colors": {
+    "seed": "#2E7D4F"
+  },
+  "shape": {
+    "borderRadius": 12
+  }
+}

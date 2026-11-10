@@ -1,0 +1,11 @@
+{
+  "id": "subrosa_light",
+  "name": "SubRosa clair",
+  "brightness": "light",
+  "colors": {
+    "seed": "#B23A5E"
+  },
+  "shape": {
+    "borderRadius": 12
+  }
+}
