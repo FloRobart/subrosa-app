@@ -36,7 +36,25 @@ unchanged too, so that `argon2_ffi_base` keeps loading it.
    allocation failure) the buffer is freed and `NULL` is returned, so that the Dart side
    (`toDartString()` of `package:ffi`) raises an exception instead of using garbage.
    The debug prints are kept as they were (they are compiled out).
-2. `pubspec.yaml`: `publish_to: none`, version `1.0.0+2-subrosa.1`.
+2. `pubspec.yaml`: `publish_to: none`, version `1.0.0+2-subrosa.1` (`1.0.0+2-subrosa.2` since
+   the patches 3 to 5 below).
+3. `ios/Classes/argon2_ffi.c`: the commented-out Android variant of the `PRINT_DEBUG` macro
+   was a `//` comment ending with a backslash. GCC's `-Wall -Werror`, the flags that the
+   Flutter Linux build applies to every plugin, rejects it as a multi-line comment (clang
+   tolerates it because the next line is a comment too). It is now a block comment, with
+   no change to the compiled code. The macOS copy is not touched: it is an older variant
+   of the file and macOS is out of the scope of SubRosa.
+4. `linux/CMakeLists.txt`: `thread.c` runs the Argon2 lanes with pthreads. The plugin now
+   links with `Threads::Threads` (`find_package(Threads REQUIRED)`): a no-op on glibc 2.34+,
+   where pthread lives in libc, and `-lpthread` on older systems, so that the shared library
+   never has an unresolved `pthread_create` when the application loads it. The Argon2
+   sources are also listed once in a variable.
+5. `windows/CMakeLists.txt`: the Argon2 C sources are third party code that is not meant to
+   be edited. They are still compiled at `/W4`, but with `/WX-` (set as a source file
+   property, which comes after the `/W4 /WX` of the target on the command line): a warning
+   of a newer MSVC in these files no longer fails the build of the application. The C++
+   glue of the plugin (`argon2_ffi_plugin.cpp`) keeps `/W4 /WX`. The suppressions already
+   present upstream (`/wd4100 /wd4267 /wd4204 /wd4996`) are kept.
 
 Defence in depth: independently of this patch, SubRosa only uses the native library after
 a self-test comparing its Argon2d and Argon2id hashes with the pure Dart implementation

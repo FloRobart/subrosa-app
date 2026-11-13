@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "fr.subrosa" "\0"
-            VALUE "FileDescription", "subrosa_app" "\0"
+            VALUE "CompanyName", "Floris Robart" "\0"
+            VALUE "FileDescription", "SubRosa, gestionnaire de mots de passe KeePass" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "subrosa_app" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 fr.subrosa. All rights reserved." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 Floris Robart. Licensed under the GNU GPL v3.0." "\0"
             VALUE "OriginalFilename", "subrosa_app.exe" "\0"
-            VALUE "ProductName", "subrosa_app" "\0"
+            VALUE "ProductName", "SubRosa" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

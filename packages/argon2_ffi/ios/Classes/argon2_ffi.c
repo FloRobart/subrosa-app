@@ -21,8 +21,9 @@ ARGON2_PUBLIC int32_t native_add(int32_t x, int32_t y) {
 #define DEBUG 0
 #define PRINT_DEBUG(fmt, ...) \
             do { if (DEBUG) printf(fmt, ##__VA_ARGS__); } while (0)
-//#define PRINT_DEBUG(fmt, ...) \
-//            do { if (DEBUG) __android_log_print(ANDROID_LOG_VERBOSE, "argon2ffi", fmt, ##__VA_ARGS__); } while (0)
+/* Android variant of PRINT_DEBUG, kept for reference (logcat instead of stdout):
+ *   do { if (DEBUG) __android_log_print(ANDROID_LOG_VERBOSE, "argon2ffi", fmt, ##__VA_ARGS__); } while (0)
+ * SubRosa: it was a "//" comment ending with a backslash, which GCC -Wall -Werror rejects. */
 
 
 // base64 encoding https://nachtimwald.com/2017/11/18/base64-encode-and-decode-in-c/

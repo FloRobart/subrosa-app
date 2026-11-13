@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:subrosa_app/domain/models/platform/platform_exceptions.dart';
 import 'package:subrosa_app/routing/routes.dart';
+import 'package:subrosa_app/ui/core/ui/utils/platform_messages.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/app_dialogs.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/welcome_layout.dart';
 import 'package:subrosa_app/ui/welcome/view_models/welcome_viewmodel.dart';
@@ -21,6 +23,10 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     setState(() => _isImporting = true);
     try {
       await ref.read(welcomeViewModelProvider).importExistingVault();
+    } on FileDialogException {
+      if (mounted) {
+        showAppSnackBar(context, fileDialogUnavailableMessage, isError: true);
+      }
     } catch (error) {
       if (mounted) {
         showAppSnackBar(context, 'Impossible d\'ouvrir ce fichier.', isError: true);

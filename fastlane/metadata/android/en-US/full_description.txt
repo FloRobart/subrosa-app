@@ -1,0 +1,26 @@
+SubRosa is a simple and secure password manager, compatible with the KeePass format (.kdbx). It is designed for someone who knows nothing about computers: one master password, accounts, folders, and that is all. The file it produces also opens in KeePassDX, KeePassXC or KeePass.
+
+Your passwords stay with you
+• The vault is an encrypted KeePass 4 file (AES-256 or ChaCha20, key derived with Argon2id), kept in the private storage of the application and excluded from the Android backups.
+• The master password never leaves the device and is never stored.
+• No advertising, no analytics, no crash reporting, no third-party SDK. Without an account, the application connects to no server at all.
+• Free software (GPL-3.0): the source code is public and can be audited.
+
+Features
+• Create a vault protected by a master password, or open an existing KeePass file.
+• Accounts with user name, password, website, notes and extra fields; folders and recycle bin; search by name, user name or website.
+• Password generator (length, upper case, digits, symbols) and strength indicator.
+• A copied password is automatically cleared from the clipboard.
+• Automatic lock in the background and after inactivity; unlock with fingerprint or face.
+• Screen protection: screenshots forbidden and application hidden in the recent applications.
+• Autofill of other applications and browsers (Android 10 and later), with verification of the requested website.
+• Light, dark and system themes, and custom themes in JSON.
+• Export a copy of the file, change the master password, advanced KeePass options.
+
+Optional synchronisation
+With a FlorAccess account (login with a code received by email), the encrypted file is copied to a synchronisation server so that you find it on your other devices. The server only receives the encrypted file: it knows neither the master password nor the content of the vault. Changes made from several devices are merged account by account, without ever overwriting a more recent password.
+
+Permissions
+• Internet: only for the account and the synchronisation, both optional.
+• Biometrics: optional biometric unlock.
+• No storage permission: import and export go through the system file picker.

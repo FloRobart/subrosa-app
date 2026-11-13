@@ -7,6 +7,7 @@ import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:subrosa_app/config/assets.dart';
 import 'package:subrosa_app/config/constantes.dart';
+import 'package:subrosa_app/domain/models/platform/platform_exceptions.dart';
 import 'package:subrosa_app/domain/models/themes/theme_definition.dart';
 import 'package:subrosa_app/utils/hex_color.dart';
 
@@ -75,12 +76,20 @@ class ThemeRepositoryLocal {
     }
   }
 
+  /// Lets the user choose a theme file. Null when cancelled.
+  /// Throws [FileDialogException] when the dialog of the platform cannot be shown (on
+  /// Linux it comes from the XDG desktop portal, which may be missing).
   Future<String?> pickThemeFileContent() async {
-    final picked = await FilePicker.pickFile(
-      dialogTitle: 'Choisir un thème (fichier JSON)',
-      type: FileType.custom,
-      allowedExtensions: const ['json'],
-    );
+    final PlatformFile? picked;
+    try {
+      picked = await FilePicker.pickFile(
+        dialogTitle: 'Choisir un thème (fichier JSON)',
+        type: FileType.custom,
+        allowedExtensions: const ['json'],
+      );
+    } on Object catch (error) {
+      throw FileDialogException(error);
+    }
     if (picked == null) {
       return null;
     }

@@ -21,8 +21,9 @@ final biometricKeyStoreProvider = Provider<BiometricKeyStore>((ref) {
 /// biometrics change. Nothing in the application can read the value without the prompt.
 ///
 /// On the other platforms the storage cannot be bound to the biometrics: the value is
-/// encrypted by the platform (DPAPI on Windows, secret service on Linux) and
-/// [BiometricService] asks the authentication before any access.
+/// encrypted by the platform (DPAPI on Windows) and [BiometricService] asks the
+/// authentication (Windows Hello) before any access. Linux has no biometric plugin:
+/// the biometric unlock is never offered there, so this store is never used.
 class BiometricKeyStore {
   BiometricKeyStore({
     required this.biometricService,

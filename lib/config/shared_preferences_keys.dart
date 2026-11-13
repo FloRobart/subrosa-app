@@ -31,4 +31,5 @@ class SharedPreferencesKeys {
   static const String syncLastVersion = 'sync_last_version';
   static const String syncLastAt = 'sync_last_at';
   static const String syncHasLocalChanges = 'sync_has_local_changes';
+  static const String syncEnvelopeSalt = 'sync_envelope_salt';
 }

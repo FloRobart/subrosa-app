@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:subrosa_app/domain/models/themes/theme_definition.dart';
 import 'package:subrosa_app/domain/models/themes/theme_selection.dart';
 import 'package:subrosa_app/ui/core/themes/theme_controller.dart';
+import 'package:subrosa_app/domain/models/platform/platform_exceptions.dart';
+import 'package:subrosa_app/ui/core/ui/utils/platform_messages.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/app_dialogs.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/card_container.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/section_title.dart';
@@ -20,6 +22,15 @@ class ThemeSection extends ConsumerWidget {
     } on FormatException catch (error) {
       if (context.mounted) {
         showAppSnackBar(context, error.message, isError: true);
+      }
+    } on FileDialogException {
+      if (context.mounted) {
+        showAppSnackBar(context, fileDialogUnavailableMessage, isError: true);
+      }
+    } catch (error) {
+      /* An unreadable file, for example: never a silent failure */
+      if (context.mounted) {
+        showAppSnackBar(context, 'L\'import du thème a échoué : $error', isError: true);
       }
     }
   }

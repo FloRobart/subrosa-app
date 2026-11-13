@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:subrosa_app/domain/models/platform/platform_exceptions.dart';
 import 'package:subrosa_app/routing/routes.dart';
 import 'package:subrosa_app/ui/auth/login/view_models/login_body_viewmodel.dart';
+import 'package:subrosa_app/ui/core/ui/utils/platform_messages.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/app_dialogs.dart';
 
 /// Email form of the login.
@@ -50,6 +52,11 @@ class _LoginFormState extends ConsumerState<LoginForm> {
         return;
       }
       context.push(AppRoutes.codeEntry);
+    } on SecureStorageUnavailableException {
+      /* Linux without a keyring: the account cannot be used, the vault still can */
+      if (mounted) {
+        showAppSnackBar(context, secureStorageUnavailableMessage, isError: true);
+      }
     } finally {
       if (mounted) {
         setState(() => _isSubmitting = false);

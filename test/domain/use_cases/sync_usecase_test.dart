@@ -9,6 +9,7 @@ import 'package:subrosa_app/data/repositories/sync/sync_repository.dart';
 import 'package:subrosa_app/data/repositories/vault_file/vault_file_repository.dart';
 import 'package:subrosa_app/data/services/kdbx/kdbx_service.dart';
 import 'package:subrosa_app/data/services/security/biometric_key_store.dart';
+import 'package:subrosa_app/data/services/security/vault_envelope_service.dart';
 import 'package:subrosa_app/data/services/sync/sync_state_notifier.dart';
 import 'package:subrosa_app/data/services/vault/vault_session_manager.dart';
 import 'package:subrosa_app/domain/models/sync/sync_exceptions.dart';
@@ -282,6 +283,120 @@ void main() {
         SyncOutcome.merged,
       );
       await expectOpensWith(deviceB, masterPassword, not: passwordB);
+    });
+  });
+
+  group('Envelope', () {
+    final kdbxMagic = Uint8List.fromList([0x03, 0xD9, 0xA2, 0x9A, 0x67, 0xFB, 0x4B, 0xB5]);
+    VaultEnvelopeService envelope(ProviderContainer device) => device.read(vaultEnvelopeServiceProvider);
+
+    /// Opens the envelope stored by the server with [password], like a thief who knows it would.
+    Future<Uint8List> openStored(String password) async {
+      final stored = server.vaults.values.single.bytes;
+      final service = envelope(deviceA);
+      final key = await service.deriveKey(KdbxService.buildCredentials(password), salt: service.saltOf(stored));
+
+      return service.open(stored, key);
+    }
+
+    test('sends the server an envelope it cannot read, never the KeePass file', () async {
+      final root = await createVaultOnA();
+      await at(const Duration(hours: 1), () => entries(deviceA).createEntry(draft(root)));
+      await sync(deviceA).synchronize();
+
+      final stored = server.vaults.values.single.bytes;
+      expect(envelope(deviceA).isEnvelope(stored), isTrue);
+      expect(stored.sublist(0, 8), isNot(kdbxMagic));
+      expect(
+        stored.length % Constantes.envelopePaddingBlockBytes,
+        VaultEnvelopeService.headerLength + Constantes.envelopeTagLength,
+        reason: 'the server only learns the size to the nearest padding block',
+      );
+
+      /* The file on the disk is a plain KeePass file, the one inside the envelope */
+      final files = deviceA.read(vaultFileRepositoryProvider) as FakeVaultFileRepository;
+      final file = deviceA.read(vaultSessionProvider).file!;
+      final onDisk = await files.readBytes(file);
+      expect(onDisk.sublist(0, 8), kdbxMagic);
+      expect(await openStored(masterPassword), onDisk);
+      await expectLater(openStored('wrong password'), throwsA(isA<VaultEnvelopeKeyException>()));
+    });
+
+    test('keeps the same salt across sessions and devices, and derives the key once per session', () async {
+      final root = await createVaultOnA();
+      await at(const Duration(hours: 1), () => entries(deviceA).createEntry(draft(root)));
+      await sync(deviceA).synchronize();
+      final firstSalt = envelope(deviceA).saltOf(server.vaults.values.single.bytes);
+      final keyOfA = deviceA.read(vaultSessionProvider.notifier).openVault.envelopeKey;
+      expect(keyOfA, isNotNull);
+
+      await at(const Duration(hours: 2), () => entries(deviceA).createEntry(draft(root, title: 'Second')));
+      await sync(deviceA).synchronize();
+      expect(identical(deviceA.read(vaultSessionProvider.notifier).openVault.envelopeKey, keyOfA), isTrue);
+      expect(envelope(deviceA).saltOf(server.vaults.values.single.bytes), firstSalt);
+
+      /* Device B adopts the vault and seals with the salt it found in the envelope */
+      await sync(deviceB).adoptRemoteVault((await sync(deviceB).listRemoteVaults()).single, masterPassword);
+      await at(const Duration(hours: 3), () => entries(deviceB).createEntry(draft(root, title: 'From B')));
+      await sync(deviceB).synchronize();
+      expect(envelope(deviceB).saltOf(server.vaults.values.single.bytes), firstSalt);
+      final metadataOfB = await deviceB.read(syncRepositoryProvider).getMetadata();
+      expect(metadataOfB.envelopeSaltBytes, firstSalt);
+
+      /* A locks and unlocks: the key is wiped, then derived again with the remembered salt */
+      final vaultOfA = deviceA.read(vaultUseCaseProvider);
+      await vaultOfA.lock();
+      expect(keyOfA!.key.every((byte) => byte == 0), isTrue, reason: 'wiped with the vault');
+      await vaultOfA.unlock(masterPassword);
+      expect(deviceA.read(vaultSessionProvider.notifier).openVault.envelopeKey, isNull);
+      expect(await sync(deviceA).synchronize(), SyncOutcome.merged);
+      expect(envelope(deviceA).saltOf(server.vaults.values.single.bytes), firstSalt);
+      expect(entries(deviceA).getAllEntries().map((entry) => entry.title), contains('From B'));
+    });
+
+    test('a new master password seals with a new key, which the other device must adopt', () async {
+      final root = await createVaultOnA();
+      await at(const Duration(hours: 1), () => entries(deviceA).createEntry(draft(root)));
+      await sync(deviceA).synchronize();
+      await sync(deviceB).adoptRemoteVault((await sync(deviceB).listRemoteVaults()).single, masterPassword);
+
+      const newPassword = 'new password on A';
+      await at(const Duration(hours: 2), () {
+        return deviceA.read(vaultUseCaseProvider).changeMasterPassword(
+              currentPassword: masterPassword,
+              newPassword: newPassword,
+            );
+      });
+      expect(await sync(deviceA).synchronize(), SyncOutcome.uploaded);
+      await expectLater(openStored(masterPassword), throwsA(isA<VaultEnvelopeKeyException>()));
+      expect((await openStored(newPassword)).sublist(0, 8), kdbxMagic);
+
+      /* B cannot open the envelope with its password: the usual password flow takes over */
+      await expectLater(sync(deviceB).synchronize(), throwsA(isA<SyncRemotePasswordException>()));
+      expect(deviceB.read(syncStateProvider).status, SyncStatus.needsRemotePassword);
+      expect(
+        await sync(deviceB).synchronize(remotePassword: newPassword, keepRemotePassword: true),
+        SyncOutcome.merged,
+      );
+      final keyOfB = deviceB.read(vaultSessionProvider.notifier).openVault.envelopeKey!;
+      expect(keyOfB.matches(KdbxService.buildCredentials(newPassword)), isTrue);
+      expect((await openStored(newPassword)).sublist(0, 8), kdbxMagic);
+    });
+
+    test('refuses to adopt a remote vault with a wrong password without reading the file', () async {
+      final root = await createVaultOnA();
+      await at(const Duration(hours: 1), () => entries(deviceA).createEntry(draft(root)));
+      await sync(deviceA).synchronize();
+      final remote = (await sync(deviceB).listRemoteVaults()).single;
+
+      await expectLater(
+        sync(deviceB).adoptRemoteVault(remote, 'wrong password'),
+        throwsA(isA<InvalidMasterPasswordException>()),
+      );
+      expect(deviceB.read(vaultSessionProvider).status, isNot(VaultStatus.unlocked));
+
+      await sync(deviceB).adoptRemoteVault(remote, masterPassword);
+      expect(deviceB.read(vaultSessionProvider).status, VaultStatus.unlocked);
     });
   });
 

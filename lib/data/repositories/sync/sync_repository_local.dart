@@ -16,6 +16,7 @@ class SyncRepositoryLocal {
       lastSyncAt: lastSyncAt == null ? null : DateTime.tryParse(lastSyncAt),
       hasLocalChanges:
           sharedPreferences.getBool(SharedPreferencesKeys.syncHasLocalChanges) ?? false,
+      envelopeSalt: sharedPreferences.getString(SharedPreferencesKeys.syncEnvelopeSalt),
     );
   }
 
@@ -30,6 +31,11 @@ class SyncRepositoryLocal {
       sharedPreferences,
       SharedPreferencesKeys.syncLastAt,
       metadata.lastSyncAt?.toIso8601String(),
+    );
+    await _setOrRemoveString(
+      sharedPreferences,
+      SharedPreferencesKeys.syncEnvelopeSalt,
+      metadata.envelopeSalt,
     );
 
     final lastVersion = metadata.lastVersion;

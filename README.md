@@ -18,10 +18,12 @@ SubRosa est un gestionnaire de mots de passe simple et sécurisé, compatible av
   - [Configuration des environnements](#configuration-des-environnements)
   - [Lancer en développement](#lancer-en-développement)
   - [Compiler](#compiler)
+- [Linux et Windows](#linux-et-windows)
 - [Architecture](#architecture)
 - [Thèmes](#thèmes)
 - [Synchronisation](#synchronisation)
 - [Remplissage automatique (Android)](#remplissage-automatique-android)
+- [Publication](#publication)
 - [Auteur](#auteur)
 - [Report de bug et suggestions](#report-de-bug-et-suggestions)
 - [License](#license)
@@ -63,9 +65,10 @@ Android est la cible principale, Linux et Windows sont également supportés.
 - **Biométrie** : sur Android, la clé composite du coffre est chiffrée par une clé du Keystore qui n'est utilisable qu'après une biométrie forte (classe 3) ; c'est le système qui affiche l'invite, l'application ne peut pas lire la valeur sans elle, et la clé devient inutilisable si les empreintes enrôlées changent (le déverrouillage biométrique se désactive alors, à réactiver après ouverture par mot de passe). Sur Windows et Linux, le stockage sécurisé de la plateforme (DPAPI, service de secrets) ne peut pas être lié à la biométrie : l'authentification est demandée avant la lecture.
 - **Écran** : captures d'écran interdites et application masquée dans les applications récentes (Android, désactivable).
 - **Presse-papiers** : le secret copié est marqué sensible (Android 13+) puis effacé après le délai choisi.
-- **Serveur** : la synchronisation n'envoie que le fichier chiffré. Le serveur ne connaît jamais le mot de passe principal. L'application se méfie aussi du serveur : taille du fichier téléchargé plafonnée (32 Mio), paramètres de dérivation lus dans l'en-tête bornés avant tout calcul, version du coffre qui ne peut que croître (un retour à une version plus ancienne est refusé), fichier d'un autre coffre refusé, aucune redirection HTTP suivie (le jeton n'est jamais renvoyé vers un autre hôte), et une version release refuse de démarrer si `AUTH_URL` ou `SYNC_URL` n'est pas en `https`. Les octets envoyés viennent toujours d'un enregistrement frais du coffre ouvert : une modification enregistrée pendant un envoi reste marquée « à envoyer » et déclenche une nouvelle synchronisation. Quand le fichier du serveur et celui de l'appareil ont deux mots de passe principaux différents, l'application fusionne les comptes puis demande lequel conserver (celui changé le plus récemment est proposé) ; la clé biométrique et la sauvegarde `.bak` suivent ce choix.
+- **Serveur** : la synchronisation n'envoie jamais le fichier KeePass lui-même, mais une **enveloppe** chiffrée sur l'appareil autour du fichier (`lib/data/services/security/vault_envelope_service.dart`) : AES-256-GCM, clé dérivée du mot de passe principal (et du fichier-clé) par Argon2id avec des paramètres fixés par l'application (64 Mio, 3 itérations) et un sel propre au coffre, nonce aléatoire à chaque envoi, taille bourrée à un multiple de 64 Kio. Le serveur ne voit donc ni l'en-tête KeePass (qui indique en clair les paramètres de dérivation choisis), ni la taille exacte, ni deux envois identiques, et un vol de sa base donne des enveloppes au moins aussi dures à forcer que le fichier. La clé de l'enveloppe est dérivée une fois par session (quelques centaines de millisecondes) et effacée au verrouillage ; le sel est mémorisé sur l'appareil pour que tous les appareils gardent la même clé. Le serveur ne connaît jamais le mot de passe principal. L'application se méfie aussi du serveur : taille du fichier téléchargé plafonnée (32 Mio), paramètres de dérivation lus dans l'en-tête bornés avant tout calcul, version du coffre qui ne peut que croître (un retour à une version plus ancienne est refusé), fichier d'un autre coffre refusé, aucune redirection HTTP suivie (le jeton n'est jamais renvoyé vers un autre hôte), et une version release refuse de démarrer si `AUTH_URL` ou `SYNC_URL` n'est pas en `https`. Les octets envoyés viennent toujours d'un enregistrement frais du coffre ouvert : une modification enregistrée pendant un envoi reste marquée « à envoyer » et déclenche une nouvelle synchronisation. Quand le fichier du serveur et celui de l'appareil ont deux mots de passe principaux différents, l'application fusionne les comptes puis demande lequel conserver (celui changé le plus récemment est proposé) ; la clé biométrique et la sauvegarde `.bak` suivent ce choix.
 - **Compte** : le jeton de connexion en attente et l'adresse email sont dans le stockage sécurisé de la plateforme, jamais dans les préférences en clair ; un jeton de connexion non confirmé est oublié au démarrage suivant.
 - **Journaux** : une version release n'écrit rien dans le journal système (les journaux de l'application ne sont actifs qu'en debug).
+- **Confidentialité** : aucune mesure d'audience, aucune publicité, aucun rapport de plantage, aucun SDK tiers. La [politique de confidentialité](PRIVACY_POLICY.md) ([english](PRIVACY_POLICY.en.md)) décrit ce qui est traité, où, combien de temps et comment le supprimer ; elle est accessible depuis « Paramètres > À propos », avec la version, la licence, le code source et le texte de la licence.
 - **Remplissage automatique** : le site annoncé par une application n'est cru que s'il vient d'un navigateur ou si Android a vérifié que l'application possède ce site ; sinon seuls les comptes liés à l'application elle-même sont proposés. Deux sites sont considérés identiques quand ils partagent le même domaine enregistrable selon la Public Suffix List (`assets/public_suffix_list.dat`) : `alice.github.io` et `bob.github.io` sont deux sites différents.
 
 # Technologies utilisées
@@ -154,6 +157,57 @@ flutter build windows --dart-define-from-file=.env
 
 Les icônes sont générées à partir de `assets/icons/` avec `scripts/generate_icons_from_assets.sh`.
 
+# Linux et Windows
+
+SubRosa se compile et fonctionne sur Linux et Windows avec le même code que sur Android. Trois fonctionnalités restent propres à Android :
+
+- **Déverrouillage biométrique** : sur Windows, il passe par Windows Hello ; sur Linux, le plugin `local_auth` n'a pas d'implémentation, l'option n'est donc jamais proposée (le réglage est grisé avec la mention « Aucune biométrie disponible sur cet appareil »).
+- **Remplissage automatique** : réservé à Android, la section n'apparaît pas dans les paramètres sur ordinateur.
+- **Protection de l'écran** : réservée à Android.
+
+Le verrouillage en arrière-plan se comporte un peu différemment sur ordinateur : la fenêtre qui perd le focus (par exemple pour coller un mot de passe dans un navigateur) ne verrouille pas le coffre ; le minuteur ne part que lorsque la fenêtre est réduite.
+
+## Linux
+
+### Compilation
+
+Dépendances (Debian / Ubuntu) :
+
+```bash
+sudo apt install clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev
+```
+
+```bash
+flutter build linux --release --dart-define-from-file=.env
+```
+
+Le bundle est créé dans `build/linux/x64/release/bundle/` : l'exécutable `subrosa_app`, ses données dans `data/` et ses bibliothèques dans `lib/` (dont `libargon2_ffi_plugin.so`, l'Argon2 natif). Le dossier se copie tel quel ; l'exécutable ne doit pas être déplacé hors du bundle.
+
+### Exécution
+
+- `libsecret-1-0` et un service de secrets (`gnome-keyring` ou KWallet) : le jeton du compte FlorAccess, l'adresse email et le jeton de connexion y sont rangés. Sans trousseau, ou trousseau verrouillé, le coffre s'utilise normalement mais le compte et la synchronisation sont indisponibles ; les écrans de connexion l'expliquent (« Le stockage sécurisé du système est indisponible… »).
+- `xdg-desktop-portal` et un backend (`xdg-desktop-portal-gtk` ou `xdg-desktop-portal-kde`) : les dialogues « Ouvrir un fichier KeePass existant », « Exporter une copie du fichier » et « Importer un thème » passent par le portail de bureau. Sans portail, l'application le signale au lieu d'ouvrir le dialogue.
+
+Les fichiers de l'application sont dans `~/.local/share/fr.subrosa.subrosa_app/` (ou `$XDG_DATA_HOME/fr.subrosa.subrosa_app/`) : les coffres créés par l'application dans `vaults/` (dossier en 0700, fichiers en 0600), les thèmes importés dans `themes/`, les préférences dans `shared_preferences.json`. Un fichier KeePass ouvert depuis le sélecteur est utilisé en place, là où il se trouve.
+
+## Windows
+
+### Compilation
+
+Prérequis : Visual Studio 2022 avec la charge de travail « Desktop development with C++ » (elle fournit MSVC, CMake et Ninja ; `flutter doctor` doit la voir).
+
+```bash
+flutter build windows --release --dart-define-from-file=.env
+```
+
+Le programme est créé dans `build\windows\x64\runner\Release\` : `subrosa_app.exe`, `flutter_windows.dll`, les DLL des plugins (dont `argon2_ffi_plugin.dll`) et le dossier `data\`. Le dossier entier doit être copié ; les machines sans Visual Studio ont besoin du « Microsoft Visual C++ Redistributable » 2015-2022.
+
+### Exécution
+
+- Les coffres créés par l'application sont dans `%LOCALAPPDATA%\SubRosa\vaults\` (profil local, qui ne suit pas l'utilisateur sur un domaine). Un fichier KeePass ouvert depuis le sélecteur est utilisé en place.
+- Le jeton du compte, l'adresse email et le jeton de connexion sont chiffrés par DPAPI pour la session Windows courante.
+- Les thèmes importés et les préférences sont dans `%APPDATA%\Floris Robart\SubRosa\` (le chemin vient des métadonnées de `subrosa_app.exe`).
+
 # Architecture
 
 ```
@@ -195,17 +249,45 @@ Seule la couleur `seed` est obligatoire : les autres couleurs sont dérivées de
 
 La synchronisation est optionnelle et passe par un compte FlorAccess et le serveur [`subrosa-api`](../subrosa-api).
 
-1. Après chaque modification, le fichier chiffré est envoyé au serveur avec la version qu'il connaissait (`If-Match`).
-2. Si un autre appareil a envoyé une version entre-temps, le serveur refuse (`409`) : l'application télécharge le fichier du serveur, l'ouvre avec le mot de passe principal et le **fusionne compte par compte** (règles de synchronisation de KeePass) : pour chaque compte, la version la plus récente gagne et l'autre est conservée dans son historique. Les comptes créés d'un côté ou de l'autre sont tous gardés. Aucun mot de passe récent n'est écrasé par un fichier plus ancien.
+1. Après chaque modification, le fichier chiffré est enfermé dans une enveloppe chiffrée sur l'appareil (voir [Sécurité](#sécurité)) et envoyé au serveur avec la version qu'il connaissait (`If-Match`).
+2. Si un autre appareil a envoyé une version entre-temps, le serveur refuse (`409`) : l'application télécharge l'enveloppe du serveur, l'ouvre avec le mot de passe principal, ouvre le fichier qu'elle contient et le **fusionne compte par compte** (règles de synchronisation de KeePass) : pour chaque compte, la version la plus récente gagne et l'autre est conservée dans son historique. Les comptes créés d'un côté ou de l'autre sont tous gardés. Aucun mot de passe récent n'est écrasé par un fichier plus ancien.
 3. Le résultat fusionné est enregistré localement et renvoyé au serveur.
 
-Sur un nouvel appareil, « Compte et synchronisation > Coffres sur le serveur > Utiliser sur cet appareil » télécharge le coffre. Si le fichier du serveur a un autre mot de passe principal, l'application le demande.
+Sur un nouvel appareil, « Compte et synchronisation > Coffres sur le serveur > Utiliser sur cet appareil » télécharge le coffre ; le mot de passe principal ouvre l'enveloppe, puis le fichier. Si le fichier du serveur a un autre mot de passe principal, l'application le demande.
 
 # Remplissage automatique (Android)
 
 Activez SubRosa dans « Paramètres > Remplissage automatique » (ou dans les réglages Android). Sur un formulaire de connexion, Android propose « Remplir avec SubRosa » : après déverrouillage, SubRosa propose les comptes dont le site correspond (ou dont l'application correspond, via une adresse `androidapp://<package>` ou un champ `AndroidApp`, comme KeePassDX). Les identifiants saisis dans une autre application peuvent être enregistrés comme nouveau compte.
 
 Par prudence, SubRosa signale les sites qu'Android n'a pas pu vérifier.
+
+# Publication
+
+SubRosa est publiée sur Google Play et sur F-Droid à partir du même dépôt. Tout ce qui sert à la publication est versionné :
+
+- `PRIVACY_POLICY.md` et `PRIVACY_POLICY.en.md` : la politique de confidentialité, à héberger à une URL publique (GitHub Pages ou le fichier brut du dépôt) et à renseigner dans `lib/config/legal_links.dart`.
+- `fastlane/metadata/android/` : les textes de la fiche (`fr-FR`, `en-US`), l'icône, la bannière et les notes de version (`changelogs/<versionCode>.txt`), lus par F-Droid et acceptés par la Play Console. Les captures d'écran sont à ajouter dans `images/phoneScreenshots/` (voir son README).
+- `.env.release` : les URL publiques de production, commitées pour que F-Droid puisse reproduire le build (`cp .env.release .env` avant `flutter build`). Une version release refuse une URL qui n'est pas en `https`.
+- `android/key.properties` (jamais commité, modèle dans `android/key.properties.example`) : la clé qui signe la version release. Sans ce fichier, le build release n'est pas signé, ce qui est ce que F-Droid attend. Voir `docs/publication/SIGNATURE_ANDROID.md`.
+- `fdroid/fr.subrosa.app.yml` : la recette de compilation pour F-Droid, à soumettre au dépôt fdroiddata. Voir `fdroid/README.md` et `docs/publication/F_DROID.md`.
+- `docs/publication/PLAY_STORE.md` : la liste de contrôle de la Play Console (formulaire de sécurité des données, classification, signature par Google Play).
+- `CHANGELOG.md` : l'historique des versions, au format Keep a Changelog.
+
+Publier une version :
+
+```bash
+cp .env.release .env
+```
+
+```bash
+flutter build appbundle --release
+```
+
+```bash
+flutter build apk --release
+```
+
+Puis créer le tag `v<version>` (`v0.1.0` pour `version: 0.1.0+1` dans `pubspec.yaml`) : c'est lui que F-Droid compile. Chaque version publiée doit porter un `versionCode` (le nombre après le `+`) strictement supérieur au précédent.
 
 # Auteur
 

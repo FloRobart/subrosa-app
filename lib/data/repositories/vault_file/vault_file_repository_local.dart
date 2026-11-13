@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:subrosa_app/config/constantes.dart';
 import 'package:subrosa_app/config/shared_preferences_keys.dart';
+import 'package:subrosa_app/domain/models/platform/platform_exceptions.dart';
 import 'package:subrosa_app/domain/models/vault/vault_file_info.dart';
 import 'package:subrosa_app/utils/vault_file_name.dart';
 import 'package:synchronized/synchronized.dart';
@@ -282,8 +283,10 @@ class VaultFileRepositoryLocal {
   /*=========*/
   /* DIALOGS */
   /*=========*/
+  /// Shows the file dialog of the platform. Null when the user cancelled.
+  /// Throws [FileDialogException] when the dialog itself cannot be shown.
   Future<PlatformFile?> pickFile() {
-    return FilePicker.pickFile(dialogTitle: 'Choisir un fichier KeePass');
+    return _showDialog(() => FilePicker.pickFile(dialogTitle: 'Choisir un fichier KeePass'));
   }
 
   /// On a phone the picker copies the chosen file in the cache of the application:
@@ -298,11 +301,15 @@ class VaultFileRepositoryLocal {
   }
 
   /// Shows the save dialog of the platform and writes the bytes where the user chose.
+  /// Returns false when cancelled. Throws [FileDialogException] when the dialog itself
+  /// cannot be shown.
   Future<bool> saveBytesWithDialog(String fileName, Uint8List bytes) async {
-    final savedUri = await FilePicker.saveFile(
-      dialogTitle: 'Exporter le fichier KeePass',
-      fileName: fileName,
-      bytes: bytes,
+    final savedUri = await _showDialog(
+      () => FilePicker.saveFile(
+        dialogTitle: 'Exporter le fichier KeePass',
+        fileName: fileName,
+        bytes: bytes,
+      ),
     );
     if (savedUri == null) {
       return false;
@@ -319,5 +326,17 @@ class VaultFileRepositoryLocal {
     }
 
     return true;
+  }
+
+  /// On Linux the dialogs come from the XDG desktop portal, a separate program reached
+  /// over D-Bus: when it is missing, the call fails instead of showing anything. A
+  /// cancelled dialog answers null and is not a failure.
+  Future<T> _showDialog<T>(Future<T> Function() showDialog) async {
+    try {
+      return await showDialog();
+    } on Object catch (error) {
+      _logger.warning('File dialog unavailable: $error');
+      throw FileDialogException(error);
+    }
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:logging/logging.dart';
@@ -10,13 +12,31 @@ final biometricServiceProvider = Provider<BiometricService>((ref) {
 });
 
 /// Fingerprint or face authentication of the device.
+///
+/// The local_auth plugin has an implementation on Android, iOS, macOS and Windows
+/// (Windows Hello) but none on Linux: there, every call would raise instead of
+/// answering. The plugin is therefore never asked on an unsupported platform, and the
+/// biometric unlock is simply never offered.
 class BiometricService {
-  BiometricService(this._localAuthentication);
+  BiometricService(this._localAuthentication, {bool? platformSupported})
+      : _platformSupported = platformSupported ?? platformSupportsBiometrics;
 
   final LocalAuthentication _localAuthentication;
 
+  /// Whether the plugin can work on the current platform. Only the tests replace it.
+  final bool _platformSupported;
+
+  /// True on the platforms where the local_auth plugin has an implementation.
+  static bool get platformSupportsBiometrics {
+    return Platform.isAndroid || Platform.isIOS || Platform.isMacOS || Platform.isWindows;
+  }
+
   /// True when the device has an enrolled biometric that the application can use.
   Future<bool> isAvailable() async {
+    if (!_platformSupported) {
+      return false;
+    }
+
     try {
       final isSupported = await _localAuthentication.isDeviceSupported();
       if (!isSupported) {
@@ -31,14 +51,19 @@ class BiometricService {
       final biometrics = await _localAuthentication.getAvailableBiometrics();
       return biometrics.isNotEmpty;
     } catch (error) {
-      /* Platforms without biometric support throw instead of answering false */
+      /* A platform without biometric support throws instead of answering false */
       _logger.warning('Biometrics unavailable: $error');
       return false;
     }
   }
 
-  /// Asks the user to authenticate. Returns false when they cancel or fail.
+  /// Asks the user to authenticate. Returns false when they cancel or fail, and on a
+  /// platform without biometrics.
   Future<bool> authenticate(String reason) async {
+    if (!_platformSupported) {
+      return false;
+    }
+
     try {
       return await _localAuthentication.authenticate(
         localizedReason: reason,

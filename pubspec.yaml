@@ -42,6 +42,8 @@ dependencies:
 
   # Storage and security
   flutter_secure_storage: 10.3.4
+  # AES-256-GCM of the envelope wrapping the vault sent to the synchronisation server
+  pointycastle: 4.0.0
   local_auth: 2.3.0
   path_provider: 2.1.6
   file_picker: 13.3.2

@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:subrosa_app/domain/models/platform/platform_exceptions.dart';
 import 'package:subrosa_app/domain/use_cases/auth/login/login_usecase.dart';
 
 /// Provides an instance of [LoginBodyViewModel].
@@ -20,10 +21,13 @@ class LoginBodyViewModel {
   Future<String?> get getEmail => loginUseCase.getEmail;
 
   /// Asks a login code. Returns false when the request failed.
+  /// Throws [SecureStorageUnavailableException] when the login values cannot be kept.
   Future<bool> loginRequest(String email) async {
     try {
       await loginUseCase.loginRequest(email);
       return true;
+    } on SecureStorageUnavailableException {
+      rethrow;
     } catch (error) {
       return false;
     }

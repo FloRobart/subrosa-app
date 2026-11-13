@@ -65,6 +65,18 @@ class Constantes {
   static const int maxSyncAttempts = 3;
   static const int maxVaultSizeBytes = 32 * 1024 * 1024;
 
+  /* Envelope wrapping the vault sent to the server (see VaultEnvelopeService).
+     The key derivation parameters are fixed by the version of the envelope: the server
+     never sees which parameters protect a vault. They match the default KDF of a vault. */
+  static const int envelopeVersion = 1;
+  static const int envelopeSaltLength = 32;
+  static const int envelopeNonceLength = 12;
+  static const int envelopeTagLength = 16;
+  static const int envelopePaddingBlockBytes = 64 * 1024;
+  static const int envelopeKdfMemoryMebibytes = 64;
+  static const int envelopeKdfIterations = 3;
+  static const int envelopeKdfParallelism = 2;
+
   /* Autofill: KeePassDX and Keepass2Android store the Android package in the URL with this scheme */
   static const String androidAppUrlScheme = 'androidapp://';
   static const String androidAppCustomFieldName = 'AndroidApp';

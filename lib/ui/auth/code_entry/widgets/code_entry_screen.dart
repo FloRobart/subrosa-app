@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:subrosa_app/domain/models/platform/platform_exceptions.dart';
 import 'package:subrosa_app/routing/routes.dart';
 import 'package:subrosa_app/ui/auth/code_entry/view_models/code_entry_viewmodel.dart';
+import 'package:subrosa_app/ui/core/ui/utils/platform_messages.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/app_dialogs.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/welcome_layout.dart';
 
@@ -41,6 +43,11 @@ class _CodeEntryScreenState extends ConsumerState<CodeEntryScreen> {
         return;
       }
       context.go(AppRoutes.account);
+    } on SecureStorageUnavailableException {
+      /* Linux without a keyring: the JWT has nowhere safe to go */
+      if (mounted) {
+        showAppSnackBar(context, secureStorageUnavailableMessage, isError: true);
+      }
     } finally {
       if (mounted) {
         setState(() => _isSubmitting = false);

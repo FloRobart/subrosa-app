@@ -2,6 +2,7 @@ import 'package:subrosa_app/data/repositories/auth/auth_repository.dart';
 import 'package:subrosa_app/data/repositories/auth/auth_repository_local.dart';
 import 'package:subrosa_app/data/repositories/auth/auth_repository_remote.dart';
 import 'package:subrosa_app/data/services/auth/auth_manager.dart';
+import 'package:subrosa_app/domain/models/platform/platform_exceptions.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
   const AuthRepositoryImpl({
@@ -15,18 +16,23 @@ class AuthRepositoryImpl implements AuthRepository {
   final AuthManager globalAuthNotifier;
 
   /// Requests a login code for the given email, saves the email and the token locally.
+  /// Throws [SecureStorageUnavailableException] when the values cannot be kept.
   @override
   Future<void> requestLoginCode(String email) async {
     try {
       await local.saveEmail(email);
       final token = await remote.requestLoginCode(email);
       await local.saveLoginToken(token);
+    } on SecureStorageUnavailableException {
+      /* The screen explains what is missing on the computer */
+      rethrow;
     } catch (error) {
       throw Exception('Failed to request login code');
     }
   }
 
   /// Confirms the login code, retrieves the JWT and updates the global auth state.
+  /// Throws [SecureStorageUnavailableException] when the JWT cannot be kept.
   @override
   Future<bool> confirmLoginCode(String secret) async {
     try {
@@ -39,6 +45,8 @@ class AuthRepositoryImpl implements AuthRepository {
       await local.deleteLoginToken();
 
       return true;
+    } on SecureStorageUnavailableException {
+      rethrow;
     } catch (_) {
       throw Exception('Failed to confirm login code');
     }

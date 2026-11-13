@@ -1,0 +1,8 @@
+Première version de SubRosa.
+
+• Coffre au format KeePass (.kdbx), chiffré avec AES-256 ou ChaCha20 et Argon2id
+• Comptes, dossiers, recherche, générateur de mots de passe
+• Verrouillage automatique, déverrouillage biométrique, protection de l'écran
+• Remplissage automatique des autres applications (Android 10+)
+• Compte et synchronisation optionnels : le serveur ne reçoit que le fichier chiffré
+• Thèmes clair, sombre et personnalisés

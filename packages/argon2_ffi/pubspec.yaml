@@ -3,7 +3,7 @@ description: Argon2 implementation by using ffi as flutter plugin. use argon2_ff
 homepage: https://github.com/authpass/argon2_ffi
 repository: https://github.com/authpass/argon2_ffi
 # SubRosa: vendored and patched copy of argon2_ffi 1.0.0+2 (see SUBROSA_PATCHES.md)
-version: 1.0.0+2-subrosa.1
+version: 1.0.0+2-subrosa.2
 publish_to: none
 
 environment:

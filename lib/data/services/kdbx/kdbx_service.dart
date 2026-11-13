@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:argon2_ffi_base/argon2_ffi_base.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:kdbx/kdbx_advanced.dart';
@@ -21,6 +22,9 @@ class KdbxService {
 
   /// True when the key derivation runs with the native Argon2 library.
   bool get usesNativeArgon2 => _format.argon2.isFfi;
+
+  /// The Argon2 implementation of the files, shared with the envelope of the synchronisation.
+  Argon2 get argon2 => _format.argon2;
 
   /// Builds the credentials of a vault from its master password and an optional key file.
   static Credentials buildCredentials(

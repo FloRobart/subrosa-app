@@ -54,4 +54,40 @@ void main() {
 
     expect(statusOf(container), VaultStatus.unlocked);
   });
+
+  /* On Linux and Windows, "inactive" means that the window lost the focus and "hidden"
+     that it was minimised; "paused" never happens there */
+  testWidgets('stays unlocked when the window only loses the focus (desktop)', (tester) async {
+    final container = await pumpUnlockedApp(tester);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump(background + const Duration(seconds: 1));
+
+    expect(statusOf(container), VaultStatus.unlocked);
+  });
+
+  testWidgets('locks when the window stays minimised (desktop)', (tester) async {
+    final container = await pumpUnlockedApp(tester);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    await tester.pump(background - const Duration(seconds: 1));
+    expect(statusOf(container), VaultStatus.unlocked);
+
+    await tester.pump(const Duration(seconds: 2));
+    expect(statusOf(container), VaultStatus.locked);
+  });
+
+  testWidgets('stays unlocked when the window is restored before the delay (desktop)',
+      (tester) async {
+    final container = await pumpUnlockedApp(tester);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    await tester.pump(const Duration(seconds: 5));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump(background);
+
+    expect(statusOf(container), VaultStatus.unlocked);
+  });
 }

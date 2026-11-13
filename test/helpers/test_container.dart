@@ -16,6 +16,7 @@ import 'package:subrosa_app/data/services/kdbx/kdbx_service.dart';
 import 'package:subrosa_app/data/services/security/biometric_key_store.dart';
 import 'package:subrosa_app/data/services/security/biometric_service.dart';
 import 'package:subrosa_app/data/services/security/secure_storage_service.dart';
+import 'package:subrosa_app/data/services/security/vault_envelope_service.dart';
 import 'package:subrosa_app/domain/models/settings/app_settings.dart';
 import 'package:subrosa_app/domain/models/vault/vault_security_settings.dart';
 import 'package:subrosa_app/domain/use_cases/settings/settings_usecase.dart';
@@ -42,6 +43,18 @@ KdbxService createTestKdbxService() {
   return KdbxService(KdbxFormat(const PointyCastleArgon2()));
 }
 
+/// Small key derivation parameters for the envelope of the synchronisation.
+const VaultEnvelopeKdfParameters fastEnvelopeKdf = VaultEnvelopeKdfParameters(
+  memoryMebibytes: 8,
+  iterations: 1,
+  parallelism: 1,
+);
+
+/// A [VaultEnvelopeService] using the pure Dart Argon2 with [fastEnvelopeKdf].
+VaultEnvelopeService createTestEnvelopeService() {
+  return VaultEnvelopeService(argon2: const PointyCastleArgon2(), kdfParameters: fastEnvelopeKdf);
+}
+
 /// A container of providers where the platform is replaced by in-memory fakes.
 /// [server] links the device with the other devices of the test.
 ProviderContainer createTestContainer({FakeSyncServer? server, String? jwt}) {
@@ -54,6 +67,7 @@ ProviderContainer createTestContainer({FakeSyncServer? server, String? jwt}) {
   final container = ProviderContainer(
     overrides: [
       kdbxServiceProvider.overrideWithValue(createTestKdbxService()),
+      vaultEnvelopeServiceProvider.overrideWithValue(createTestEnvelopeService()),
       vaultFileRepositoryProvider.overrideWithValue(FakeVaultFileRepository()),
       secureStorageServiceProvider.overrideWithValue(secureStorage),
       biometricServiceProvider.overrideWithValue(FakeBiometricService()),

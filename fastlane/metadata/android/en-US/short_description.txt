@@ -1,0 +1,1 @@
+Free KeePass-compatible password manager. No tracking, optional sync.

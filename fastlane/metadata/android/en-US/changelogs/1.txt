@@ -1,0 +1,8 @@
+First release of SubRosa.
+
+• KeePass (.kdbx) vault, encrypted with AES-256 or ChaCha20 and Argon2id
+• Accounts, folders, search, password generator
+• Automatic lock, biometric unlock, screen protection
+• Autofill of other applications (Android 10+)
+• Optional account and synchronisation: the server only receives the encrypted file
+• Light, dark and custom themes

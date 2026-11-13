@@ -1,0 +1,15 @@
+# Template of android/key.properties: the release key of SubRosa for Google Play and
+# for the APK installed by hand. Copy this file to android/key.properties and fill it.
+#
+# /!\ key.properties and the keystore (*.jks, *.keystore) are ignored by git and must
+# NEVER be committed nor shared: whoever holds them can publish an update of the
+# application. See docs/publication/SIGNATURE_ANDROID.md to generate the keystore.
+#
+# Without android/key.properties the release build is left unsigned (F-Droid signs it).
+
+# Path of the keystore. An absolute path is recommended; a relative path is resolved
+# from the android/ folder (android/upload-keystore.jks here).
+storeFile=upload-keystore.jks
+storePassword=<mot de passe du keystore>
+keyAlias=upload
+keyPassword=<mot de passe de la clé>

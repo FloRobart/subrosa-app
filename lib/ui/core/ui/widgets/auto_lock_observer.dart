@@ -56,16 +56,31 @@ class _AutoLockObserverState extends ConsumerState<AutoLockObserver>
         Constantes.defaultLockAfterInactivitySeconds;
   }
 
+  /// The lifecycle differs between a phone and a computer:
+  /// - on Android, leaving the application gives inactive, hidden then paused, and the
+  ///   return gives hidden, inactive then resumed;
+  /// - on Linux and Windows, paused never happens: the window is hidden when it is
+  ///   minimised, and inactive every time it loses the focus, for example while the
+  ///   user pastes a copied password in a browser.
+  ///
+  /// The background lock therefore starts on hidden or paused and never on inactive: a
+  /// window that merely lost the focus is still on the screen, in front of the user. A
+  /// hidden state met on the way back to the foreground is harmless, the timer already
+  /// runs, and only resumed cancels it, when the user is back for real.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
 
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
-      _onBackground();
-      return;
-    }
-    if (state == AppLifecycleState.resumed) {
-      _onForeground();
+    switch (state) {
+      case AppLifecycleState.paused:
+      case AppLifecycleState.hidden:
+        _onBackground();
+      case AppLifecycleState.resumed:
+        _onForeground();
+      case AppLifecycleState.inactive:
+      case AppLifecycleState.detached:
+        /* Focus lost or process ending: nothing to lock yet */
+        break;
     }
   }
 
