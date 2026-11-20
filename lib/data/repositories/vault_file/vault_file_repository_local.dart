@@ -10,7 +10,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:subrosa_app/config/constantes.dart';
 import 'package:subrosa_app/config/shared_preferences_keys.dart';
 import 'package:subrosa_app/domain/models/platform/platform_exceptions.dart';
+import 'package:subrosa_app/domain/models/vault/vault_exceptions.dart';
 import 'package:subrosa_app/domain/models/vault/vault_file_info.dart';
+import 'package:subrosa_app/utils/vault_file_digest.dart';
 import 'package:subrosa_app/utils/vault_file_name.dart';
 import 'package:synchronized/synchronized.dart';
 
@@ -103,6 +105,23 @@ class VaultFileRepositoryLocal {
     return _privateFile(directory, uniqueName);
   }
 
+  /// The vault files of the private storage, sorted by name. The backups and the
+  /// temporary files of the writes are left out.
+  Future<List<VaultFileInfo>> listPrivateFiles() async {
+    final directory = await privateVaultsDirectory();
+    final files = <VaultFileInfo>[];
+
+    await for (final entity in directory.list(followLinks: false)) {
+      final fileName = path.basename(entity.path);
+      if (entity is File && fileName.endsWith(Constantes.vaultFileExtension)) {
+        files.add(_privateFile(directory, fileName));
+      }
+    }
+
+    files.sort((first, second) => first.name.compareTo(second.name));
+    return files;
+  }
+
   /// Copies the content of a chosen file into the private storage.
   Future<VaultFileInfo> importBytes(String fileName, Uint8List bytes) async {
     final file = await buildPrivateFile(fileName);
@@ -139,8 +158,16 @@ class VaultFileRepositoryLocal {
   /*==============*/
   /* READ / WRITE */
   /*==============*/
-  Future<bool> exists(VaultFileInfo file) {
-    return File(file.path).exists();
+  /// True when the file or the backup of its previous version exists: a write
+  /// interrupted by an earlier version of the application could leave the backup only,
+  /// which [readBytes] puts back in place.
+  Future<bool> exists(VaultFileInfo file) async {
+    final storagePath = await _storagePath(file);
+    if (await File(storagePath).exists()) {
+      return true;
+    }
+
+    return File(_backupPathOf(storagePath)).exists();
   }
 
   /// Reads the file, or its backup when a previous write was interrupted.
@@ -164,14 +191,23 @@ class VaultFileRepositoryLocal {
     throw FileSystemException('Vault file not found', file.path);
   }
 
-  /// Writes the new content in a temporary file first, keeps the previous version as a
-  /// backup, then moves the temporary file in place: the vault can never be half written.
+  /// Writes the new content in a temporary file first, copies the previous version to
+  /// the backup, then moves the temporary file over the vault, which replaces it in a
+  /// single step: the vault is never half written, and never missing either.
   /// The writes of a same file are serialised, each one with its own temporary name.
-  Future<void> writeBytes(VaultFileInfo file, Uint8List bytes) {
-    return _lockOf(file.path).synchronized(() => _writeBytesLocked(file, bytes));
+  /// With [expectedDigest], a file changed by another writer is left untouched and
+  /// [VaultFileChangedException] is thrown.
+  Future<void> writeBytes(VaultFileInfo file, Uint8List bytes, {String? expectedDigest}) {
+    return _lockOf(file.path).synchronized(
+      () => _writeBytesLocked(file, bytes, expectedDigest),
+    );
   }
 
-  Future<void> _writeBytesLocked(VaultFileInfo file, Uint8List bytes) async {
+  Future<void> _writeBytesLocked(
+    VaultFileInfo file,
+    Uint8List bytes,
+    String? expectedDigest,
+  ) async {
     final storagePath = await _storagePath(file);
     final target = File(storagePath);
     await target.parent.create(recursive: true);
@@ -180,16 +216,32 @@ class VaultFileRepositoryLocal {
     await temporary.writeAsBytes(bytes, flush: true);
     await _restrictToOwner(temporary.path, isDirectory: false);
 
-    if (await target.exists()) {
-      final backup = File(_backupPathOf(storagePath));
-      if (await backup.exists()) {
-        await backup.delete();
-      }
-      await target.rename(backup.path);
+    try {
+      await _backUpCurrentContent(target, expectedDigest);
+    } on VaultFileChangedException {
+      await temporary.delete();
+      rethrow;
     }
 
     await temporary.rename(storagePath);
     await _deleteStaleTemporaryFiles(storagePath);
+  }
+
+  /// Copies the current content of the vault to its backup, once checked against the
+  /// digest the session expects. A vault that does not exist yet has nothing to keep.
+  Future<void> _backUpCurrentContent(File target, String? expectedDigest) async {
+    if (!await target.exists()) {
+      return;
+    }
+
+    final currentBytes = await target.readAsBytes();
+    if (expectedDigest != null && vaultFileDigest(currentBytes) != expectedDigest) {
+      throw VaultFileChangedException(target.path);
+    }
+
+    final backup = File(_backupPathOf(target.path));
+    await backup.writeAsBytes(currentBytes, flush: true);
+    await _restrictToOwner(backup.path, isDirectory: false);
   }
 
   Future<void> deleteBackup(VaultFileInfo file) {

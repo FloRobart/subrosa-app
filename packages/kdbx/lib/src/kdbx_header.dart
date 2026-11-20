@@ -277,6 +277,7 @@ class KdbxHeader {
         kdfParameters,
         ByteUtils.randomBytes(Consts.DefaultKdfSaltLength),
       );
+      _rewriteAesKdfRoundsAsUInt64(kdfParameters);
       writeKdfParameters(kdfParameters);
       //         var ivLength = this.dataCipherUuid.toString() === Consts.CipherId.ChaCha20 ? 12 : 16;
       //        this.encryptionIV = Random.getBytes(ivLength);
@@ -291,6 +292,20 @@ class KdbxHeader {
         'We do not support Kdbx 3.x and 4.x right now. ($version)',
       );
     }
+  }
+
+  /// Stores the AES-KDF rounds with the UInt64 type of KeePass. The files saved
+  /// by the earlier versions of this package stored them as an Int64, which
+  /// KeePass 2.x refuses: they are fixed at their next save.
+  ///
+  /// SubRosa patch.
+  static void _rewriteAesKdfRoundsAsUInt64(VarDictionary kdfParameters) {
+    final rounds = KdfField.rounds.read(kdfParameters);
+    if (rounds == null) {
+      return;
+    }
+
+    KdfField.rounds.write(kdfParameters, rounds);
   }
 
   void write(WriterHelper writer) {

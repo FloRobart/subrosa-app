@@ -130,8 +130,11 @@ class _TextInputDialogState extends State<_TextInputDialog> {
     super.dispose();
   }
 
+  /// A name is trimmed, a password never: spaces around a master password are part of
+  /// it, and trimming them would make a right password look wrong.
   void _submit() {
-    final value = _controller.text.trim();
+    final typedValue = _controller.text;
+    final value = widget.obscureText ? typedValue : typedValue.trim();
     if (value.isEmpty) {
       return;
     }

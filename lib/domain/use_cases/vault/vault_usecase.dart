@@ -8,12 +8,14 @@ import 'package:subrosa_app/data/services/kdbx/kdbx_service.dart';
 import 'package:subrosa_app/data/services/security/biometric_unlock_service.dart';
 import 'package:subrosa_app/data/services/security/clipboard_service.dart';
 import 'package:subrosa_app/data/services/vault/open_vault.dart';
+import 'package:subrosa_app/data/services/vault/vault_file_writer.dart';
 import 'package:subrosa_app/data/services/vault/vault_session_manager.dart';
 import 'package:subrosa_app/domain/models/sync/sync_metadata.dart';
 import 'package:subrosa_app/domain/models/vault/vault_exceptions.dart';
 import 'package:subrosa_app/domain/models/vault/vault_file_info.dart';
 import 'package:subrosa_app/domain/models/vault/vault_security_settings.dart';
 import 'package:subrosa_app/domain/use_cases/sync/sync_usecase.dart';
+import 'package:subrosa_app/utils/vault_file_digest.dart';
 import 'package:subrosa_app/utils/vault_file_name.dart';
 
 /// Provides an instance of [VaultUseCase].
@@ -21,6 +23,7 @@ final vaultUseCaseProvider = Provider<VaultUseCase>((ref) {
   return VaultUseCase(
     kdbxService: ref.read(kdbxServiceProvider),
     fileRepository: ref.read(vaultFileRepositoryProvider),
+    fileWriter: ref.read(vaultFileWriterProvider),
     syncRepository: ref.read(syncRepositoryProvider),
     biometricUnlock: ref.read(biometricUnlockServiceProvider),
     clipboardService: ref.read(clipboardServiceProvider),
@@ -38,6 +41,7 @@ class VaultUseCase {
   VaultUseCase({
     required this.kdbxService,
     required this.fileRepository,
+    required this.fileWriter,
     required this.syncRepository,
     required this.biometricUnlock,
     required this.clipboardService,
@@ -47,6 +51,7 @@ class VaultUseCase {
 
   final KdbxService kdbxService;
   final VaultFileRepository fileRepository;
+  final VaultFileWriter fileWriter;
   final SyncRepository syncRepository;
   final BiometricUnlockService biometricUnlock;
   final ClipboardService clipboardService;
@@ -70,14 +75,18 @@ class VaultUseCase {
       credentials: credentials,
       security: security,
     );
+    final vault = OpenVault(
+      kdbxFile: kdbxFile,
+      credentials: credentials,
+      file: file,
+      fileDigest: null,
+    );
 
-    await kdbxService.saveTo(kdbxFile, (bytes) => fileRepository.writeBytes(file, bytes));
+    await fileWriter.write(vault);
     await fileRepository.setConfiguredFile(file);
     await _resetDeviceState();
 
-    session.setUnlocked(
-      OpenVault(kdbxFile: kdbxFile, credentials: credentials, file: file),
-    );
+    await session.setUnlocked(vault);
   }
 
   /// Lets the user choose an existing KeePass file. Returns false when cancelled.
@@ -87,11 +96,27 @@ class VaultUseCase {
       return false;
     }
 
+    await _useFile(file);
+    return true;
+  }
+
+  /// The vaults kept in the private storage of this device: a vault the user stopped
+  /// using stays there, and can be opened again from the welcome screen.
+  Future<List<VaultFileInfo>> listDeviceVaults() {
+    return fileRepository.listPrivateFiles();
+  }
+
+  /// Uses again a vault kept in the private storage of this device.
+  Future<void> reopenDeviceVault(VaultFileInfo file) {
+    return _useFile(file);
+  }
+
+  /// Configures [file] for the next unlock. The biometric key and the link with the
+  /// server belong to the previous file: they are reset.
+  Future<void> _useFile(VaultFileInfo file) async {
     await fileRepository.setConfiguredFile(file);
     await _resetDeviceState();
-    session.setConfiguredFile(file);
-
-    return true;
+    await session.setConfiguredFile(file);
   }
 
   /*========*/
@@ -134,8 +159,13 @@ class VaultUseCase {
       throw VaultOpenException(error.toString());
     }
 
-    session.setUnlocked(
-      OpenVault(kdbxFile: kdbxFile, credentials: credentials, file: file),
+    await session.setUnlocked(
+      OpenVault(
+        kdbxFile: kdbxFile,
+        credentials: credentials,
+        file: file,
+        fileDigest: vaultFileDigest(bytes),
+      ),
     );
   }
 
@@ -167,18 +197,23 @@ class VaultUseCase {
   /*======*/
   /* LOCK */
   /*======*/
-  /// Forgets the decrypted content and any copied secret.
+  /// Forgets the decrypted content and any copied secret. The screens see the vault
+  /// locked at once; its secrets are wiped as soon as the save in progress, if any,
+  /// has written the file.
   Future<void> lock() async {
+    final locking = session.lock();
     await clipboardService.clearSecret();
-    session.lock();
+    await locking;
   }
 
-  /// Forgets the configured file, to create or import another one.
+  /// Forgets the configured file, to create or open another one. The file itself is
+  /// deleted only when [deleteFile] is true: otherwise a vault of the private storage
+  /// stays listed on the welcome screen, to be opened again.
   Future<void> forgetVault({required bool deleteFile}) async {
     await lock();
     await fileRepository.forgetConfiguredFile(deleteFile: deleteFile);
     await _resetDeviceState();
-    session.forgetFile();
+    await session.forgetFile();
   }
 
   /*======*/
@@ -194,14 +229,10 @@ class VaultUseCase {
     syncUseCase.scheduleSynchronisation();
   }
 
-  /// Encrypts the open vault into its file. Returns the written bytes.
+  /// Encrypts the open vault into its file, after merging what another writer saved
+  /// in the file meanwhile (see [VaultFileWriter]). Returns the written bytes.
   Future<Uint8List> writeToDisk() {
-    final vault = session.openVault;
-
-    return kdbxService.saveTo(
-      vault.kdbxFile,
-      (bytes) => fileRepository.writeBytes(vault.file, bytes),
-    );
+    return fileWriter.write(session.openVault);
   }
 
   /// Lets the user save a copy of the file, after checking the master password.
@@ -279,8 +310,11 @@ class VaultUseCase {
     await fileRepository.deleteBackup(session.openVault.file);
   }
 
-  /// A new file means a new biometric key and a new synchronisation history.
+  /// A new file means a new biometric key and a new synchronisation history. A
+  /// synchronisation of the previous file ends first: it must not link the new file
+  /// with the remote copy of the previous one once the history is reset.
   Future<void> _resetDeviceState() async {
+    await syncUseCase.stopSynchronisation();
     await biometricUnlock.disableIfEnabled();
     await syncRepository.saveMetadata(const SyncMetadata());
   }

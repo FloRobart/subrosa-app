@@ -127,6 +127,42 @@ cannot open the databases created by recent versions of KeePassXC and KeePassDX.
    future field cannot leak. `KdbxEntry.toString()` keeps printing the title or the user name
    (plain values, needed by the merge log), and prints the placeholder when they are protected.
    - Tests: `test/secret_to_string_test.dart`.
+9. Wiping during a save (audit of 2026-11-20, critical finding). A KDBX 4 save serialises the
+   protected values after the key derivation, which takes a while: a vault locked during that
+   time was written with every secret empty, in a file that the master password still opened.
+   - `lib/src/kdbx_format.dart` (`save`, `_saveSynchronized`, `_refuseWipedFile`): the
+     `isWiped` check also runs once the save holds the save lock, and again after the key
+     derivation, before anything is serialised. A wiped file throws a `StateError` and the
+     save callback is never called.
+   - `lib/src/kdbx_file.dart`: `wipeSecretsAfterSaves()` takes the save lock, so that a save
+     already running completes with the real content before the secrets are wiped.
+     `wipeSecrets()` also zeroes the inner random stream key of a KDBX 4 file (the KDBX 3 key
+     is stored in clear in the outer header and is left alone).
+   - Tests: `test/wipe_secrets_test.dart` (group "Wiping while a save is running").
+10. Recycle bin deleted for good. Upstream cached the recycle bin: once it was deleted for good,
+    `recycleBin` kept returning the detached group, and the next deletion moved the object out
+    of the file without any deleted object record.
+    - `lib/src/kdbx_file.dart`: `recycleBin` never returns a group which is no longer in the
+      tree; `refreshRecycleBin()` drops the cached recycle bin and sets `RecycleBinUUID` back to
+      the nil uuid when the recycle bin left the tree. It runs after `deletePermanently`
+      (`lib/src/kdbx_dao.dart`) and after `merge`, which may also name another recycle bin.
+    - Tests: `test/recycle_bin_test.dart`.
+11. Key derivation parameters read from the header (audit finding: limits bypassed with
+    negative values). A UInt64 above 2^63 reads as a negative Dart integer, and the native
+    Argon2 library received the values as 32-bit unsigned integers: a crafted header made it
+    derive with billions of iterations.
+    - `lib/src/crypto/key_encrypter_kdf.dart` (`_argon2ArgumentsOf`): missing parameters, a
+      memory below 8 KiB or above 2^32 - 1 KiB, iterations outside 1..2^32 - 1, a parallelism
+      outside 1..2^24 - 1 and a version other than 0x10 or 0x13 throw
+      `KdbxCorruptedFileException` before anything is derived. Negative AES-KDF rounds too.
+    - Tests: `test/kdf_parameters_test.dart`.
+12. Type of the AES-KDF rounds. KeePass declares `R` as a UInt64 and KeePass 2.x refuses another
+    type; upstream wrote an Int64.
+    - `lib/src/crypto/key_encrypter_kdf.dart`: `KdfField.rounds` is a UInt64. Reading ignores
+      the stored type, so the files written before keep opening.
+    - `lib/src/kdbx_header.dart` (`generateSalts`, `_rewriteAesKdfRoundsAsUInt64`): the rounds
+      of a file read with an Int64 are rewritten as a UInt64 at its next save.
+    - Tests: `test/kdf_parameters_test.dart`.
 
 ## Prebuilt native library used by the tests
 

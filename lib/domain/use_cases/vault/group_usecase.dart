@@ -84,6 +84,14 @@ class GroupUseCase {
   /*========*/
   /* DELETE */
   /*========*/
+  /// True when [deleteGroup] deletes the folder for good: it is the recycle bin, or a
+  /// folder already inside it. The other folders go to the recycle bin.
+  bool deletesForGood(String uuid) {
+    final vault = session.openVault;
+
+    return _isRecycleBinOrInside(_findGroup(vault, uuid), vault.kdbxFile.recycleBin);
+  }
+
   /// Moves the folder and its content to the recycle bin, or deletes them for good
   /// when the folder is already there. The root folder cannot be deleted.
   Future<void> deleteGroup(String uuid) async {

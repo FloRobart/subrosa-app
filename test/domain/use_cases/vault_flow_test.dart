@@ -2,7 +2,9 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kdbx/kdbx.dart';
 import 'package:subrosa_app/data/repositories/vault_file/vault_file_repository.dart';
+import 'package:subrosa_app/data/services/kdbx/kdbx_service.dart';
 import 'package:subrosa_app/data/services/security/biometric_key_store.dart';
 import 'package:subrosa_app/data/services/vault/vault_session_manager.dart';
 import 'package:subrosa_app/domain/models/vault/entry_draft.dart';
@@ -282,6 +284,92 @@ void main() {
 
       expect(status(), VaultStatus.missing);
       expect(container.read(vaultSessionProvider).file, isNull);
+    });
+  });
+
+  group('Audit of 2026-11-20', () {
+    FakeVaultFileRepository files() => container.read(vaultFileRepositoryProvider) as FakeVaultFileRepository;
+
+    /// Another writer (the autofill window, KeePassXC) adds an account to the file on the disk.
+    Future<void> addAccountBehindTheSession(String title) async {
+      final file = container.read(vaultSessionProvider).file!;
+      final service = createTestKdbxService();
+      final other = await service.open(files().files[file.path]!, KdbxService.buildCredentials(masterPassword));
+      final entry = KdbxEntry.create(other, other.body.rootGroup);
+      other.body.rootGroup.addEntry(entry);
+      entry.setString(KdbxKeyCommon.TITLE, PlainValue(title));
+      files().files[file.path] = await service.save(other);
+    }
+
+    test('locking during a save writes the real content before wiping it', () async {
+      await createVault();
+      final root = entryUseCase().getGroupContent(null).group;
+      final created = await entryUseCase().createEntry(draft(root.uuid));
+
+      final saving = entryUseCase().updateEntry(
+        created.uuid,
+        draft(root.uuid).copyWith(password: 'saved before the lock'),
+      );
+      await vaultUseCase().lock();
+      await saving;
+
+      await vaultUseCase().unlock(masterPassword);
+      expect(entryUseCase().getEntryDetails(created.uuid)!.password, 'saved before the lock');
+    });
+
+    test('merges what another writer saved in the file instead of overwriting it', () async {
+      await createVault();
+      final root = entryUseCase().getGroupContent(null).group;
+      await addAccountBehindTheSession('Saved by the autofill window');
+
+      await entryUseCase().createEntry(draft(root.uuid));
+
+      final titles = entryUseCase().getAllEntries().map((entry) => entry.title);
+      expect(titles, containsAll(['Gmail', 'Saved by the autofill window']));
+      await vaultUseCase().lock();
+      await vaultUseCase().unlock(masterPassword);
+      expect(
+        entryUseCase().getAllEntries().map((entry) => entry.title),
+        containsAll(['Gmail', 'Saved by the autofill window']),
+      );
+    });
+
+    test('never writes over a file that now holds another database', () async {
+      await createVault();
+      final file = container.read(vaultSessionProvider).file!;
+      final root = entryUseCase().getGroupContent(null).group;
+
+      /* Another vault, with the same master password, replaced the file */
+      final service = createTestKdbxService();
+      final otherVault = service.create(
+        databaseName: 'Other',
+        credentials: KdbxService.buildCredentials(masterPassword),
+        security: fastSecurity,
+      );
+      final otherBytes = await service.save(otherVault);
+      files().files[file.path] = otherBytes;
+
+      await expectLater(
+        entryUseCase().createEntry(draft(root.uuid)),
+        throwsA(isA<VaultFileReplacedException>()),
+      );
+      expect(files().files[file.path], otherBytes);
+    });
+
+    test('a vault of the private storage can be opened again after using another file', () async {
+      await createVault();
+      final file = container.read(vaultSessionProvider).file!;
+
+      await vaultUseCase().forgetVault(deleteFile: false);
+      expect(status(), VaultStatus.missing);
+
+      final deviceVaults = await vaultUseCase().listDeviceVaults();
+      expect(deviceVaults.map((vault) => vault.path), [file.path]);
+
+      await vaultUseCase().reopenDeviceVault(deviceVaults.single);
+      expect(status(), VaultStatus.locked);
+      await vaultUseCase().unlock(masterPassword);
+      expect(status(), VaultStatus.unlocked);
     });
   });
 }

@@ -1,8 +1,55 @@
 #include "flutter_window.h"
 
+#include <flutter/standard_method_codec.h>
+
 #include <optional>
+#include <string>
+#include <utility>
+#include <variant>
 
 #include "flutter/generated_plugin_registrant.h"
+#include "secure_clipboard.h"
+
+namespace {
+
+/* Name of the channel of PlatformChannelService, the same as on Android */
+constexpr char kPlatformChannelName[] = "fr.subrosa.app/platform";
+constexpr char kCopyToClipboardMethod[] = "copyToClipboard";
+
+/** The arguments of copyToClipboard. The text points into the arguments of the call. */
+struct CopyArguments {
+  const std::string* text = nullptr;
+  bool is_sensitive = false;
+};
+
+/**
+ * Reads the arguments of copyToClipboard: a map with the text and whether it is
+ * sensitive. Returns false when one of them is missing or of another type.
+ */
+bool ReadCopyArguments(const flutter::EncodableValue* arguments,
+                       CopyArguments* copy_arguments) {
+  const auto* map = std::get_if<flutter::EncodableMap>(arguments);
+  if (map == nullptr) {
+    return false;
+  }
+
+  const auto text = map->find(flutter::EncodableValue("text"));
+  const auto is_sensitive = map->find(flutter::EncodableValue("isSensitive"));
+  if (text == map->end() || is_sensitive == map->end()) {
+    return false;
+  }
+
+  copy_arguments->text = std::get_if<std::string>(&text->second);
+  const auto* is_sensitive_value = std::get_if<bool>(&is_sensitive->second);
+  if (copy_arguments->text == nullptr || is_sensitive_value == nullptr) {
+    return false;
+  }
+
+  copy_arguments->is_sensitive = *is_sensitive_value;
+  return true;
+}
+
+}  /* namespace */
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -25,6 +72,7 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  RegisterPlatformChannel();
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -40,11 +88,51 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  platform_channel_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
 
   Win32Window::OnDestroy();
+}
+
+void FlutterWindow::RegisterPlatformChannel() {
+  platform_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(), kPlatformChannelName,
+          &flutter::StandardMethodCodec::GetInstance());
+
+  platform_channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
+        HandlePlatformCall(call, std::move(result));
+      });
+}
+
+/**
+ * The other methods of the channel (screen protection, scheduled removal from the
+ * clipboard) only exist on Android: Dart falls back to Flutter for them.
+ */
+void FlutterWindow::HandlePlatformCall(
+    const flutter::MethodCall<flutter::EncodableValue>& call,
+    std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
+  if (call.method_name() != kCopyToClipboardMethod) {
+    result->NotImplemented();
+    return;
+  }
+
+  CopyArguments copy_arguments;
+  if (!ReadCopyArguments(call.arguments(), &copy_arguments)) {
+    result->Error("bad_arguments", "copyToClipboard expects a text and isSensitive");
+    return;
+  }
+
+  if (!CopyTextToClipboard(GetHandle(), *copy_arguments.text,
+                           copy_arguments.is_sensitive)) {
+    result->Error("clipboard_unavailable", "The clipboard could not be filled");
+    return;
+  }
+  result->Success();
 }
 
 LRESULT

@@ -4,6 +4,7 @@ import 'package:subrosa_app/data/services/vault/vault_session_manager.dart';
 import 'package:subrosa_app/domain/models/platform/platform_exceptions.dart';
 import 'package:subrosa_app/domain/models/vault/vault_exceptions.dart';
 import 'package:subrosa_app/ui/core/ui/utils/platform_messages.dart';
+import 'package:subrosa_app/ui/core/ui/utils/vault_file_messages.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/app_dialogs.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/card_container.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/section_title.dart';
@@ -44,8 +45,7 @@ class VaultFileSection extends ConsumerWidget {
     final confirmed = await showConfirmationDialog(
       context,
       title: 'Utiliser un autre fichier',
-      message: 'Le fichier actuel reste sur l\'appareil. Vous pourrez créer un '
-          'nouveau coffre ou ouvrir un autre fichier KeePass.',
+      message: useAnotherFileMessage(ref.read(vaultSessionProvider).file),
       confirmLabel: 'Continuer',
     );
     if (confirmed) {

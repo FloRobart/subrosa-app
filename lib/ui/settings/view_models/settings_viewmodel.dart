@@ -37,6 +37,8 @@ class SettingsViewModel {
 
   bool get isAndroid => Platform.isAndroid;
 
+  bool get isWindows => Platform.isWindows;
+
   Future<void> enableBiometrics() => vaultUseCase.enableBiometricUnlock();
 
   /// Throws [InvalidMasterPasswordException] when the password is wrong.

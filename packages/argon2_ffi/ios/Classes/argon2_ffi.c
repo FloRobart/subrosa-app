@@ -3,6 +3,7 @@
 #include <string.h>
 #include <stdio.h>
 #include "argon2src/argon2.h"
+#include "argon2src/core.h"
 
 #define _CRT_SECURE_NO_WARNINGS
 
@@ -17,6 +18,26 @@ ARGON2_PUBLIC int32_t native_add(int32_t x, int32_t y) {
 #define HASHLEN 32
 #define SALTLEN 16
 #define PWD "password"
+
+/* SubRosa patch: longest derived key returned by hp_argon2_hash. KeePass and the
+ * envelope of SubRosa derive 32 bytes. */
+#define MAX_HASH_LENGTH 64
+
+/* Base64 of the longest derived key, with its terminating zero */
+#define MAX_RESULT_LENGTH (((MAX_HASH_LENGTH + 2) / 3) * 4 + 1)
+
+/* Storage of one variable per thread */
+#if defined(_MSC_VER)
+#define THREAD_LOCAL __declspec(thread)
+#else
+#define THREAD_LOCAL __thread
+#endif
+
+/* SubRosa patch: the result of the last derivation of each thread. The Dart side
+ * (argon2_ffi_base) copies the returned string at once and never frees it: upstream
+ * leaked a malloc'd copy of every derived key. This buffer is wiped at the start of the
+ * next derivation of the same thread. */
+static THREAD_LOCAL char result_buffer[MAX_RESULT_LENGTH];
 
 #define DEBUG 0
 #define PRINT_DEBUG(fmt, ...) \
@@ -42,18 +63,14 @@ size_t b64_encoded_size(size_t inlen) {
 
 const char b64chars[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
-char *b64_encode(const unsigned char *in, size_t len) {
-    char *out;
+/* SubRosa patch: encodes into |out|, which holds b64_encoded_size(len) + 1 bytes. */
+static void b64_encode_into(const unsigned char *in, size_t len, char *out) {
     size_t elen;
     size_t i;
     size_t j;
     size_t v;
 
-    if (in == NULL || len == 0)
-        return NULL;
-
     elen = b64_encoded_size(len);
-    out = malloc(elen + 1);
     out[elen] = '\0';
 
     for (i = 0, j = 0; i < len; i += 3, j += 4) {
@@ -74,7 +91,19 @@ char *b64_encode(const unsigned char *in, size_t len) {
             out[j + 3] = '=';
         }
     }
+}
 
+char *b64_encode(const unsigned char *in, size_t len) {
+    char *out;
+
+    if (in == NULL || len == 0)
+        return NULL;
+
+    out = malloc(b64_encoded_size(len) + 1);
+    if (out == NULL)
+        return NULL;
+
+    b64_encode_into(in, len, out);
     return out;
 }
 
@@ -112,8 +141,12 @@ ARGON2_PUBLIC char *hp_argon2_hash(uint8_t *key, uint32_t keylen, uint8_t *salt,
                      uint32_t t_cost /* iterations*/, uint32_t parallelism,
                      uint32_t hashlen,
                      uint8_t type, int32_t version) {
-    uint8_t *hash1 = malloc(sizeof(uint8_t) * hashlen);
-    if (hash1 == NULL) {
+    /* SubRosa patch: the derived key lives on the stack and is wiped before returning,
+     * its base64 goes to the buffer of the thread, wiped first. */
+    uint8_t hash1[MAX_HASH_LENGTH];
+
+    secure_wipe_memory(result_buffer, sizeof(result_buffer));
+    if (hashlen == 0 || hashlen > MAX_HASH_LENGTH) {
         return NULL;
     }
     PRINT_DEBUG("keylen: %ld, saltlen: %ld, m_cost: %ld, t_cost: %ld, parallelism: %ld, hashlen: %ld, type: %d, version: %02x\n",
@@ -133,18 +166,24 @@ ARGON2_PUBLIC char *hp_argon2_hash(uint8_t *key, uint32_t keylen, uint8_t *salt,
      * NULL is returned on failure so that the Dart side raises instead of using garbage. */
     int result = argon2_hash(t_cost, m_cost, parallelism, key, keylen, salt, saltlen,
                              hash1, hashlen, NULL, 0, (argon2_type) type, (uint32_t) version);
+
+    /* SubRosa patch: the key is the composite key of the vault, and the Dart side frees
+     * its buffer without erasing it. */
+    if (key != NULL) {
+        secure_wipe_memory(key, keylen);
+    }
     if (result != ARGON2_OK) {
         PRINT_DEBUG("argon2_hash failed: %s\n", argon2_error_message(result));
-        free(hash1);
+        secure_wipe_memory(hash1, sizeof(hash1));
         return NULL;
     }
 
     PRINT_DEBUG("hash: ");
     debugBytes(hash1, hashlen);
     PRINT_DEBUG("\n");
-    char *b64ret = b64_encode(hash1, hashlen);
-    free(hash1);
-    return b64ret;
+    b64_encode_into(hash1, hashlen, result_buffer);
+    secure_wipe_memory(hash1, sizeof(hash1));
+    return result_buffer;
 }
 
 

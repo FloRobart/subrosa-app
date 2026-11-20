@@ -22,9 +22,40 @@ class SyncRemotePasswordException implements Exception {
   const SyncRemotePasswordException();
 }
 
-/// The remote file does not come from the same database as the local one.
+/// The remote file does not come from the same database as the local one, or the local
+/// file is not the one linked to the remote vault: nothing is merged nor sent.
 class SyncUnrelatedVaultException implements Exception {
   const SyncUnrelatedVaultException();
+}
+
+/// The vault was locked while the synchronisation was running: it stops there, and the
+/// changes not sent yet stay pending for the next synchronisation.
+class SyncCancelledException implements Exception {
+  const SyncCancelledException();
+}
+
+/// The server already has a vault with the name of the new remote vault.
+class SyncNameTakenException implements Exception {
+  const SyncNameTakenException();
+}
+
+/// The account already has the maximum number of vaults the server accepts.
+class SyncVaultLimitException implements Exception {
+  const SyncVaultLimitException();
+}
+
+/// The vault is larger than what the server accepts.
+class SyncLocalFileTooLargeException implements Exception {
+  const SyncLocalFileTooLargeException();
+}
+
+/// The server is overloaded or limits the requests of this device for a while: the
+/// synchronisation is tried again later.
+class SyncServerBusyException implements Exception {
+  const SyncServerBusyException(this.retryAfter);
+
+  /// The delay the server asked for (Retry-After header), null when it gave none.
+  final Duration? retryAfter;
 }
 
 /// The server returned a version older than the one this device already synchronised:

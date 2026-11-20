@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:subrosa_app/config/constantes.dart';
 import 'package:subrosa_app/data/services/vault/vault_session_manager.dart';
 import 'package:subrosa_app/domain/models/vault/vault_session.dart';
 import 'package:subrosa_app/domain/use_cases/vault/vault_usecase.dart';
+import 'package:subrosa_app/ui/core/activity/user_activity_notifier.dart';
 import 'package:subrosa_app/ui/core/settings/app_settings_controller.dart';
 
 /// Locks the vault when the application stays in the background or without any
@@ -13,6 +15,11 @@ import 'package:subrosa_app/ui/core/settings/app_settings_controller.dart';
 /// on a timer while the process lives, so that the decrypted vault does not stay in
 /// memory for hours; when the system froze the process, the elapsed time is checked
 /// again at the return to the foreground.
+///
+/// An interaction is a touch or a click, a scroll, a key of a physical keyboard, or a
+/// change in a form (the soft keyboard of a phone touches nothing of the application).
+/// The inactivity delay starts again at each unlock: a vault unlocked with the keyboard
+/// alone is locked like any other.
 class AutoLockObserver extends ConsumerStatefulWidget {
   const AutoLockObserver({super.key, required this.child});
 
@@ -32,15 +39,23 @@ class _AutoLockObserverState extends ConsumerState<AutoLockObserver>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    HardwareKeyboard.instance.addHandler(_onKeyEvent);
     _restartInactivityTimer();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    HardwareKeyboard.instance.removeHandler(_onKeyEvent);
     _inactivityTimer?.cancel();
     _backgroundTimer?.cancel();
     super.dispose();
+  }
+
+  /// A key of a physical keyboard: the user is there. The event is never consumed.
+  bool _onKeyEvent(KeyEvent event) {
+    _restartInactivityTimer();
+    return false;
   }
 
   bool get _isUnlocked =>
@@ -135,9 +150,18 @@ class _AutoLockObserverState extends ConsumerState<AutoLockObserver>
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(userActivityProvider, (_, _) => _restartInactivityTimer());
+    ref.listen(vaultSessionProvider.select((session) => session.status), (_, status) {
+      if (status == VaultStatus.unlocked) {
+        _restartInactivityTimer();
+      }
+    });
+
     return Listener(
       behavior: HitTestBehavior.translucent,
       onPointerDown: (_) => _restartInactivityTimer(),
+      onPointerSignal: (_) => _restartInactivityTimer(),
+      onPointerPanZoomStart: (_) => _restartInactivityTimer(),
       child: widget.child,
     );
   }

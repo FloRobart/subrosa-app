@@ -11,6 +11,10 @@ final vaultSessionProvider = NotifierProvider<VaultSessionManager, VaultSession>
 
 /// Holds the decrypted vault while the application is unlocked. The screens observe
 /// [VaultSession] and read the content through [openVault].
+///
+/// Locking takes the vault out of the session at once: the screens see it locked and
+/// nothing new can start on it. Its secrets are wiped right after, once the save in
+/// progress, if any, has written the file.
 class VaultSessionManager extends Notifier<VaultSession> {
   OpenVault? _openVault;
 
@@ -27,11 +31,11 @@ class VaultSessionManager extends Notifier<VaultSession> {
       return;
     }
     if (file == null) {
-      state = const VaultSession(status: VaultStatus.missing);
+      state = VaultSession(status: VaultStatus.missing, revision: state.revision);
       return;
     }
 
-    state = VaultSession(status: VaultStatus.locked, file: file);
+    state = VaultSession(status: VaultStatus.locked, file: file, revision: state.revision);
   }
 
   /// The decrypted vault. Throws when the application is locked.
@@ -48,28 +52,32 @@ class VaultSessionManager extends Notifier<VaultSession> {
 
   bool get isUnlocked => _openVault != null;
 
-  /// Grows at every change of the content. A synchronisation compares it before and
-  /// after an upload, to know whether a change was saved in between.
+  /// Grows at every change of the content, and never goes back, not even when the vault
+  /// is locked: a synchronisation compares it before and after an upload, to know whether
+  /// a change was saved in between.
   int get revision => state.revision;
 
   /// The file configured on this device, null when there is none.
   VaultFileInfo? get configuredFile => state.file;
 
   /// Remembers the file to open, without opening it.
-  void setConfiguredFile(VaultFileInfo file) {
-    _disposeOpenVault();
-    state = VaultSession(status: VaultStatus.locked, file: file);
+  Future<void> setConfiguredFile(VaultFileInfo file) async {
+    final previousVault = _detachOpenVault();
+    state = VaultSession(status: VaultStatus.locked, file: file, revision: state.revision);
+    await previousVault?.dispose();
   }
 
   /// Keeps the decrypted vault in memory and tells the screens it is available.
-  void setUnlocked(OpenVault vault) {
-    _disposeOpenVault();
+  Future<void> setUnlocked(OpenVault vault) async {
+    final previousVault = _detachOpenVault();
     _openVault = vault;
     state = VaultSession(
       status: VaultStatus.unlocked,
       file: vault.file,
       databaseName: vault.kdbxFile.body.meta.databaseName.get(),
+      revision: state.revision,
     );
+    await previousVault?.dispose();
   }
 
   /// Tells the screens that the content of the vault changed.
@@ -78,19 +86,24 @@ class VaultSessionManager extends Notifier<VaultSession> {
   }
 
   /// Forgets the decrypted content. The file stays configured for the next unlock.
-  void lock() {
-    _disposeOpenVault();
-    state = VaultSession(status: VaultStatus.locked, file: state.file);
+  Future<void> lock() async {
+    final vault = _detachOpenVault();
+    state = VaultSession(status: VaultStatus.locked, file: state.file, revision: state.revision);
+    await vault?.dispose();
   }
 
   /// Forgets the decrypted content and the configured file.
-  void forgetFile() {
-    _disposeOpenVault();
-    state = const VaultSession(status: VaultStatus.missing);
+  Future<void> forgetFile() async {
+    final vault = _detachOpenVault();
+    state = VaultSession(status: VaultStatus.missing, revision: state.revision);
+    await vault?.dispose();
   }
 
-  void _disposeOpenVault() {
-    _openVault?.dispose();
+  /// Takes the open vault out of the session, so that nothing new starts on it.
+  OpenVault? _detachOpenVault() {
+    final vault = _openVault;
     _openVault = null;
+
+    return vault;
   }
 }

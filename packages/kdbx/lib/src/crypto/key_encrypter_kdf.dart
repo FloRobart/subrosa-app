@@ -32,7 +32,11 @@ class KdfField<T extends Object> {
   static final version = KdfField('V', ValueType.typeUInt32);
   static final secretKey = KdfField('K', ValueType.typeBytes);
   static final assocData = KdfField('A', ValueType.typeBytes);
-  static final rounds = KdfField('R', ValueType.typeInt64);
+
+  /// SubRosa patch: KeePass declares the AES-KDF rounds as a UInt64, and
+  /// KeePass 2.x refuses a file where they are stored with another type.
+  /// Upstream wrote them as an Int64. Reading accepts both types.
+  static final rounds = KdfField('R', ValueType.typeUInt64);
 
   static final fields = [
     salt,
@@ -99,6 +103,13 @@ class KeyEncrypterKdf {
 
   final Argon2 argon2;
 
+  /// Bounds of the Argon2 parameters, as defined by the reference
+  /// implementation. Its cost parameters are 32-bit unsigned integers.
+  static const int _maxUint32 = 0xFFFFFFFF;
+  static const int _minArgon2MemoryKibibytes = 8;
+  static const int _maxArgon2Lanes = 0xFFFFFF;
+  static const List<int> _argon2Versions = [0x10, 0x13];
+
   Future<Uint8List> encrypt(Uint8List key, VarDictionary kdfParameters) async {
     final kdfType = kdfTypeFor(kdfParameters);
     switch (kdfType) {
@@ -120,17 +131,74 @@ class KeyEncrypterKdf {
     int argon2Type = argon2TypeD,
   }) async {
     return await argon2.argon2Async(
-      Argon2Arguments(
-        key,
-        KdfField.salt.read(kdfParameters)!,
-        //      65536, //KdfField.memory.read(kdfParameters),
-        KdfField.memory.read(kdfParameters)! ~/ 1024,
-        KdfField.iterations.read(kdfParameters)!,
-        32,
-        KdfField.parallelism.read(kdfParameters)!,
-        argon2Type,
-        KdfField.version.read(kdfParameters)!,
-      ),
+      _argon2ArgumentsOf(key, kdfParameters, argon2Type),
+    );
+  }
+
+  /// The arguments of the derivation, read from the header of the file.
+  ///
+  /// SubRosa patch: anybody can craft the header of a file. A UInt64 above
+  /// 2^63 reads as a negative Dart integer, and a value beyond 32 bits was
+  /// truncated by the native library into an enormous cost: the derivation
+  /// froze the device. Missing or out of range parameters now make the file
+  /// corrupted, before anything is derived.
+  Argon2Arguments _argon2ArgumentsOf(
+    Uint8List key,
+    VarDictionary kdfParameters,
+    int argon2Type,
+  ) {
+    final salt = KdfField.salt.read(kdfParameters);
+    final memoryBytes = KdfField.memory.read(kdfParameters);
+    final iterations = KdfField.iterations.read(kdfParameters);
+    final parallelism = KdfField.parallelism.read(kdfParameters);
+    final version = KdfField.version.read(kdfParameters);
+    if (salt == null ||
+        memoryBytes == null ||
+        iterations == null ||
+        parallelism == null ||
+        version == null) {
+      throw KdbxCorruptedFileException('Missing Argon2 parameter.');
+    }
+
+    final memoryKibibytes = memoryBytes ~/ 1024;
+    _requireInRange(
+      'Argon2 memory (KiB)',
+      memoryKibibytes,
+      _minArgon2MemoryKibibytes,
+      _maxUint32,
+    );
+    _requireInRange('Argon2 iterations', iterations, 1, _maxUint32);
+    _requireInRange('Argon2 parallelism', parallelism, 1, _maxArgon2Lanes);
+    if (!_argon2Versions.contains(version)) {
+      throw KdbxCorruptedFileException('Unknown Argon2 version $version.');
+    }
+
+    return Argon2Arguments(
+      key,
+      salt,
+      memoryKibibytes,
+      iterations,
+      32,
+      parallelism,
+      argon2Type,
+      version,
+    );
+  }
+
+  /// Throws [KdbxCorruptedFileException] when [value] is outside
+  /// [minimum]..[maximum].
+  static void _requireInRange(
+    String parameterName,
+    int value,
+    int minimum,
+    int maximum,
+  ) {
+    if (value >= minimum && value <= maximum) {
+      return;
+    }
+
+    throw KdbxCorruptedFileException(
+      '$parameterName $value is outside $minimum..$maximum.',
     );
   }
 
@@ -141,6 +209,11 @@ class KeyEncrypterKdf {
     final encryptionKey = KdfField.salt.read(kdfParameters)!;
     final rounds = KdfField.rounds.read(kdfParameters);
     assert(encryptionKey.length == 32);
+
+    /* SubRosa patch: a UInt64 above 2^63 reads as a negative Dart integer */
+    if (rounds == null || rounds < 0) {
+      throw KdbxCorruptedFileException('Invalid AES-KDF rounds $rounds.');
+    }
     return await encryptAesAsync(EncryptAesArgs(encryptionKey, key, rounds));
   }
 

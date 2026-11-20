@@ -10,24 +10,14 @@ class EntryCard extends StatelessWidget {
     required this.entry,
     required this.onTap,
     required this.onCopyPassword,
-    this.badge,
   });
 
   final EntrySummary entry;
   final VoidCallback onTap;
   final VoidCallback onCopyPassword;
 
-  /// Small text shown next to the title, like "suggestion" in the autofill screen.
-  /// An expired account shows "expiré" when no other badge is given.
-  final String? badge;
-
-  String? get _badge {
-    if (badge != null) {
-      return badge;
-    }
-
-    return entry.isExpired ? 'expiré' : null;
-  }
+  /// Small text shown next to the title of an expired account.
+  String? get _badge => entry.isExpired ? 'expiré' : null;
 
   String get _subtitle {
     if (entry.username.isNotEmpty) {

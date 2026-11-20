@@ -65,5 +65,8 @@ extension KdbxDao on KdbxFile {
     }
     kdbxObject.times.locationChanged.set(now);
     kdbxObject.internalChangeParent(null);
+
+    /* SubRosa patch: the deleted group may be the recycle bin, or contain it */
+    refreshRecycleBin();
   }
 }

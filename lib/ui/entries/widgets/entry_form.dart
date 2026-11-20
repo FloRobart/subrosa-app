@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:subrosa_app/domain/models/vault/entry_draft.dart';
+import 'package:subrosa_app/ui/core/activity/user_activity_notifier.dart';
 import 'package:subrosa_app/ui/core/ui/forms/label_field.dart';
 import 'package:subrosa_app/ui/core/ui/forms/password_field.dart';
 import 'package:subrosa_app/ui/core/ui/forms/submit_button.dart';
@@ -55,6 +56,8 @@ class _EntryFormState extends ConsumerState<EntryForm> {
       builder: (context, _) {
         return Form(
           key: _formKey,
+          /* Typing a long note is an activity, even without touching the screen */
+          onChanged: () => ref.read(userActivityProvider.notifier).report(),
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [

@@ -25,6 +25,12 @@ abstract class SyncMetadata with _$SyncMetadata {
     /// session of this device seals with the same salt and the other devices never
     /// derive a new key. Null until the first synchronisation.
     String? envelopeSalt,
+
+    /// Uuid of the root folder of the local vault linked to [remoteVaultId]: another
+    /// vault opened on this device is never sent over the remote one. Null until the
+    /// first synchronisation, and for a link made by an earlier version of the
+    /// application, which the next synchronisation checks against the remote file.
+    String? localVaultUuid,
   }) = _SyncMetadata;
 
   Uint8List? get envelopeSaltBytes {

@@ -400,6 +400,102 @@ void main() {
     });
   });
 
+  group('Audit of 2026-11-20', () {
+    test('never sends another vault over the linked remote one', () async {
+      final root = await createVaultOnA();
+      await at(const Duration(hours: 1), () => entries(deviceA).createEntry(draft(root)));
+      expect(await sync(deviceA).synchronize(), SyncOutcome.created);
+      final versionBefore = server.vaults.values.single.version;
+
+      /* The file of A is replaced by another vault with the same password, at the same path */
+      await deviceB.read(vaultUseCaseProvider).createVault(masterPassword: masterPassword, security: fastSecurity);
+      final filesOfB = deviceB.read(vaultFileRepositoryProvider) as FakeVaultFileRepository;
+      final otherVaultBytes = await filesOfB.readBytes(deviceB.read(vaultSessionProvider).file!);
+      final filesOfA = deviceA.read(vaultFileRepositoryProvider) as FakeVaultFileRepository;
+      await deviceA.read(vaultUseCaseProvider).lock();
+      filesOfA.files[deviceA.read(vaultSessionProvider).file!.path] = otherVaultBytes;
+      await deviceA.read(vaultUseCaseProvider).unlock(masterPassword);
+      await at(const Duration(hours: 2), () {
+        return entries(deviceA).createEntry(draft(entries(deviceA).getGroupContent(null).group.uuid));
+      });
+
+      expect(await sync(deviceA).synchronize(), SyncOutcome.skipped);
+      expect(server.vaults.values.single.version, versionBefore);
+      expect(deviceA.read(syncStateProvider).errorMessage, contains('même coffre'));
+    });
+
+    test('adopts the salt of a downloaded envelope only once it opened with it', () async {
+      final root = await createVaultOnA();
+      await at(const Duration(hours: 1), () => entries(deviceA).createEntry(draft(root)));
+      await sync(deviceA).synchronize();
+      final stored = server.vaults.values.single;
+      final service = deviceA.read(vaultEnvelopeServiceProvider);
+      final saltOfA = service.saltOf(stored.bytes);
+
+      /* A malicious server puts its own salt in the envelope (the salt is authenticated:
+         the envelope no longer opens) */
+      final imposedSalt = Uint8List.fromList(List.filled(Constantes.envelopeSaltLength, 42));
+      final tampered = Uint8List.fromList(stored.bytes)..setRange(5, 5 + imposedSalt.length, imposedSalt);
+      stored.bytes = tampered;
+      stored.version++;
+
+      await expectLater(sync(deviceA).synchronize(), throwsA(isA<SyncRemotePasswordException>()));
+
+      final keyOfA = deviceA.read(vaultSessionProvider.notifier).openVault.envelopeKey!;
+      expect(keyOfA.hasSalt(saltOfA), isTrue, reason: 'the salt of the server was not adopted');
+    });
+
+    test('a change saved just before the vault is locked is never taken for sent', () async {
+      final root = await createVaultOnA();
+      final site = await at(const Duration(hours: 1), () => entries(deviceA).createEntry(draft(root)));
+      await sync(deviceA).synchronize();
+      await at(const Duration(hours: 2), () {
+        return entries(deviceA).updateEntry(site.uuid, draft(root, password: 'first change'));
+      });
+
+      /* The upload is held on the network: a second change is saved, then the vault locks */
+      server.uploadGate = Completer<void>();
+      final upload = sync(deviceA).synchronize();
+      await pumpEventQueue();
+      await at(const Duration(hours: 3), () {
+        return entries(deviceA).createEntry(draft(root, title: 'Saved before the lock'));
+      });
+      await deviceA.read(vaultUseCaseProvider).lock();
+      server.uploadGate!.complete();
+      expect(await upload, SyncOutcome.uploaded);
+
+      final metadata = await deviceA.read(syncRepositoryProvider).getMetadata();
+      expect(metadata.hasLocalChanges, isTrue, reason: 'the second change is not on the server');
+      expect(metadata.envelopeSalt, isNotNull);
+      server.uploadGate = null;
+    });
+
+    test('creates the remote vault under another name when the name is taken', () async {
+      await createVaultOnA();
+      final fileName = deviceA.read(vaultSessionProvider).file!.name;
+      server.vaults['vault-taken'] =
+          StoredVault(id: 'vault-taken', name: fileName, bytes: Uint8List(1), version: 1);
+
+      expect(await sync(deviceA).synchronize(), SyncOutcome.created);
+
+      final created = server.vaults.values.singleWhere((vault) => vault.id != 'vault-taken');
+      expect(created.name, isNot(fileName));
+      expect(created.name, endsWith(' (2).kdbx'));
+    });
+
+    test('tries again later when the server is busy', () async {
+      await createVaultOnA();
+      server.busyRetryAfter = const Duration(seconds: 7);
+
+      expect(await sync(deviceA).synchronize(), SyncOutcome.skipped);
+
+      final state = deviceA.read(syncStateProvider);
+      expect(state.status, SyncStatus.error);
+      expect(state.errorMessage, contains('7 s'));
+      expect(server.vaults, isEmpty);
+    });
+  });
+
   test('skips the synchronisation when it is disabled', () async {
     final offlineDevice = createTestContainer(server: server);
     await offlineDevice.read(vaultUseCaseProvider).createVault(

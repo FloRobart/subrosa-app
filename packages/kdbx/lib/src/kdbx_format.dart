@@ -687,12 +687,7 @@ class KdbxFormat {
       'Saving ${file.body.rootGroup.uuid} '
       '(locked: ${file.saveLock.locked})',
     );
-    if (file.isWiped) {
-      // the key material is zeros: the result would be undecryptable.
-      throw StateError(
-        'The secrets of this file were wiped, it cannot be saved anymore.',
-      );
-    }
+    _refuseWipedFile(file);
     if (file.credentials is TransformedKeyCredentials) {
       // saving rotates the kdf salt, and a derived key cannot be re-derived for
       // the new salt without the original credentials.
@@ -702,6 +697,8 @@ class KdbxFormat {
       );
     }
     return file.saveLock.synchronized(() async {
+      /* SubRosa patch: the file may have been wiped while this save waited for the lock */
+      _refuseWipedFile(file);
       final savedAt = TimeSequence.now();
       final bytes = await _saveSynchronized(file);
 
@@ -712,6 +709,18 @@ class KdbxFormat {
       file.onSaved(savedAt);
       return ret;
     });
+  }
+
+  /// Refuses to save a file whose secrets were wiped: its protected values read
+  /// as empty strings and its key material is zeros.
+  void _refuseWipedFile(KdbxFile file) {
+    if (!file.isWiped) {
+      return;
+    }
+
+    throw StateError(
+      'The secrets of this file were wiped, it cannot be saved anymore.',
+    );
   }
 
   Future<Uint8List> _saveSynchronized(KdbxFile file) async {
@@ -739,6 +748,11 @@ class KdbxFormat {
       writer.writeBytes(headerHash);
       final gen = _createProtectedSaltGenerator(header);
       final keys = await _computeKeysV4(header, file.credentials);
+
+      /* SubRosa patch: the protected values are only read below. A file wiped
+         during the key derivation would be written with every secret empty,
+         in a file that the master password still opens */
+      _refuseWipedFile(file);
       final headerHmac = _getHeaderHmac(headerBytes, keys.hmacKey);
       writer.writeBytes(headerHmac.bytes as Uint8List);
       body.writeV4(writer, file, gen, keys);

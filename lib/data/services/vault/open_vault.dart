@@ -8,6 +8,7 @@ class OpenVault {
     required this.kdbxFile,
     required this.credentials,
     required this.file,
+    required this.fileDigest,
     this.envelopeKey,
   });
 
@@ -18,9 +19,19 @@ class OpenVault {
   Credentials credentials;
   final VaultFileInfo file;
 
+  /// Digest of the bytes this session last read from the file or wrote to it (see
+  /// `vaultFileDigest`): a file with another digest was saved by another writer in
+  /// between. Null for a file that does not exist yet.
+  String? fileDigest;
+
   /// Key of the envelope sent to the synchronisation server, derived once per session
   /// from the credentials (an Argon2 derivation). Null until the first synchronisation.
   VaultEnvelopeKey? envelopeKey;
+
+  bool _isDisposed = false;
+
+  /// True once the vault was locked: an operation still running on it must stop.
+  bool get isDisposed => _isDisposed;
 
   KdbxGroup get rootGroup => kdbxFile.body.rootGroup;
 
@@ -51,8 +62,17 @@ class OpenVault {
   /// accounts and the key material of the credentials are overwritten with zeros, so
   /// that they do not stay in memory once the vault is locked. The Dart strings shown
   /// by the screens cannot be erased this way; they go with the garbage collector.
-  void dispose() {
-    kdbxFile.wipeSecrets();
+  ///
+  /// A save in progress completes first: wiping the protected values while it runs
+  /// would write a file whose secrets are all empty.
+  Future<void> dispose() async {
+    _isDisposed = true;
+    await kdbxFile.wipeSecretsAfterSaves();
+    _forgetEnvelopeKey();
+  }
+
+  /// Wipes the key of the envelope, if any.
+  void _forgetEnvelopeKey() {
     envelopeKey?.wipe();
     envelopeKey = null;
   }

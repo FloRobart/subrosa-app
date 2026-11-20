@@ -2,7 +2,9 @@
 #define RUNNER_FLUTTER_WINDOW_H_
 
 #include <flutter/dart_project.h>
+#include <flutter/encodable_value.h>
 #include <flutter/flutter_view_controller.h>
+#include <flutter/method_channel.h>
 
 #include <memory>
 
@@ -23,11 +25,24 @@ class FlutterWindow : public Win32Window {
                          LPARAM const lparam) noexcept override;
 
  private:
+  /**
+   * Answers the native calls of PlatformChannelService (lib/data/services/security):
+   * on Windows, only the copy to the clipboard, out of the clipboard history.
+   */
+  void RegisterPlatformChannel();
+
+  void HandlePlatformCall(
+      const flutter::MethodCall<flutter::EncodableValue>& call,
+      std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);
+
   // The project to run.
   flutter::DartProject project_;
 
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
+
+  /* Channel of PlatformChannelService, released before the Flutter instance */
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> platform_channel_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

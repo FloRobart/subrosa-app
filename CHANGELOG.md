@@ -6,6 +6,38 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ## [Unreleased]
 
+### Added
+
+- Écran d'accueil : liste des « Coffres de cet appareil », pour rouvrir un coffre du stockage privé après avoir utilisé un autre fichier.
+
+### Changed
+
+- Remplissage automatique : un compte n'est plus proposé parce que le nom de l'application ressemble à son site ; seuls les comptes du site vérifié ou liés à l'application (`androidapp://`) le sont.
+- « Utiliser un autre fichier » n'est plus proposé dans la fenêtre de remplissage automatique, et son message dit où retrouver le coffre.
+- Synchronisation : un nom déjà pris sur le serveur crée le coffre sous un nom numéroté ; un serveur occupé (`429`, `503`) est réessayé plus tard, avec un délai qui double à chaque refus.
+- Le verrouillage pour inactivité tient compte du clavier, de la molette et de la saisie dans les formulaires, et repart à chaque déverrouillage.
+
+### Fixed
+
+- Verrouiller pendant un enregistrement pouvait écrire un coffre dont tous les mots de passe étaient vides : le verrouillage attend désormais la fin de l'enregistrement.
+- Après la suppression définitive de la corbeille, les comptes supprimés disparaissaient du fichier sans trace : une nouvelle corbeille est créée.
+- Un fichier enregistré par la fenêtre de remplissage automatique ou par un autre logiciel KeePass n'est plus écrasé : ses changements sont fusionnés avant l'écriture.
+- Une interruption pendant l'écriture ne fait plus oublier le coffre au démarrage : le fichier est remplacé en une seule étape.
+- Un changement enregistré juste avant le verrouillage n'est plus considéré comme synchronisé.
+- Le mot de passe principal redemandé (export, biométrie, récupération) n'est plus amputé de ses espaces.
+- Le message de suppression d'un dossier déjà dans la corbeille annonce une suppression définitive.
+- Windows Hello : l'option « biométrie seule », refusée par Windows, empêchait d'activer le déverrouillage biométrique.
+- Les fichiers AES-KDF enregistrés par SubRosa sont de nouveau lisibles par KeePass 2.x (nombre de tours enregistré en UInt64).
+
+### Security
+
+- Remplissage automatique : le site annoncé par une application n'est cru que s'il est vérifié par Android ou s'il vient d'un navigateur connu ; ouvrir des liens web ne suffit plus.
+- Un autre coffre ouvert sur l'appareil n'est jamais envoyé à la place du coffre distant associé.
+- Un sel imposé par le serveur dans une enveloppe n'est adopté qu'une fois l'enveloppe ouverte.
+- Les paramètres de dérivation négatifs ou nuls d'un fichier sont refusés avant toute dérivation (ils devenaient des milliards d'itérations dans Argon2 natif).
+- Mémoire : les écrans de compte, de recherche et de dossier ne gardent plus les comptes déchiffrés après le verrouillage ; la clé dérivée et la clé du flux interne sont effacées ; la bibliothèque Argon2 native efface la clé reçue et ne laisse plus fuir de copie de la clé dérivée.
+- Presse-papiers : un secret copié sur Windows est exclu de l'historique et du presse-papiers cloud, et porte sur Linux l'indice des gestionnaires de mots de passe.
+
 ## [0.1.0] - 2026-11-12
 
 Première version publiée (`versionCode` 1).

@@ -12,14 +12,14 @@ import '../../helpers/test_container.dart';
 void main() {
   late ProviderContainer container;
 
-  /* A browser: the website it shows is what the user sees in the address bar */
+  /* A browser known by the plugin: the website it shows is what the user sees in the
+     address bar, and the plugin marks it as verified */
   const browserRequest = AutofillRequest(
     appId: 'com.android.chrome',
     appIdTrusted: true,
     webDomain: 'login.bank.example.com',
-    webDomainVerified: false,
+    webDomainVerified: true,
     isWebOrigin: true,
-    appIsBrowser: true,
   );
 
   /* An application that Android verified as the owner of the website */
@@ -29,7 +29,6 @@ void main() {
     webDomain: 'bank.example.com',
     webDomainVerified: true,
     isWebOrigin: true,
-    appIsBrowser: false,
   );
 
   /* Any other application can claim any website */
@@ -39,7 +38,6 @@ void main() {
     webDomain: 'bank.example.com',
     webDomainVerified: false,
     isWebOrigin: true,
-    appIsBrowser: false,
   );
 
   setUp(() async {
@@ -64,7 +62,7 @@ void main() {
   AutofillUseCase useCase() => container.read(autofillUseCaseProvider);
 
   List<String> titlesOf(AutofillRequest request) {
-    return useCase().findMatches(request).map((match) => match.entry.title).toList();
+    return useCase().findMatches(request).map((entry) => entry.title).toList();
   }
 
   group('AutofillUseCase', () {
@@ -82,6 +80,46 @@ void main() {
       expect(useCase().unverifiedWebDomain(impostorRequest), 'bank.example.com');
       expect(useCase().originLabel(impostorRequest), 'com.evil.app');
       expect(titlesOf(impostorRequest), ['Evil app']);
+    });
+
+    /* Android counts as a "browser" any application able to open a web link: such an
+       application gets no verified domain from the plugin unless it is a known browser */
+    test('does not trust an application only because it opens web links', () {
+      const linkHandlerRequest = AutofillRequest(
+        appId: 'com.evil.browser',
+        appIdTrusted: true,
+        webDomain: 'bank.example.com',
+        webDomainVerified: false,
+        isWebOrigin: true,
+      );
+
+      expect(useCase().isOriginTrusted(linkHandlerRequest), isFalse);
+      expect(titlesOf(linkHandlerRequest), isEmpty);
+    });
+
+    test('never proposes an account because the package name looks like its site', () {
+      /* "example" is the name of the site of the bank account (bank.example.com) */
+      const lookalikeRequest = AutofillRequest(
+        appId: 'com.example.rewards',
+        appIdTrusted: true,
+        webDomainVerified: false,
+        isWebOrigin: false,
+      );
+
+      expect(titlesOf(lookalikeRequest), isEmpty);
+    });
+
+    test('ignores a package name that Android did not identify', () {
+      const unidentifiedRequest = AutofillRequest(
+        appId: 'com.evil.app',
+        appIdTrusted: false,
+        webDomainVerified: false,
+        isWebOrigin: false,
+      );
+
+      expect(titlesOf(unidentifiedRequest), isEmpty);
+      expect(useCase().originLabel(unidentifiedRequest), 'cette application');
+      expect(useCase().suggestedUrl(unidentifiedRequest), '');
     });
 
     test('saves the credentials typed in an unverified application under its package', () {
@@ -102,9 +140,8 @@ void main() {
         appId: 'com.android.chrome',
         appIdTrusted: true,
         webDomain: 'bank.example.com',
-        webDomainVerified: false,
+        webDomainVerified: true,
         isWebOrigin: true,
-        appIsBrowser: true,
       );
       expect(titlesOf(request), isEmpty);
 
@@ -117,9 +154,8 @@ void main() {
         appId: 'com.android.chrome',
         appIdTrusted: true,
         webDomain: 'bob.github.io',
-        webDomainVerified: false,
+        webDomainVerified: true,
         isWebOrigin: true,
-        appIsBrowser: true,
       );
 
       expect(titlesOf(otherTenant), isEmpty);

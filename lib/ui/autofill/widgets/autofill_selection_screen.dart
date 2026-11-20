@@ -161,13 +161,7 @@ class _AutofillSelectionScreenState extends ConsumerState<AutofillSelectionScree
     final unverifiedWebDomain = useCase.unverifiedWebDomain(request);
     final isOriginTrusted = unverifiedWebDomain == null;
     final showEverything = _showAllEntries || (matches.isEmpty && isOriginTrusted);
-    final shownEntries = showEverything
-        ? _filter(allEntries)
-        : _filter(matches.map((match) => match.entry).toList());
-    final suggestionUuids = {
-      for (final match in matches)
-        if (!match.isExact) match.entry.uuid,
-    };
+    final shownEntries = _filter(showEverything ? allEntries : matches);
 
     return BaseApp(
       title: 'Choisir un compte',
@@ -221,7 +215,6 @@ class _AutofillSelectionScreenState extends ConsumerState<AutofillSelectionScree
                       final entry = shownEntries[index];
                       return EntryCard(
                         entry: entry,
-                        badge: suggestionUuids.contains(entry.uuid) ? 'suggestion' : null,
                         onTap: () => _fill(entry),
                         onCopyPassword: () => _fill(entry),
                       );

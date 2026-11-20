@@ -3,12 +3,17 @@ import 'dart:typed_data';
 
 import 'package:subrosa_app/config/constantes.dart';
 import 'package:subrosa_app/data/repositories/vault_file/vault_file_repository.dart';
+import 'package:subrosa_app/domain/models/vault/vault_exceptions.dart';
 import 'package:subrosa_app/domain/models/vault/vault_file_info.dart';
+import 'package:subrosa_app/utils/vault_file_digest.dart';
 import 'package:subrosa_app/utils/vault_file_name.dart';
 
 /// Vault files kept in memory, so that the tests never touch the disk. Like the real
-/// repository, a write keeps the previous content under the backup name.
+/// repository, a write keeps the previous content under the backup name, and refuses to
+/// replace a file whose digest is not the expected one.
 class FakeVaultFileRepository implements VaultFileRepository {
+  static const String _privateFolder = '/memory/';
+
   final Map<String, Uint8List> files = {};
   VaultFileInfo? configured;
 
@@ -33,7 +38,21 @@ class FakeVaultFileRepository implements VaultFileRepository {
   Future<VaultFileInfo> createPrivateFile(String fileName) async {
     final safeName = sanitizeVaultFileName(fileName);
 
-    return VaultFileInfo(path: '/memory/$safeName', name: safeName, isExternal: false);
+    return VaultFileInfo(path: '$_privateFolder$safeName', name: safeName, isExternal: false);
+  }
+
+  @override
+  Future<List<VaultFileInfo>> listPrivateFiles() async {
+    final paths = files.keys
+        .where((path) => path.startsWith(_privateFolder))
+        .where((path) => path.endsWith(Constantes.vaultFileExtension))
+        .toList()
+      ..sort();
+
+    return [
+      for (final path in paths)
+        VaultFileInfo(path: path, name: path.substring(_privateFolder.length), isExternal: false),
+    ];
   }
 
   @override
@@ -50,8 +69,12 @@ class FakeVaultFileRepository implements VaultFileRepository {
   }
 
   @override
-  Future<void> writeBytes(VaultFileInfo file, Uint8List bytes) async {
+  Future<void> writeBytes(VaultFileInfo file, Uint8List bytes, {String? expectedDigest}) async {
     final previous = files[file.path];
+    if (previous != null && expectedDigest != null && vaultFileDigest(previous) != expectedDigest) {
+      throw VaultFileChangedException(file.path);
+    }
+
     if (previous != null) {
       files[backupPathOf(file)] = previous;
     }

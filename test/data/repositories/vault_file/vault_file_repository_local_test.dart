@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as path;
 import 'package:subrosa_app/config/constantes.dart';
 import 'package:subrosa_app/data/repositories/vault_file/vault_file_repository_local.dart';
+import 'package:subrosa_app/domain/models/vault/vault_exceptions.dart';
 import 'package:subrosa_app/domain/models/vault/vault_file_info.dart';
+import 'package:subrosa_app/utils/vault_file_digest.dart';
 
 void main() {
   const repository = VaultFileRepositoryLocal();
@@ -59,8 +61,32 @@ void main() {
       await repository.writeBytes(file, bytesOf(2));
       await File(file.path).delete();
 
+      expect(await repository.exists(file), isTrue, reason: 'the backup is enough');
       expect(await repository.readBytes(file), bytesOf(1));
       expect(await File(file.path).exists(), isTrue);
+    });
+
+    test('replaces a file which still has the expected digest', () async {
+      final file = fileNamed('vault.kdbx');
+      await repository.writeBytes(file, bytesOf(1));
+
+      await repository.writeBytes(file, bytesOf(2), expectedDigest: vaultFileDigest(bytesOf(1)));
+
+      expect(await repository.readBytes(file), bytesOf(2));
+    });
+
+    test('leaves a file changed by another writer untouched', () async {
+      final file = fileNamed('vault.kdbx');
+      await repository.writeBytes(file, bytesOf(1));
+      await File(file.path).writeAsBytes(bytesOf(7));
+
+      await expectLater(
+        repository.writeBytes(file, bytesOf(2), expectedDigest: vaultFileDigest(bytesOf(1))),
+        throwsA(isA<VaultFileChangedException>()),
+      );
+
+      expect(await repository.readBytes(file), bytesOf(7));
+      expect(await namesInDirectory(), unorderedEquals(['vault.kdbx']));
     });
 
     test('removes the temporary files left by an interrupted write', () async {

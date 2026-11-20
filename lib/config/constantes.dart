@@ -64,6 +64,13 @@ class Constantes {
   static const Duration syncDebounce = Duration(seconds: 5);
   static const int maxSyncAttempts = 3;
   static const int maxVaultSizeBytes = 32 * 1024 * 1024;
+  /// Delay before trying again when the server is busy and gave none, doubled at each
+  /// new refusal up to the maximum.
+  static const Duration syncBusyRetryDelay = Duration(seconds: 30);
+  static const Duration syncMaxBusyRetryDelay = Duration(minutes: 10);
+  /// Names tried (`vault.kdbx`, `vault (2).kdbx`...) when the account already has a
+  /// remote vault with the name of the file.
+  static const int maxRemoteVaultNameAttempts = 5;
 
   /* Envelope wrapping the vault sent to the server (see VaultEnvelopeService).
      The key derivation parameters are fixed by the version of the envelope: the server

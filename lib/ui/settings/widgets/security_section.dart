@@ -55,6 +55,21 @@ class SecuritySection extends ConsumerWidget {
     }
   }
 
+  /// On Windows the key of the vault is only encrypted for the Windows account (DPAPI):
+  /// Windows Hello guards the application, not the key itself, which any program
+  /// running under the same account can read.
+  String _biometricsDescription(SettingsViewModel viewModel, {required bool available}) {
+    if (!available) {
+      return 'Aucune biométrie disponible sur cet appareil';
+    }
+    if (viewModel.isWindows) {
+      return 'Windows Hello à la place du mot de passe principal. La clé du coffre reste '
+          'lisible par les programmes lancés avec votre compte Windows.';
+    }
+
+    return 'Empreinte ou visage à la place du mot de passe principal';
+  }
+
   Future<void> _changeMasterPassword(BuildContext context, WidgetRef ref) async {
     final change = await showChangeMasterPasswordDialog(context);
     if (change == null) {
@@ -143,11 +158,7 @@ class SecuritySection extends ConsumerWidget {
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
             title: const Text('Déverrouillage biométrique'),
-            subtitle: Text(
-              biometricsAvailable
-                  ? 'Empreinte ou visage à la place du mot de passe principal'
-                  : 'Aucune biométrie disponible sur cet appareil',
-            ),
+            subtitle: Text(_biometricsDescription(viewModel, available: biometricsAvailable)),
             value: settings.biometricUnlockEnabled,
             onChanged: biometricsAvailable
                 ? (enable) => _toggleBiometrics(context, ref, enable)

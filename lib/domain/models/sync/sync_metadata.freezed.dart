@@ -20,7 +20,11 @@ mixin _$SyncMetadata {
  bool get hasLocalChanges;/// Salt of the key of the envelope sent to the server, base64. Kept so that every
 /// session of this device seals with the same salt and the other devices never
 /// derive a new key. Null until the first synchronisation.
- String? get envelopeSalt;
+ String? get envelopeSalt;/// Uuid of the root folder of the local vault linked to [remoteVaultId]: another
+/// vault opened on this device is never sent over the remote one. Null until the
+/// first synchronisation, and for a link made by an earlier version of the
+/// application, which the next synchronisation checks against the remote file.
+ String? get localVaultUuid;
 /// Create a copy of SyncMetadata
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -31,16 +35,16 @@ $SyncMetadataCopyWith<SyncMetadata> get copyWith => _$SyncMetadataCopyWithImpl<S
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SyncMetadata&&(identical(other.remoteVaultId, remoteVaultId) || other.remoteVaultId == remoteVaultId)&&(identical(other.lastVersion, lastVersion) || other.lastVersion == lastVersion)&&(identical(other.lastSyncAt, lastSyncAt) || other.lastSyncAt == lastSyncAt)&&(identical(other.hasLocalChanges, hasLocalChanges) || other.hasLocalChanges == hasLocalChanges)&&(identical(other.envelopeSalt, envelopeSalt) || other.envelopeSalt == envelopeSalt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SyncMetadata&&(identical(other.remoteVaultId, remoteVaultId) || other.remoteVaultId == remoteVaultId)&&(identical(other.lastVersion, lastVersion) || other.lastVersion == lastVersion)&&(identical(other.lastSyncAt, lastSyncAt) || other.lastSyncAt == lastSyncAt)&&(identical(other.hasLocalChanges, hasLocalChanges) || other.hasLocalChanges == hasLocalChanges)&&(identical(other.envelopeSalt, envelopeSalt) || other.envelopeSalt == envelopeSalt)&&(identical(other.localVaultUuid, localVaultUuid) || other.localVaultUuid == localVaultUuid));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,remoteVaultId,lastVersion,lastSyncAt,hasLocalChanges,envelopeSalt);
+int get hashCode => Object.hash(runtimeType,remoteVaultId,lastVersion,lastSyncAt,hasLocalChanges,envelopeSalt,localVaultUuid);
 
 @override
 String toString() {
-  return 'SyncMetadata(remoteVaultId: $remoteVaultId, lastVersion: $lastVersion, lastSyncAt: $lastSyncAt, hasLocalChanges: $hasLocalChanges, envelopeSalt: $envelopeSalt)';
+  return 'SyncMetadata(remoteVaultId: $remoteVaultId, lastVersion: $lastVersion, lastSyncAt: $lastSyncAt, hasLocalChanges: $hasLocalChanges, envelopeSalt: $envelopeSalt, localVaultUuid: $localVaultUuid)';
 }
 
 
@@ -51,7 +55,7 @@ abstract mixin class $SyncMetadataCopyWith<$Res>  {
   factory $SyncMetadataCopyWith(SyncMetadata value, $Res Function(SyncMetadata) _then) = _$SyncMetadataCopyWithImpl;
 @useResult
 $Res call({
- String? remoteVaultId, int? lastVersion, DateTime? lastSyncAt, bool hasLocalChanges, String? envelopeSalt
+ String? remoteVaultId, int? lastVersion, DateTime? lastSyncAt, bool hasLocalChanges, String? envelopeSalt, String? localVaultUuid
 });
 
 
@@ -68,13 +72,14 @@ class _$SyncMetadataCopyWithImpl<$Res>
 
 /// Create a copy of SyncMetadata
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? remoteVaultId = freezed,Object? lastVersion = freezed,Object? lastSyncAt = freezed,Object? hasLocalChanges = null,Object? envelopeSalt = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? remoteVaultId = freezed,Object? lastVersion = freezed,Object? lastSyncAt = freezed,Object? hasLocalChanges = null,Object? envelopeSalt = freezed,Object? localVaultUuid = freezed,}) {
   return _then(_self.copyWith(
 remoteVaultId: freezed == remoteVaultId ? _self.remoteVaultId : remoteVaultId // ignore: cast_nullable_to_non_nullable
 as String?,lastVersion: freezed == lastVersion ? _self.lastVersion : lastVersion // ignore: cast_nullable_to_non_nullable
 as int?,lastSyncAt: freezed == lastSyncAt ? _self.lastSyncAt : lastSyncAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,hasLocalChanges: null == hasLocalChanges ? _self.hasLocalChanges : hasLocalChanges // ignore: cast_nullable_to_non_nullable
 as bool,envelopeSalt: freezed == envelopeSalt ? _self.envelopeSalt : envelopeSalt // ignore: cast_nullable_to_non_nullable
+as String?,localVaultUuid: freezed == localVaultUuid ? _self.localVaultUuid : localVaultUuid // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }
@@ -160,10 +165,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? remoteVaultId,  int? lastVersion,  DateTime? lastSyncAt,  bool hasLocalChanges,  String? envelopeSalt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? remoteVaultId,  int? lastVersion,  DateTime? lastSyncAt,  bool hasLocalChanges,  String? envelopeSalt,  String? localVaultUuid)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _SyncMetadata() when $default != null:
-return $default(_that.remoteVaultId,_that.lastVersion,_that.lastSyncAt,_that.hasLocalChanges,_that.envelopeSalt);case _:
+return $default(_that.remoteVaultId,_that.lastVersion,_that.lastSyncAt,_that.hasLocalChanges,_that.envelopeSalt,_that.localVaultUuid);case _:
   return orElse();
 
 }
@@ -181,10 +186,10 @@ return $default(_that.remoteVaultId,_that.lastVersion,_that.lastSyncAt,_that.has
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? remoteVaultId,  int? lastVersion,  DateTime? lastSyncAt,  bool hasLocalChanges,  String? envelopeSalt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? remoteVaultId,  int? lastVersion,  DateTime? lastSyncAt,  bool hasLocalChanges,  String? envelopeSalt,  String? localVaultUuid)  $default,) {final _that = this;
 switch (_that) {
 case _SyncMetadata():
-return $default(_that.remoteVaultId,_that.lastVersion,_that.lastSyncAt,_that.hasLocalChanges,_that.envelopeSalt);case _:
+return $default(_that.remoteVaultId,_that.lastVersion,_that.lastSyncAt,_that.hasLocalChanges,_that.envelopeSalt,_that.localVaultUuid);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -201,10 +206,10 @@ return $default(_that.remoteVaultId,_that.lastVersion,_that.lastSyncAt,_that.has
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? remoteVaultId,  int? lastVersion,  DateTime? lastSyncAt,  bool hasLocalChanges,  String? envelopeSalt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? remoteVaultId,  int? lastVersion,  DateTime? lastSyncAt,  bool hasLocalChanges,  String? envelopeSalt,  String? localVaultUuid)?  $default,) {final _that = this;
 switch (_that) {
 case _SyncMetadata() when $default != null:
-return $default(_that.remoteVaultId,_that.lastVersion,_that.lastSyncAt,_that.hasLocalChanges,_that.envelopeSalt);case _:
+return $default(_that.remoteVaultId,_that.lastVersion,_that.lastSyncAt,_that.hasLocalChanges,_that.envelopeSalt,_that.localVaultUuid);case _:
   return null;
 
 }
@@ -216,7 +221,7 @@ return $default(_that.remoteVaultId,_that.lastVersion,_that.lastSyncAt,_that.has
 
 
 class _SyncMetadata extends SyncMetadata {
-  const _SyncMetadata({this.remoteVaultId, this.lastVersion, this.lastSyncAt, this.hasLocalChanges = false, this.envelopeSalt}): super._();
+  const _SyncMetadata({this.remoteVaultId, this.lastVersion, this.lastSyncAt, this.hasLocalChanges = false, this.envelopeSalt, this.localVaultUuid}): super._();
   
 
 /// Id of the vault on the server, null until the first synchronisation.
@@ -230,6 +235,11 @@ class _SyncMetadata extends SyncMetadata {
 /// session of this device seals with the same salt and the other devices never
 /// derive a new key. Null until the first synchronisation.
 @override final  String? envelopeSalt;
+/// Uuid of the root folder of the local vault linked to [remoteVaultId]: another
+/// vault opened on this device is never sent over the remote one. Null until the
+/// first synchronisation, and for a link made by an earlier version of the
+/// application, which the next synchronisation checks against the remote file.
+@override final  String? localVaultUuid;
 
 /// Create a copy of SyncMetadata
 /// with the given fields replaced by the non-null parameter values.
@@ -241,16 +251,16 @@ _$SyncMetadataCopyWith<_SyncMetadata> get copyWith => __$SyncMetadataCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _SyncMetadata&&(identical(other.remoteVaultId, remoteVaultId) || other.remoteVaultId == remoteVaultId)&&(identical(other.lastVersion, lastVersion) || other.lastVersion == lastVersion)&&(identical(other.lastSyncAt, lastSyncAt) || other.lastSyncAt == lastSyncAt)&&(identical(other.hasLocalChanges, hasLocalChanges) || other.hasLocalChanges == hasLocalChanges)&&(identical(other.envelopeSalt, envelopeSalt) || other.envelopeSalt == envelopeSalt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _SyncMetadata&&(identical(other.remoteVaultId, remoteVaultId) || other.remoteVaultId == remoteVaultId)&&(identical(other.lastVersion, lastVersion) || other.lastVersion == lastVersion)&&(identical(other.lastSyncAt, lastSyncAt) || other.lastSyncAt == lastSyncAt)&&(identical(other.hasLocalChanges, hasLocalChanges) || other.hasLocalChanges == hasLocalChanges)&&(identical(other.envelopeSalt, envelopeSalt) || other.envelopeSalt == envelopeSalt)&&(identical(other.localVaultUuid, localVaultUuid) || other.localVaultUuid == localVaultUuid));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,remoteVaultId,lastVersion,lastSyncAt,hasLocalChanges,envelopeSalt);
+int get hashCode => Object.hash(runtimeType,remoteVaultId,lastVersion,lastSyncAt,hasLocalChanges,envelopeSalt,localVaultUuid);
 
 @override
 String toString() {
-  return 'SyncMetadata(remoteVaultId: $remoteVaultId, lastVersion: $lastVersion, lastSyncAt: $lastSyncAt, hasLocalChanges: $hasLocalChanges, envelopeSalt: $envelopeSalt)';
+  return 'SyncMetadata(remoteVaultId: $remoteVaultId, lastVersion: $lastVersion, lastSyncAt: $lastSyncAt, hasLocalChanges: $hasLocalChanges, envelopeSalt: $envelopeSalt, localVaultUuid: $localVaultUuid)';
 }
 
 
@@ -261,7 +271,7 @@ abstract mixin class _$SyncMetadataCopyWith<$Res> implements $SyncMetadataCopyWi
   factory _$SyncMetadataCopyWith(_SyncMetadata value, $Res Function(_SyncMetadata) _then) = __$SyncMetadataCopyWithImpl;
 @override @useResult
 $Res call({
- String? remoteVaultId, int? lastVersion, DateTime? lastSyncAt, bool hasLocalChanges, String? envelopeSalt
+ String? remoteVaultId, int? lastVersion, DateTime? lastSyncAt, bool hasLocalChanges, String? envelopeSalt, String? localVaultUuid
 });
 
 
@@ -278,13 +288,14 @@ class __$SyncMetadataCopyWithImpl<$Res>
 
 /// Create a copy of SyncMetadata
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? remoteVaultId = freezed,Object? lastVersion = freezed,Object? lastSyncAt = freezed,Object? hasLocalChanges = null,Object? envelopeSalt = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? remoteVaultId = freezed,Object? lastVersion = freezed,Object? lastSyncAt = freezed,Object? hasLocalChanges = null,Object? envelopeSalt = freezed,Object? localVaultUuid = freezed,}) {
   return _then(_SyncMetadata(
 remoteVaultId: freezed == remoteVaultId ? _self.remoteVaultId : remoteVaultId // ignore: cast_nullable_to_non_nullable
 as String?,lastVersion: freezed == lastVersion ? _self.lastVersion : lastVersion // ignore: cast_nullable_to_non_nullable
 as int?,lastSyncAt: freezed == lastSyncAt ? _self.lastSyncAt : lastSyncAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,hasLocalChanges: null == hasLocalChanges ? _self.hasLocalChanges : hasLocalChanges // ignore: cast_nullable_to_non_nullable
 as bool,envelopeSalt: freezed == envelopeSalt ? _self.envelopeSalt : envelopeSalt // ignore: cast_nullable_to_non_nullable
+as String?,localVaultUuid: freezed == localVaultUuid ? _self.localVaultUuid : localVaultUuid // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }

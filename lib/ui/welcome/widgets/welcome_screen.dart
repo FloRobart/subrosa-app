@@ -7,8 +7,10 @@ import 'package:subrosa_app/ui/core/ui/utils/platform_messages.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/app_dialogs.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/welcome_layout.dart';
 import 'package:subrosa_app/ui/welcome/view_models/welcome_viewmodel.dart';
+import 'package:subrosa_app/ui/welcome/widgets/device_vaults_list.dart';
 
-/// First screen: create a vault, open an existing KeePass file or get one from the account.
+/// First screen: create a vault, open an existing KeePass file, get one from the account
+/// or open again a vault kept on this device.
 class WelcomeScreen extends ConsumerStatefulWidget {
   const WelcomeScreen({super.key});
 
@@ -77,6 +79,8 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
             icon: const Icon(Icons.cloud_download_outlined),
             label: const Text('Récupérer mon coffre depuis mon compte'),
           ),
+
+          DeviceVaultsList(enabled: !_isImporting),
         ],
       ),
     );

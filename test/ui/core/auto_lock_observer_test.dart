@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:subrosa_app/config/constantes.dart';
 import 'package:subrosa_app/data/services/vault/vault_session_manager.dart';
 import 'package:subrosa_app/domain/models/vault/vault_session.dart';
 import 'package:subrosa_app/domain/use_cases/vault/vault_usecase.dart';
+import 'package:subrosa_app/ui/core/activity/user_activity_notifier.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/auto_lock_observer.dart';
 
 import '../../helpers/test_container.dart';
@@ -89,5 +91,53 @@ void main() {
     await tester.pump(background);
 
     expect(statusOf(container), VaultStatus.unlocked);
+  });
+
+  group('Inactivity', () {
+    const inactivity = Duration(seconds: Constantes.defaultLockAfterInactivitySeconds);
+    const almostTheDelay = Duration(seconds: Constantes.defaultLockAfterInactivitySeconds - 10);
+
+    testWidgets('locks without any interaction', (tester) async {
+      final container = await pumpUnlockedApp(tester);
+
+      await tester.pump(inactivity + const Duration(seconds: 1));
+
+      expect(statusOf(container), VaultStatus.locked);
+    });
+
+    /* On a computer the vault can be unlocked with the keyboard alone: no click restarts the delay */
+    testWidgets('starts the delay again at each unlock', (tester) async {
+      final container = await pumpUnlockedApp(tester);
+      await container.read(vaultUseCaseProvider).lock();
+      await tester.pump(inactivity + const Duration(seconds: 1));
+
+      await container.read(vaultUseCaseProvider).unlock('correct horse battery staple');
+      await tester.pump();
+      expect(statusOf(container), VaultStatus.unlocked);
+
+      await tester.pump(inactivity + const Duration(seconds: 1));
+      expect(statusOf(container), VaultStatus.locked);
+    });
+
+    testWidgets('a key of a physical keyboard is an activity', (tester) async {
+      final container = await pumpUnlockedApp(tester);
+
+      await tester.pump(almostTheDelay);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+      await tester.pump(const Duration(seconds: 20));
+
+      expect(statusOf(container), VaultStatus.unlocked);
+    });
+
+    /* The soft keyboard of a phone touches nothing of the application */
+    testWidgets('a change in a form is an activity', (tester) async {
+      final container = await pumpUnlockedApp(tester);
+
+      await tester.pump(almostTheDelay);
+      container.read(userActivityProvider.notifier).report();
+      await tester.pump(const Duration(seconds: 20));
+
+      expect(statusOf(container), VaultStatus.unlocked);
+    });
   });
 }

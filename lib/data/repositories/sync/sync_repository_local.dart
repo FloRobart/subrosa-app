@@ -17,6 +17,7 @@ class SyncRepositoryLocal {
       hasLocalChanges:
           sharedPreferences.getBool(SharedPreferencesKeys.syncHasLocalChanges) ?? false,
       envelopeSalt: sharedPreferences.getString(SharedPreferencesKeys.syncEnvelopeSalt),
+      localVaultUuid: sharedPreferences.getString(SharedPreferencesKeys.syncLocalVaultUuid),
     );
   }
 
@@ -36,6 +37,11 @@ class SyncRepositoryLocal {
       sharedPreferences,
       SharedPreferencesKeys.syncEnvelopeSalt,
       metadata.envelopeSalt,
+    );
+    await _setOrRemoveString(
+      sharedPreferences,
+      SharedPreferencesKeys.syncLocalVaultUuid,
+      metadata.localVaultUuid,
     );
 
     final lastVersion = metadata.lastVersion;

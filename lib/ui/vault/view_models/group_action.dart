@@ -56,9 +56,7 @@ class GroupAction {
     final confirmed = await showConfirmationDialog(
       context,
       title: 'Supprimer le dossier',
-      message: group.isRecycleBin
-          ? 'La corbeille et tout son contenu seront supprimés définitivement.'
-          : '« ${group.name} » et tout son contenu seront déplacés dans la corbeille.',
+      message: _deletionMessage(group),
       confirmLabel: 'Supprimer',
       isDestructive: true,
     );
@@ -70,6 +68,18 @@ class GroupAction {
       () => ref.read(groupUseCaseProvider).deleteGroup(group.uuid),
       successMessage: 'Dossier supprimé.',
     );
+  }
+
+  /// What the deletion does: a folder already in the recycle bin is deleted for good.
+  String _deletionMessage(GroupSummary group) {
+    if (group.isRecycleBin) {
+      return 'La corbeille et tout son contenu seront supprimés définitivement.';
+    }
+    if (ref.read(groupUseCaseProvider).deletesForGood(group.uuid)) {
+      return '« ${group.name} » et tout son contenu seront supprimés définitivement.';
+    }
+
+    return '« ${group.name} » et tout son contenu seront déplacés dans la corbeille.';
   }
 
   Future<void> _run(Future<void> Function() action, {required String successMessage}) async {

@@ -203,9 +203,37 @@ class KdbxFile {
     for (final binary in ctx.binariesIterable) {
       binary.wipe();
     }
+    _wipeInnerStreamKey();
     _credentials.wipe();
     _isWiped = true;
     dispose();
+  }
+
+  /// Waits for the save in progress, if any, then [wipeSecrets].
+  ///
+  /// A save serialises the protected values after the key derivation, which
+  /// takes a while: wiping the file in the meantime would write a valid file
+  /// whose secrets are all empty. A save started before this call therefore
+  /// completes with the real content, and a save started after it is refused,
+  /// like any save of a wiped file.
+  ///
+  /// SubRosa patch.
+  Future<void> wipeSecretsAfterSaves() {
+    return _saveLock.synchronized(wipeSecrets);
+  }
+
+  /// Zeroes the key of the inner random stream of a KDBX 4 file, which
+  /// decrypts the protected values of the XML. The KDBX 3 key is left alone:
+  /// it is stored in clear in the outer header anyway, and its bytes may
+  /// belong to the buffer the caller read the file from.
+  void _wipeInnerStreamKey() {
+    if (header.version < KdbxVersion.V4) {
+      return;
+    }
+
+    final streamKey =
+        header.innerHeader.fields[InnerHeaderFields.InnerRandomStreamKey];
+    streamKey?.bytes.fillRange(0, streamKey.bytes.length, 0);
   }
 
   /// Wipes the protected values and the binaries of [entry] and of its
@@ -227,7 +255,49 @@ class KdbxFile {
   CachedValue<KdbxGroup>? _recycleBin;
 
   /// Returns the recycle bin, if it exists, null otherwise.
-  KdbxGroup? get recycleBin => (_recycleBin ??= _findRecycleBin()).value;
+  ///
+  /// SubRosa patch: a cached recycle bin which is no longer in the tree (it was
+  /// deleted for good) is never returned. Upstream kept returning it, so the
+  /// next "deletion" moved the object into a detached group: the object left
+  /// the file without any deleted object record.
+  KdbxGroup? get recycleBin {
+    final cachedRecycleBin = (_recycleBin ??= _findRecycleBin()).value;
+    if (cachedRecycleBin == null || _isInTree(cachedRecycleBin)) {
+      return cachedRecycleBin;
+    }
+
+    _recycleBin = CachedValue.withNull();
+    return null;
+  }
+
+  /// Looks the recycle bin up again after a permanent deletion or a merge,
+  /// which may have removed it from the tree or named another one in the meta.
+  /// A recycle bin that left the tree is no longer named by the meta, so that
+  /// the next deletion creates a new one.
+  ///
+  /// SubRosa patch.
+  void refreshRecycleBin() {
+    _recycleBin = null;
+
+    final recycleBinUuid = body.meta.recycleBinUUID.get();
+    if (recycleBinUuid == null || recycleBinUuid.isNil) {
+      return;
+    }
+
+    final stillInTree = body.rootGroup.getAllGroups().any(
+      (group) => group.uuid == recycleBinUuid,
+    );
+    if (stillInTree) {
+      return;
+    }
+
+    body.meta.recycleBinUUID.set(KdbxUuid.NIL);
+  }
+
+  /// True when [group] is the root group or one of its descendants.
+  bool _isInTree(KdbxGroup group) {
+    return group == body.rootGroup || group.isInGroup(body.rootGroup);
+  }
 
   CachedValue<KdbxGroup> _findRecycleBin() {
     final uuid = body.meta.recycleBinUUID.get();
@@ -288,7 +358,11 @@ class KdbxFile {
         'Root groups of source and dest file do not match.',
       );
     }
-    return body.merge(other.body);
+    final mergeContext = body.merge(other.body);
+
+    /* An incoming deletion may have removed the recycle bin */
+    refreshRecycleBin();
+    return mergeContext;
   }
 }
 

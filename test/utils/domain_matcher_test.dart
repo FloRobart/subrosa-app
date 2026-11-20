@@ -62,12 +62,5 @@ void main() {
       expect(DomainMatcher.androidPackageOf('https://example.com'), isNull);
       expect(DomainMatcher.androidPackageOf('androidapp://'), isNull);
     });
-
-    test('packageLooksLikeUrl finds the site name in the package', () {
-      expect(matcher.packageLooksLikeUrl('com.google.android.gm', 'https://mail.google.com'), isTrue);
-      expect(matcher.packageLooksLikeUrl('com.example.bank', 'https://bank.example.com'), isTrue);
-      expect(matcher.packageLooksLikeUrl('com.other.app', 'https://bank.example.com'), isFalse);
-      expect(matcher.packageLooksLikeUrl('com.go.app', 'https://go.com'), isFalse);
-    });
   });
 }

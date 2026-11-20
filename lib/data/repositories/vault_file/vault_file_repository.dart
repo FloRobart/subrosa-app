@@ -24,14 +24,21 @@ abstract class VaultFileRepository {
   /// Describes a new file in the private storage of the application. Nothing is written yet.
   Future<VaultFileInfo> createPrivateFile(String fileName);
 
+  /// The vault files kept in the private storage of the application, sorted by name:
+  /// a file the user stopped using stays there and can be opened again.
+  Future<List<VaultFileInfo>> listPrivateFiles();
+
   /// Lets the user choose an existing KeePass file. On a phone the file is copied into
   /// the private storage of the application, on a computer it is used in place.
   Future<VaultFileInfo?> pickExistingFile();
 
   Future<Uint8List> readBytes(VaultFileInfo file);
 
-  /// Writes the file safely: the previous version is kept as a backup until the new one is complete.
-  Future<void> writeBytes(VaultFileInfo file, Uint8List bytes);
+  /// Writes the file safely: the previous version is kept as a backup, and the new one
+  /// replaces it in a single step. When [expectedDigest] is given, the file is only
+  /// replaced if its current content still has this digest (see `vaultFileDigest`):
+  /// otherwise [VaultFileChangedException] is thrown and nothing is written.
+  Future<void> writeBytes(VaultFileInfo file, Uint8List bytes, {String? expectedDigest});
 
   /// Removes the backup of the previous version, after a change that must not leave an
   /// old copy behind: a new master password or weaker key derivation settings.

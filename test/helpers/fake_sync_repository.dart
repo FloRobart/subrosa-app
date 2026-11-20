@@ -40,7 +40,18 @@ class FakeSyncServer {
   /// act on the device while the upload is "on the network".
   Completer<void>? uploadGate;
 
+  /// When set, every request is refused like a busy server would, with this delay.
+  Duration? busyRetryAfter;
+
   String nextId() => 'vault-${_nextId++}';
+
+  /// Like subrosa-api, refuses the requests while [busyRetryAfter] is set.
+  void refuseIfBusy() {
+    final retryAfter = busyRetryAfter;
+    if (retryAfter != null) {
+      throw SyncServerBusyException(retryAfter);
+    }
+  }
 
   Future<void> waitForUploadGate() async {
     final gate = uploadGate;
@@ -71,7 +82,10 @@ class FakeSyncRepository implements SyncRepository {
   }
 
   @override
-  Future<RemoteVault> getRemoteVault(String id) async => _stored(id).toRemote();
+  Future<RemoteVault> getRemoteVault(String id) async {
+    server.refuseIfBusy();
+    return _stored(id).toRemote();
+  }
 
   /// Like the real repository, refuses a file larger than the application accepts.
   @override
@@ -84,8 +98,14 @@ class FakeSyncRepository implements SyncRepository {
     return bytes;
   }
 
+  /// Like subrosa-api, refuses a name already used by another vault of the account.
   @override
   Future<RemoteVault> createRemoteVault(String name, Uint8List bytes) async {
+    server.refuseIfBusy();
+    if (server.vaults.values.any((stored) => stored.name == name)) {
+      throw const SyncNameTakenException();
+    }
+
     final vault = StoredVault(id: server.nextId(), name: name, bytes: bytes, version: 1);
     server.vaults[vault.id] = vault;
 

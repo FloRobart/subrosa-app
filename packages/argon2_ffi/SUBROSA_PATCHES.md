@@ -56,6 +56,26 @@ unchanged too, so that `argon2_ffi_base` keeps loading it.
    glue of the plugin (`argon2_ffi_plugin.cpp`) keeps `/W4 /WX`. The suppressions already
    present upstream (`/wd4100 /wd4267 /wd4204 /wd4996`) are kept.
 
+6. `ios/Classes/argon2_ffi.c` (audit of 2026-11-20): memory of the derived key. Upstream
+   returned the base64 of every derived key in a `malloc`'d string that the Dart side
+   (`argon2_ffi_base`, `toDartString()`) copies and never frees, and freed the raw key
+   without erasing it.
+   - The raw key lives on the stack and is erased with `secure_wipe_memory` (Argon2
+     reference implementation) before returning, on success and on failure.
+   - The base64 result is written into a thread-local buffer (`result_buffer`), erased at the
+     start of the next call of the same thread: nothing leaks any more, and at most one
+     result per thread stays in memory. The Dart side reads the string right after the call,
+     on the same thread. A `hashlen` of 0 or above 64 bytes returns `NULL` (KeePass and the
+     envelope of SubRosa derive 32 bytes).
+   - The input key (the composite key of the vault) is erased after the derivation: the Dart
+     side frees its native copy without erasing it.
+   - `b64_encode` now allocates and calls `b64_encode_into`, which writes into a buffer of the
+     caller; the encoding itself is unchanged.
+   - Checked with a small C program comparing `hp_argon2_hash` with `argon2_hash` for Argon2d
+     and Argon2id. The macOS copy is not touched (out of the scope of SubRosa, see patch 3).
+   - The prebuilt `libargon2_ffi_plugin.so` of `packages/kdbx` (used by its tests only) was not
+     rebuilt: it still has the upstream memory behaviour.
+
 Defence in depth: independently of this patch, SubRosa only uses the native library after
 a self-test comparing its Argon2d and Argon2id hashes with the pure Dart implementation
 (`lib/data/services/kdbx/native_argon2_self_test.dart`); on a mismatch it falls back to

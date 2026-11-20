@@ -51,9 +51,17 @@ class SyncRepositoryImpl implements SyncRepository {
     });
   }
 
+  /// Throws [SyncNameTakenException] when the account already has a vault with this
+  /// name, and [SyncVaultLimitException] when it has the maximum number of vaults.
   @override
   Future<RemoteVault> createRemoteVault(String name, Uint8List bytes) {
-    return _guard(() async => (await remote.createVault(name, bytes)).toDomain());
+    return _guard(() async {
+      try {
+        return (await remote.createVault(name, bytes)).toDomain();
+      } on DioException catch (error) {
+        throw _translateCreationError(error);
+      }
+    });
   }
 
   @override
@@ -96,11 +104,44 @@ class SyncRepositoryImpl implements SyncRepository {
     }
 
     final statusCode = error.response?.statusCode;
-    if (statusCode == 401) {
-      return const SyncNotLoggedInException();
+    switch (statusCode) {
+      case 401:
+        return const SyncNotLoggedInException();
+      case 413:
+        return const SyncLocalFileTooLargeException();
+      case 429:
+      case 503:
+        /* Rate limit, too many uploads in progress or authentication server down */
+        return SyncServerBusyException(_retryAfterOf(error.response));
+      default:
+        return SyncServerException(statusCode, error.message ?? 'Unknown error');
+    }
+  }
+
+  /// The creation of a vault answers 409 for a name already used by the account, and
+  /// 403 when the account has the maximum number of vaults. The other errors are the
+  /// ones of every request, translated by [_guard].
+  Object _translateCreationError(DioException error) {
+    final statusCode = error.response?.statusCode;
+    if (statusCode == 409) {
+      return const SyncNameTakenException();
+    }
+    if (statusCode == 403) {
+      return const SyncVaultLimitException();
     }
 
-    return SyncServerException(statusCode, error.message ?? 'Unknown error');
+    return error;
+  }
+
+  /// The delay of the Retry-After header, which subrosa-api gives in seconds.
+  Duration? _retryAfterOf(Response<dynamic>? response) {
+    final value = response?.headers.value('retry-after');
+    final seconds = value == null ? null : int.tryParse(value.trim());
+    if (seconds == null || seconds < 0) {
+      return null;
+    }
+
+    return Duration(seconds: seconds);
   }
 
   bool _isOffline(DioException error) {

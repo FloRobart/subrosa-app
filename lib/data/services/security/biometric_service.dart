@@ -67,8 +67,10 @@ class BiometricService {
     try {
       return await _localAuthentication.authenticate(
         localizedReason: reason,
-        options: const AuthenticationOptions(
-          biometricOnly: true,
+        options: AuthenticationOptions(
+          /* The Windows plugin throws on this option: Windows Hello always offers its
+             PIN too, which is bound to the device like the face or the fingerprint */
+          biometricOnly: !Platform.isWindows,
           stickyAuth: true,
         ),
       );

@@ -52,6 +52,11 @@ class VaultFileRepositoryImpl implements VaultFileRepository {
   }
 
   @override
+  Future<List<VaultFileInfo>> listPrivateFiles() {
+    return local.listPrivateFiles();
+  }
+
+  @override
   Future<VaultFileInfo?> pickExistingFile() async {
     final picked = await local.pickFile();
     if (picked == null) {
@@ -77,8 +82,8 @@ class VaultFileRepositoryImpl implements VaultFileRepository {
   }
 
   @override
-  Future<void> writeBytes(VaultFileInfo file, Uint8List bytes) {
-    return local.writeBytes(file, bytes);
+  Future<void> writeBytes(VaultFileInfo file, Uint8List bytes, {String? expectedDigest}) {
+    return local.writeBytes(file, bytes, expectedDigest: expectedDigest);
   }
 
   @override

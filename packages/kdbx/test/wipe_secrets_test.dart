@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:kdbx/kdbx.dart';
+import 'package:kdbx/src/kdbx_header.dart' show InnerHeaderFields;
 import 'package:test/test.dart';
 
 import 'internal/test_utils.dart';
@@ -259,6 +260,64 @@ void main() {
       created.file.wipeSecrets();
 
       await expectLater(created.file.save(), throwsStateError);
+    });
+  });
+
+  group('Wiping while a save is running', () {
+    KdbxFile createFileWithPassword(String password) {
+      final file = testUtil.createEmptyFile();
+      testUtil.createEntry(file, file.body.rootGroup, 'user', password);
+      return file;
+    }
+
+    test('a save whose key derivation ends after the wipe writes nothing',
+        () async {
+      final file = createFileWithPassword('secret');
+      Uint8List? writtenBytes;
+
+      /* The save is suspended on the key derivation when the file is wiped */
+      final saving = file.saveTo((bytes) async => writtenBytes = bytes);
+      file.wipeSecrets();
+
+      await expectLater(saving, throwsStateError);
+      expect(writtenBytes, isNull);
+    });
+
+    test('wipeSecretsAfterSaves lets the running save write the real content',
+        () async {
+      final file = createFileWithPassword('secret');
+
+      final saving = file.save();
+      final wiping = file.wipeSecretsAfterSaves();
+      final bytes = await saving;
+      await wiping;
+
+      expect(file.isWiped, isTrue);
+      final reopened = await testUtil.readKdbxFileBytes(bytes);
+      final entry = reopened.body.rootGroup.getAllEntries().single;
+      expect(entry.getString(KdbxKeyCommon.PASSWORD)!.getText(), 'secret');
+    });
+
+    test('a save requested after wipeSecretsAfterSaves is refused', () async {
+      final file = createFileWithPassword('secret');
+
+      final wiping = file.wipeSecretsAfterSaves();
+      final refusedSave = expectLater(file.save(), throwsStateError);
+      await wiping;
+
+      await refusedSave;
+    });
+
+    test('the inner random stream key of a KDBX 4 file is zeroed', () async {
+      final file = createFileWithPassword('secret');
+      await file.save();
+      final streamKey = file.header.innerHeader
+          .fields[InnerHeaderFields.InnerRandomStreamKey]!.bytes;
+      expect(streamKey, isNot(allZeros));
+
+      file.wipeSecrets();
+
+      expect(streamKey, allZeros);
     });
   });
 }

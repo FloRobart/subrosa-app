@@ -80,20 +80,4 @@ class DomainMatcher {
 
     return packageName;
   }
-
-  /// True when the name of the website appears in the package name, like
-  /// `com.google.android.gm` for `mail.google.com`. A hint, not a proof.
-  bool packageLooksLikeUrl(String packageName, String url) {
-    final host = hostOf(url);
-    if (host == null) {
-      return false;
-    }
-
-    final siteName = registrableDomain(host).split('.').first;
-    if (siteName.length < 3) {
-      return false;
-    }
-
-    return packageName.toLowerCase().split('.').contains(siteName);
-  }
 }

@@ -24,7 +24,8 @@ class UnlockViewModel {
     return vaultUseCase.unlockWithBiometrics();
   }
 
-  /// Forgets the configured file to create or choose another one. The file is kept.
+  /// Forgets the configured file to create or choose another one. The file is kept,
+  /// and a vault of the private storage is listed on the welcome screen.
   Future<void> useAnotherFile() {
     return vaultUseCase.forgetVault(deleteFile: false);
   }

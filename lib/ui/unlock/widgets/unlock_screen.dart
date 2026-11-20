@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:subrosa_app/config/app_mode.dart';
 import 'package:subrosa_app/data/services/vault/vault_session_manager.dart';
 import 'package:subrosa_app/domain/models/vault/vault_exceptions.dart';
 import 'package:subrosa_app/ui/core/ui/forms/password_field.dart';
 import 'package:subrosa_app/ui/core/ui/forms/submit_button.dart';
+import 'package:subrosa_app/ui/core/ui/utils/vault_file_messages.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/app_dialogs.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/welcome_layout.dart';
 import 'package:subrosa_app/ui/unlock/view_models/unlock_viewmodel.dart';
@@ -94,7 +96,7 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
     final confirmed = await showConfirmationDialog(
       context,
       title: 'Utiliser un autre fichier',
-      message: 'Le fichier actuel reste sur l\'appareil, vous pourrez le rouvrir plus tard.',
+      message: useAnotherFileMessage(ref.read(vaultSessionProvider).file),
       confirmLabel: 'Continuer',
     );
     if (!confirmed) {
@@ -108,6 +110,9 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final fileName = ref.watch(vaultSessionProvider).file?.name ?? '';
+
+    /* The autofill window only fills or saves an account: it never changes the vault of the device */
+    final canUseAnotherFile = ref.read(appModeProvider) == AppMode.standard;
 
     return WelcomeLayout(
       title: 'Déverrouiller',
@@ -150,12 +155,13 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
             ),
           ],
 
-          const SizedBox(height: 12),
-
-          TextButton(
-            onPressed: _isSubmitting ? null : _useAnotherFile,
-            child: const Text('Utiliser un autre fichier'),
-          ),
+          if (canUseAnotherFile) ...[
+            const SizedBox(height: 12),
+            TextButton(
+              onPressed: _isSubmitting ? null : _useAnotherFile,
+              child: const Text('Utiliser un autre fichier'),
+            ),
+          ],
         ],
       ),
     );

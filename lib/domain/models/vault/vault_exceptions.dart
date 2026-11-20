@@ -36,3 +36,21 @@ class VaultObjectNotFoundException implements Exception {
 
   final String uuid;
 }
+
+/// The vault file changed since the session last read or wrote it: another writer saved
+/// it in between (the autofill window, another KeePass application). Nothing was written.
+class VaultFileChangedException implements Exception {
+  const VaultFileChangedException(this.path);
+
+  final String path;
+
+  @override
+  String toString() => 'VaultFileChangedException($path)';
+}
+
+/// The vault file now holds another database, or opens with another master password:
+/// its content cannot be merged into the open vault, so the open vault is not written
+/// over it. Locking and unlocking again opens what the file holds now.
+class VaultFileReplacedException implements Exception {
+  const VaultFileReplacedException();
+}

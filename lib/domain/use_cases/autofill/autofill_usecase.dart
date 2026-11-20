@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:subrosa_app/config/constantes.dart';
 import 'package:subrosa_app/data/services/autofill/autofill_bridge.dart';
 import 'package:subrosa_app/data/services/autofill/domain_matching_providers.dart';
-import 'package:subrosa_app/domain/models/autofill/autofill_match.dart';
 import 'package:subrosa_app/domain/models/autofill/autofill_request.dart';
 import 'package:subrosa_app/domain/models/vault/entry_draft.dart';
 import 'package:subrosa_app/domain/models/vault/entry_summary.dart';
@@ -56,15 +55,16 @@ class AutofillUseCase {
 
   Future<bool> isFillRequested() => bridge.isFillRequested;
 
-  /// True when the website announced by the request can be believed: the request comes
-  /// from a browser, or Android verified that the application owns the domain. Any
-  /// other application can claim any website, so only its package name is trusted.
+  /// True when the website announced by the request can be believed: Android verified
+  /// that the application owns the domain, or the application is a browser known by its
+  /// package name. Being able to open web links is not enough: any application can
+  /// declare it and then claim any website, so only its own package name is used.
   bool isOriginTrusted(AutofillRequest request) {
     if (!request.isWebOrigin) {
       return true;
     }
 
-    return request.appIsBrowser || request.webDomainVerified;
+    return request.webDomainVerified;
   }
 
   /// The website announced by a request that cannot be believed, null otherwise.
@@ -77,69 +77,49 @@ class AutofillUseCase {
   }
 
   /// What the accounts are matched against: the website when it can be believed,
-  /// otherwise the application itself.
+  /// otherwise the application itself when Android identified it.
   String originLabel(AutofillRequest request) {
+    final appId = _trustedAppId(request);
     if (isOriginTrusted(request)) {
-      return request.webDomain ?? request.appId ?? _unknownOrigin;
+      return request.webDomain ?? appId ?? _unknownOrigin;
     }
 
-    return request.appId ?? _unknownOrigin;
+    return appId ?? _unknownOrigin;
   }
 
-  /// The accounts matching the website or the application, exact matches first.
-  /// An account whose KeePass expiry date is past is never proposed.
-  List<AutofillMatch> findMatches(AutofillRequest request) {
-    final matches = <AutofillMatch>[];
-    for (final entry in entryUseCase.getAllEntries()) {
-      if (entry.isExpired) {
-        continue;
-      }
+  /// The accounts of the website, or the ones linked to the application by its package
+  /// name (`androidapp://`), sorted by title. An account is never proposed because the
+  /// name of an application looks like its website: `com.paypal.rewards` may belong to
+  /// anybody. An account whose KeePass expiry date is past is never proposed either.
+  List<EntrySummary> findMatches(AutofillRequest request) {
+    final matches = entryUseCase
+        .getAllEntries()
+        .where((entry) => !entry.isExpired && _matches(entry, request))
+        .toList();
 
-      final match = _matchEntry(entry, request);
-      if (match != null) {
-        matches.add(match);
-      }
-    }
-
-    matches.sort((first, second) {
-      if (first.isExact != second.isExact) {
-        return first.isExact ? -1 : 1;
-      }
-      return first.entry.title.toLowerCase().compareTo(second.entry.title.toLowerCase());
-    });
-
+    matches.sort(
+      (first, second) => first.title.toLowerCase().compareTo(second.title.toLowerCase()),
+    );
     return matches;
   }
 
-  AutofillMatch? _matchEntry(EntrySummary entry, AutofillRequest request) {
+  bool _matches(EntrySummary entry, AutofillRequest request) {
     final webDomain = request.webDomain;
     if (webDomain != null && isOriginTrusted(request)) {
-      return _matchWebsite(entry, webDomain);
+      return domainMatcher.urlMatchesDomain(entry.url, webDomain);
     }
 
-    return _matchApplication(entry, request.appId);
+    final appId = _trustedAppId(request);
+    return appId != null && entry.androidPackage == appId;
   }
 
-  AutofillMatch? _matchWebsite(EntrySummary entry, String webDomain) {
-    if (domainMatcher.urlMatchesDomain(entry.url, webDomain)) {
-      return AutofillMatch(entry: entry, isExact: true);
-    }
-
-    return null;
-  }
-
-  AutofillMatch? _matchApplication(EntrySummary entry, String? appId) {
-    if (appId == null) {
+  /// The package name of the application, when Android itself identified it.
+  String? _trustedAppId(AutofillRequest request) {
+    if (!request.appIdTrusted) {
       return null;
     }
-    if (entry.androidPackage == appId) {
-      return AutofillMatch(entry: entry, isExact: true);
-    }
-    if (domainMatcher.packageLooksLikeUrl(appId, entry.url)) {
-      return AutofillMatch(entry: entry, isExact: false);
-    }
 
-    return null;
+    return request.appId;
   }
 
   /*======*/
@@ -188,14 +168,16 @@ class AutofillUseCase {
   }
 
   /// The URL stored for a saved account: the website when it can be believed, or the
-  /// Android package with the scheme understood by KeePassDX and Keepass2Android.
+  /// Android package with the scheme understood by KeePassDX and Keepass2Android. A
+  /// package that Android did not identify is not stored: the account would later be
+  /// proposed to the application it impersonated.
   String suggestedUrl(AutofillRequest request) {
     final webDomain = request.webDomain;
     if (webDomain != null && isOriginTrusted(request)) {
       return 'https://$webDomain';
     }
 
-    final appId = request.appId;
+    final appId = _trustedAppId(request);
     if (appId != null) {
       return '${Constantes.androidAppUrlScheme}$appId';
     }
@@ -210,6 +192,6 @@ class AutofillUseCase {
       return domainMatcher.registrableDomain(webDomain);
     }
 
-    return request.appId?.split('.').last ?? '';
+    return _trustedAppId(request)?.split('.').last ?? '';
   }
 }

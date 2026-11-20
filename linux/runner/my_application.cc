@@ -5,14 +5,97 @@
 #include <gdk/gdkx.h>
 #endif
 
+#include <cstring>
+
 #include "flutter/generated_plugin_registrant.h"
+#include "secure_clipboard.h"
 
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
+  FlMethodChannel* platform_channel;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
+
+/* Name of the channel of PlatformChannelService, the same as on Android */
+static constexpr char kPlatformChannelName[] = "fr.subrosa.app/platform";
+static constexpr char kCopyToClipboardMethod[] = "copyToClipboard";
+
+/**
+ * Reads the arguments of copyToClipboard: a map with the text and whether it is
+ * sensitive. Returns FALSE when one of them is missing or of another type.
+ */
+static gboolean read_copy_arguments(FlValue* arguments,
+                                    const gchar** text,
+                                    gboolean* is_sensitive) {
+  if (arguments == nullptr || fl_value_get_type(arguments) != FL_VALUE_TYPE_MAP) {
+    return FALSE;
+  }
+
+  FlValue* text_value = fl_value_lookup_string(arguments, "text");
+  FlValue* is_sensitive_value = fl_value_lookup_string(arguments, "isSensitive");
+  if (text_value == nullptr || fl_value_get_type(text_value) != FL_VALUE_TYPE_STRING) {
+    return FALSE;
+  }
+  if (is_sensitive_value == nullptr ||
+      fl_value_get_type(is_sensitive_value) != FL_VALUE_TYPE_BOOL) {
+    return FALSE;
+  }
+
+  *text = fl_value_get_string(text_value);
+  *is_sensitive = fl_value_get_bool(is_sensitive_value);
+  return TRUE;
+}
+
+/** Copies the text received from Dart, or tells why it could not. */
+static FlMethodResponse* copy_to_clipboard(FlValue* arguments) {
+  const gchar* text = nullptr;
+  gboolean is_sensitive = FALSE;
+  if (!read_copy_arguments(arguments, &text, &is_sensitive)) {
+    return FL_METHOD_RESPONSE(fl_method_error_response_new(
+        "bad_arguments", "copyToClipboard expects a text and isSensitive", nullptr));
+  }
+  if (!secure_clipboard_copy_text(text, is_sensitive)) {
+    return FL_METHOD_RESPONSE(fl_method_error_response_new(
+        "clipboard_unavailable", "The clipboard could not be filled", nullptr));
+  }
+
+  return FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+}
+
+/**
+ * Answers the native calls of PlatformChannelService (lib/data/services/security): on
+ * Linux, only the copy to the clipboard. The other methods (screen protection,
+ * scheduled removal from the clipboard) only exist on Android: Dart falls back to
+ * Flutter for them.
+ */
+static FlMethodResponse* answer_platform_call(FlMethodCall* method_call) {
+  if (strcmp(fl_method_call_get_name(method_call), kCopyToClipboardMethod) != 0) {
+    return FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+  }
+
+  return copy_to_clipboard(fl_method_call_get_args(method_call));
+}
+
+static void platform_call_cb(FlMethodChannel* channel,
+                             FlMethodCall* method_call,
+                             gpointer user_data) {
+  g_autoptr(FlMethodResponse) response = answer_platform_call(method_call);
+  fl_method_call_respond(method_call, response, nullptr);
+}
+
+/** Creates the channel of PlatformChannelService on the engine of |view|. */
+static void register_platform_channel(MyApplication* self, FlView* view) {
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  FlBinaryMessenger* messenger =
+      fl_engine_get_binary_messenger(fl_view_get_engine(view));
+
+  self->platform_channel = fl_method_channel_new(messenger, kPlatformChannelName,
+                                                 FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(self->platform_channel, platform_call_cb,
+                                            self, nullptr);
+}
 
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
@@ -74,6 +157,7 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+  register_platform_channel(self, view);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
@@ -121,6 +205,7 @@ static void my_application_shutdown(GApplication* application) {
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
+  g_clear_object(&self->platform_channel);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 

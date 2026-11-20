@@ -18,10 +18,17 @@ class KdbxUnsafeHeaderException implements KdbxException {
 /// Checks the key derivation parameters announced by a file against the limits of the
 /// application, so that a crafted file (for example from a compromised server) cannot
 /// make the device derive a key with gigabytes of memory or billions of rounds.
+///
+/// The lower bounds matter as much as the upper ones: a UInt64 above 2^63 reads as a
+/// negative Dart integer, and the native Argon2 library receives the parameters as
+/// 32-bit unsigned integers, which turns a negative value into an enormous one.
 class KdbxHeaderLimits {
   KdbxHeaderLimits._();
 
   static const int _maxMemoryBytes = Constantes.maxKdfMemoryMebibytes * 1024 * 1024;
+
+  /// The smallest memory Argon2 accepts: 8 KiB.
+  static const int _minMemoryBytes = 8 * 1024;
 
   /// Throws [KdbxUnsafeHeaderException] when the parameters exceed the limits.
   /// A header that cannot be read is left to the full reader, which reports the problem.
@@ -60,11 +67,7 @@ class KdbxHeaderLimits {
   }
 
   static void _checkAesRounds(int rounds) {
-    if (rounds > Constantes.maxAesKdfRounds) {
-      throw KdbxUnsafeHeaderException(
-        'AES-KDF rounds $rounds exceed the limit ${Constantes.maxAesKdfRounds}',
-      );
-    }
+    _requireWithin('AES-KDF rounds', rounds, 0, Constantes.maxAesKdfRounds);
   }
 
   static void _checkArgon2(VarDictionary parameters) {
@@ -72,20 +75,19 @@ class KdbxHeaderLimits {
     final iterations = KdfField.iterations.read(parameters) ?? 0;
     final parallelism = KdfField.parallelism.read(parameters) ?? 0;
 
-    if (memoryBytes > _maxMemoryBytes) {
-      throw KdbxUnsafeHeaderException(
-        'Argon2 memory $memoryBytes bytes exceeds the limit $_maxMemoryBytes',
-      );
+    _requireWithin('Argon2 memory (bytes)', memoryBytes, _minMemoryBytes, _maxMemoryBytes);
+    _requireWithin('Argon2 iterations', iterations, 1, Constantes.maxKdfIterations);
+    _requireWithin('Argon2 parallelism', parallelism, 1, Constantes.maxKdfParallelism);
+  }
+
+  /// Throws [KdbxUnsafeHeaderException] when [value] is outside [minimum]..[maximum].
+  static void _requireWithin(String parameterName, int value, int minimum, int maximum) {
+    if (value >= minimum && value <= maximum) {
+      return;
     }
-    if (iterations > Constantes.maxKdfIterations) {
-      throw KdbxUnsafeHeaderException(
-        'Argon2 iterations $iterations exceed the limit ${Constantes.maxKdfIterations}',
-      );
-    }
-    if (parallelism > Constantes.maxKdfParallelism) {
-      throw KdbxUnsafeHeaderException(
-        'Argon2 parallelism $parallelism exceeds the limit ${Constantes.maxKdfParallelism}',
-      );
-    }
+
+    throw KdbxUnsafeHeaderException(
+      '$parameterName $value is outside the limits $minimum..$maximum',
+    );
   }
 }
