@@ -83,16 +83,22 @@ void main() {
     expect(server.vaults.values.single.version, 2);
 
     /* B still has the account untouched: its synchronisation deletes it */
-    expect(await sync(deviceB).synchronize(), SyncOutcome.merged);
+    expect(await sync(deviceB).synchronize(), SyncOutcome.downloaded);
     expect(entries(deviceB).getEntryDetails(vault.site), isNull);
 
-    /* A receives B's vault in turn: the account stays deleted everywhere */
-    expect(await sync(deviceA).synchronize(), SyncOutcome.merged);
+    /* B adds another account and sends its vault: A receives it, the account stays deleted */
+    await at(const Duration(hours: 3), () {
+      return entries(deviceB).createEntry(draft(vault.root, title: 'Other', password: 'other'));
+    });
+    expect(await sync(deviceB).synchronize(), SyncOutcome.uploaded);
+    expect(await sync(deviceA).synchronize(), SyncOutcome.downloaded);
     expect(entries(deviceA).getEntryDetails(vault.site), isNull);
-    expect(await sync(deviceB).synchronize(), SyncOutcome.merged);
+    expect(entries(deviceA).getAllEntries().map((entry) => entry.title), ['Other']);
+
+    /* Nothing is left to exchange, and the account is gone everywhere */
+    expect(await sync(deviceB).synchronize(), SyncOutcome.upToDate);
+    expect(await sync(deviceA).synchronize(), SyncOutcome.upToDate);
     expect(entries(deviceB).getEntryDetails(vault.site), isNull);
-    expect(await sync(deviceA).synchronize(), SyncOutcome.merged);
-    expect(entries(deviceA).getEntryDetails(vault.site), isNull);
   });
 
   test('an account deleted for good on A stays deleted when B sends its vault first', () async {
@@ -111,7 +117,7 @@ void main() {
     expect(entries(deviceA).getAllEntries().map((entry) => entry.title), ['Other']);
 
     /* B receives the deletion */
-    expect(await sync(deviceB).synchronize(), SyncOutcome.merged);
+    expect(await sync(deviceB).synchronize(), SyncOutcome.downloaded);
     expect(entries(deviceB).getEntryDetails(vault.site), isNull);
     expect(entries(deviceB).getAllEntries().map((entry) => entry.title), ['Other']);
   });
@@ -130,7 +136,7 @@ void main() {
     expect(await sync(deviceB).synchronize(), SyncOutcome.merged);
     expect(entries(deviceB).getEntryDetails(vault.site)!.password, 'changed on B');
 
-    expect(await sync(deviceA).synchronize(), SyncOutcome.merged);
+    expect(await sync(deviceA).synchronize(), SyncOutcome.downloaded);
     expect(entries(deviceA).getEntryDetails(vault.site)!.password, 'changed on B');
   });
 }

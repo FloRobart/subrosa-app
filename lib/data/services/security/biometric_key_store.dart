@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:subrosa_app/config/secure_storage_keys.dart';
+import 'package:subrosa_app/data/services/security/biometric_key_channel.dart';
 import 'package:subrosa_app/data/services/security/biometric_service.dart';
 import 'package:subrosa_app/domain/models/vault/vault_exceptions.dart';
 
@@ -15,10 +16,11 @@ final biometricKeyStoreProvider = Provider<BiometricKeyStore>((ref) {
 
 /// Composite key of the vault kept for the biometric unlock.
 ///
-/// On Android the value is encrypted with a Keystore key that can only be used after a
-/// strong (class 3) biometric authentication: the platform shows the prompt itself when
-/// the value is written or read, and the key becomes unusable when the enrolled
-/// biometrics change. Nothing in the application can read the value without the prompt.
+/// On Android the value is encrypted with a Keystore key that can only be used for one
+/// operation after a strong (class 3) biometric authentication ([BiometricKeyChannel]):
+/// the system shows its prompt at every write and every read, bound to the encryption
+/// itself, and the key becomes unusable when the enrolled biometrics change. Nothing in
+/// the application can read the value without the prompt, even while it keeps running.
 ///
 /// On the other platforms the storage cannot be bound to the biometrics: the value is
 /// encrypted by the platform (DPAPI on Windows) and [BiometricService] asks the
@@ -28,31 +30,23 @@ class BiometricKeyStore {
   BiometricKeyStore({
     required this.biometricService,
     FlutterSecureStorage? storage,
-  }) : _storage = storage ?? _biometricStorage;
+    BiometricKeyChannel? androidKeyChannel,
+  })  : _storage = storage ?? const FlutterSecureStorage(),
+        _androidKeyChannel = androidKeyChannel ?? const BiometricKeyChannel();
 
   final BiometricService biometricService;
+
+  /// The storage of the platform, on the computers.
   final FlutterSecureStorage _storage;
 
-  /// A dedicated namespace: the JWT and the other values stay readable without biometrics.
-  static const FlutterSecureStorage _biometricStorage = FlutterSecureStorage(
-    aOptions: AndroidOptions.biometric(
-      enforceBiometrics: true,
-      biometricType: AndroidBiometricType.strongBiometricOnly,
-      storageNamespace: 'subrosa_biometric',
-      biometricPromptTitle: 'Déverrouiller SubRosa',
-      biometricPromptSubtitle: 'Empreinte ou visage',
-      biometricPromptNegativeButton: 'Annuler',
-    ),
+  /// The Keystore of Android, which shows the biometric prompt itself.
+  final BiometricKeyChannel _androidKeyChannel;
+
+  static const BiometricPromptTexts _androidPromptTexts = BiometricPromptTexts(
+    title: 'Déverrouiller SubRosa',
+    subtitle: 'Empreinte ou visage',
+    negativeButton: 'Annuler',
   );
-
-  /// Error codes of the Android biometric prompt meaning that the user dismissed it or
-  /// is locked out for a while: the password remains available.
-  static const Set<int> _dismissedPromptCodes = {5, 7, 9, 10, 13};
-
-  static final RegExp _promptErrorPattern = RegExp(r'Biometric authentication error \[(\d+)\]');
-
-  /// Android shows its own prompt when the Keystore key is used.
-  bool get _platformAsksBiometrics => Platform.isAndroid;
 
   /*=======*/
   /* WRITE */
@@ -61,7 +55,11 @@ class BiometricKeyStore {
   /// Throws [BiometricCancelledException] when the user does not authenticate and
   /// [BiometricUnavailableException] when the platform cannot protect the key.
   Future<void> storeKey(Uint8List keyHash, {required String reason}) async {
-    await _authenticateUnlessPlatformDoes(reason);
+    if (Platform.isAndroid) {
+      return _androidKeyChannel.storeKey(keyHash, _androidPromptTexts);
+    }
+
+    await _authenticate(reason);
     await _translateErrors(
       () => _storage.write(
         key: SecureStorageKeys.biometricVaultKey,
@@ -79,7 +77,11 @@ class BiometricKeyStore {
   /// [BiometricKeyInvalidatedException] when the key cannot be used any more, for
   /// example because the enrolled biometrics changed.
   Future<Uint8List> readKey({required String reason}) async {
-    await _authenticateUnlessPlatformDoes(reason);
+    if (Platform.isAndroid) {
+      return _androidKeyChannel.readKey(_androidPromptTexts);
+    }
+
+    await _authenticate(reason);
     final encoded = await _translateErrors(
       () => _storage.read(key: SecureStorageKeys.biometricVaultKey),
       onFailure: const BiometricKeyInvalidatedException(),
@@ -96,6 +98,10 @@ class BiometricKeyStore {
   /*========*/
   /// Forgets the key. A key that cannot be reached any more is as good as deleted.
   Future<void> deleteKey() async {
+    if (Platform.isAndroid) {
+      return _androidKeyChannel.deleteKey();
+    }
+
     try {
       await _storage.delete(key: SecureStorageKeys.biometricVaultKey);
     } on PlatformException {
@@ -106,38 +112,23 @@ class BiometricKeyStore {
   /*===========*/
   /* UTILITIES */
   /*===========*/
-  Future<void> _authenticateUnlessPlatformDoes(String reason) async {
-    if (_platformAsksBiometrics) {
-      return;
-    }
-
+  /// Asks the authentication of the platform (Windows Hello) before any access.
+  Future<void> _authenticate(String reason) async {
     final authenticated = await biometricService.authenticate(reason);
     if (!authenticated) {
       throw const BiometricCancelledException();
     }
   }
 
-  /// A dismissed prompt is a cancellation, any other platform error means [onFailure].
+  /// Any error of the storage of the platform means [onFailure].
   Future<T> _translateErrors<T>(
     Future<T> Function() action, {
     required Exception onFailure,
   }) async {
     try {
       return await action();
-    } on PlatformException catch (error) {
-      if (_isDismissedPrompt(error)) {
-        throw const BiometricCancelledException();
-      }
+    } on PlatformException {
       throw onFailure;
     }
-  }
-
-  bool _isDismissedPrompt(PlatformException error) {
-    final match = _promptErrorPattern.firstMatch(error.message ?? '');
-    if (match == null) {
-      return false;
-    }
-
-    return _dismissedPromptCodes.contains(int.parse(match.group(1)!));
   }
 }

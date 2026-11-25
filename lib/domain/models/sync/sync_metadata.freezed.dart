@@ -22,8 +22,7 @@ mixin _$SyncMetadata {
 /// derive a new key. Null until the first synchronisation.
  String? get envelopeSalt;/// Uuid of the root folder of the local vault linked to [remoteVaultId]: another
 /// vault opened on this device is never sent over the remote one. Null until the
-/// first synchronisation, and for a link made by an earlier version of the
-/// application, which the next synchronisation checks against the remote file.
+/// first synchronisation.
  String? get localVaultUuid;
 /// Create a copy of SyncMetadata
 /// with the given fields replaced by the non-null parameter values.
@@ -237,8 +236,7 @@ class _SyncMetadata extends SyncMetadata {
 @override final  String? envelopeSalt;
 /// Uuid of the root folder of the local vault linked to [remoteVaultId]: another
 /// vault opened on this device is never sent over the remote one. Null until the
-/// first synchronisation, and for a link made by an earlier version of the
-/// application, which the next synchronisation checks against the remote file.
+/// first synchronisation.
 @override final  String? localVaultUuid;
 
 /// Create a copy of SyncMetadata

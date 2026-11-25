@@ -17,6 +17,11 @@ class AuthRepositoryLocal {
     return secureStorage.read(SecureStorageKeys.userEmail);
   }
 
+  /// Forgets the email, once the account it belonged to is deleted.
+  Future<void> deleteEmail() {
+    return secureStorage.delete(SecureStorageKeys.userEmail);
+  }
+
   /// Saves the token of the login code, needed to confirm the code.
   Future<void> saveLoginToken(String token) {
     return secureStorage.write(SecureStorageKeys.loginToken, token);

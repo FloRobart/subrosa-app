@@ -3,12 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:subrosa_app/config/app_config.dart';
 import 'package:subrosa_app/data/services/vault/vault_session_manager.dart';
+import 'package:subrosa_app/domain/models/vault/group_content.dart';
 import 'package:subrosa_app/domain/use_cases/vault/vault_usecase.dart';
 import 'package:subrosa_app/routing/routes.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/base_app.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/loading_widget.dart';
 import 'package:subrosa_app/ui/vault/view_models/group_action.dart';
 import 'package:subrosa_app/ui/vault/view_models/vault_viewmodel.dart';
+import 'package:subrosa_app/ui/vault/widgets/sync_failure_banner.dart';
+import 'package:subrosa_app/ui/vault/widgets/sync_proposal_card.dart';
 import 'package:subrosa_app/ui/vault/widgets/vault_body.dart';
 
 /// Main screen: the accounts and folders of the vault.
@@ -55,6 +58,22 @@ class VaultScreen extends ConsumerWidget {
     await GroupAction(ref, context).create(groupUuid);
   }
 
+  /// The root folder shows, above its content, what the synchronisation waits for from
+  /// the user, and the proposal of the synchronisation until the user answers it.
+  Widget _buildBody(GroupContent content, {required bool isRoot}) {
+    if (!isRoot) {
+      return VaultBody(content: content);
+    }
+
+    return Column(
+      children: [
+        const SyncFailureBanner(),
+        const SyncProposalCard(),
+        Expanded(child: VaultBody(content: content)),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final content = ref.watch(groupContentProvider(groupUuid));
@@ -82,7 +101,7 @@ class VaultScreen extends ConsumerWidget {
           icon: const Icon(Icons.settings_outlined),
         ),
       ],
-      body: content == null ? const LoadingWidget() : VaultBody(content: content),
+      body: content == null ? const LoadingWidget() : _buildBody(content, isRoot: isRoot),
       floatingActionButton: content == null || content.group.isRecycleBin
           ? null
           : FloatingActionButton(

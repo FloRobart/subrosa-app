@@ -20,4 +20,9 @@ class AuthRepositoryRemote {
   Future<void> logout() {
     return authApiClient.logout();
   }
+
+  /// Deletes the account of the user on FlorAccess, for every application.
+  Future<void> deleteAccount() {
+    return authApiClient.deleteAccount();
+  }
 }

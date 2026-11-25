@@ -1,15 +1,17 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:subrosa_app/domain/models/sync/remote_vault.dart';
+import 'package:subrosa_app/domain/use_cases/auth/account_deletion/account_deletion_usecase.dart';
 import 'package:subrosa_app/domain/use_cases/auth/login/login_usecase.dart';
 import 'package:subrosa_app/domain/use_cases/sync/sync_usecase.dart';
-import 'package:subrosa_app/ui/core/settings/app_settings_controller.dart';
+import 'package:subrosa_app/ui/core/settings/sync_activation.dart';
 
 /// Provides an instance of [AccountViewModel].
 final accountViewModelProvider = Provider<AccountViewModel>((ref) {
   return AccountViewModel(
     loginUseCase: ref.read(loginUseCaseProvider),
+    accountDeletionUseCase: ref.read(accountDeletionUseCaseProvider),
     syncUseCase: ref.read(syncUseCaseProvider),
-    settingsController: ref.read(appSettingsProvider.notifier),
+    syncActivation: ref.read(syncActivationProvider),
   );
 });
 
@@ -22,26 +24,36 @@ final remoteVaultsProvider = FutureProvider.autoDispose<List<RemoteVault>>((ref)
 class AccountViewModel {
   AccountViewModel({
     required this.loginUseCase,
+    required this.accountDeletionUseCase,
     required this.syncUseCase,
-    required this.settingsController,
+    required this.syncActivation,
   });
 
   final LoginUseCase loginUseCase;
+  final AccountDeletionUseCase accountDeletionUseCase;
   final SyncUseCase syncUseCase;
-  final AppSettingsController settingsController;
+  final SyncActivation syncActivation;
 
+  /// Logs out. The synchronisation waits for the next login without asking for it,
+  /// since the user ended the session. Throws when the server could not be told, once
+  /// the device is logged out anyway.
   Future<void> logout() async {
-    await loginUseCase.logout();
-    await syncUseCase.refreshState();
-  }
-
-  Future<void> setSyncEnabled(bool enabled) async {
-    await settingsController.change((settings) => settings.copyWith(syncEnabled: enabled));
-    await syncUseCase.refreshState();
-    if (enabled) {
-      await syncUseCase.synchronize();
+    try {
+      await loginUseCase.logout();
+    } finally {
+      await syncActivation.pauseUntilNextLogin();
     }
   }
+
+  /// Deletes the account and the vaults it keeps on the server: the synchronisation is
+  /// turned off, the vault of the device stays as it is. Throws the exceptions of
+  /// [AccountDeletionUseCase.deleteAccount].
+  Future<void> deleteAccount({String? masterPassword}) async {
+    await accountDeletionUseCase.deleteAccount(masterPassword: masterPassword);
+    await syncActivation.setEnabled(false);
+  }
+
+  Future<void> setSyncEnabled(bool enabled) => syncActivation.setEnabled(enabled);
 
   Future<SyncOutcome> synchronize({String? remotePassword, bool? keepRemotePassword}) {
     return syncUseCase.synchronize(
@@ -50,14 +62,32 @@ class AccountViewModel {
     );
   }
 
+  /// The user chose to send the vault of this device as a new vault of the account,
+  /// next to the ones the account already keeps.
+  Future<SyncOutcome> sendAsNewRemoteVault() {
+    return syncUseCase.synchronize(createRemoteVault: true);
+  }
+
   Future<void> refreshState() => syncUseCase.refreshState();
 
-  Future<void> adoptRemoteVault(RemoteVault vault, String masterPassword) {
-    return syncUseCase.adoptRemoteVault(vault, masterPassword);
+  /// Downloads a vault of the server to use it on this device, and keeps it synchronised:
+  /// the user got it from the account to share it with the other devices.
+  Future<void> adoptRemoteVault(RemoteVault vault, String masterPassword) async {
+    await syncUseCase.adoptRemoteVault(vault, masterPassword);
+    await syncActivation.setEnabled(true);
   }
 
   Future<void> unlinkRemoteVault() => syncUseCase.unlinkRemoteVault();
 
-  Future<void> deleteRemoteVault(RemoteVault vault) =>
-      syncUseCase.deleteRemoteVault(vault.id);
+  /// Deletes a vault of the server. Deleting the one this device synchronises turns the
+  /// synchronisation off: it would otherwise send the vault again at the next change.
+  /// Returns true in that case.
+  Future<bool> deleteRemoteVault(RemoteVault vault) async {
+    final wasLinked = await syncUseCase.deleteRemoteVault(vault.id);
+    if (wasLinked) {
+      await syncActivation.setEnabled(false);
+    }
+
+    return wasLinked;
+  }
 }

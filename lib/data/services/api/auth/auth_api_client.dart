@@ -48,4 +48,9 @@ class AuthApiClient {
   Future<void> logout() async {
     await apiClient.request(HttpMethod.post, '$_baseUrl/logout');
   }
+
+  /// Deletes the account of the user, the one of the token, for good.
+  Future<void> deleteAccount() async {
+    await apiClient.request(HttpMethod.delete, _baseUrl);
+  }
 }

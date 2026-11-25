@@ -158,9 +158,9 @@ class VaultFileRepositoryLocal {
   /*==============*/
   /* READ / WRITE */
   /*==============*/
-  /// True when the file or the backup of its previous version exists: a write
-  /// interrupted by an earlier version of the application could leave the backup only,
-  /// which [readBytes] puts back in place.
+  /// True when the file or the backup of its previous version exists: when the file
+  /// disappeared (deleted or moved outside the application), [readBytes] puts the
+  /// backup back in place.
   Future<bool> exists(VaultFileInfo file) async {
     final storagePath = await _storagePath(file);
     if (await File(storagePath).exists()) {

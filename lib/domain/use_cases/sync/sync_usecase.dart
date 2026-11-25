@@ -14,16 +14,20 @@ import 'package:subrosa_app/data/services/auth/auth_manager.dart';
 import 'package:subrosa_app/data/services/kdbx/kdbx_service.dart';
 import 'package:subrosa_app/data/services/security/biometric_unlock_service.dart';
 import 'package:subrosa_app/data/services/security/vault_envelope_service.dart';
+import 'package:subrosa_app/data/services/sync/remote_version_check_notifier.dart';
 import 'package:subrosa_app/data/services/sync/sync_state_notifier.dart';
 import 'package:subrosa_app/data/services/vault/open_vault.dart';
 import 'package:subrosa_app/data/services/vault/vault_file_writer.dart';
 import 'package:subrosa_app/data/services/vault/vault_session_manager.dart';
+import 'package:subrosa_app/domain/models/settings/app_settings.dart';
 import 'package:subrosa_app/domain/models/sync/remote_vault.dart';
+import 'package:subrosa_app/domain/models/sync/remote_version_check.dart';
 import 'package:subrosa_app/domain/models/sync/sync_exceptions.dart';
 import 'package:subrosa_app/domain/models/sync/sync_metadata.dart';
 import 'package:subrosa_app/domain/models/sync/sync_state.dart';
 import 'package:subrosa_app/domain/models/vault/vault_exceptions.dart';
 import 'package:subrosa_app/utils/vault_file_digest.dart';
+import 'package:subrosa_app/utils/vault_file_name.dart';
 
 final _logger = Logger('SyncUseCase');
 
@@ -40,17 +44,37 @@ final syncUseCaseProvider = Provider<SyncUseCase>((ref) {
     biometricUnlock: ref.read(biometricUnlockServiceProvider),
     session: ref.read(vaultSessionProvider.notifier),
     syncState: ref.read(syncStateProvider.notifier),
+    remoteVersionCheck: ref.read(remoteVersionCheckProvider.notifier),
   );
   ref.onDispose(useCase.cancelScheduledSynchronisation);
 
   return useCase;
 });
 
-/// What a synchronisation did.
-enum SyncOutcome { skipped, upToDate, uploaded, merged, created }
+/// What a synchronisation did. [downloaded]: the changes of the server were merged into
+/// the local vault, which had nothing to send back; [merged]: the merged vault was also
+/// sent back to the server.
+enum SyncOutcome { skipped, upToDate, uploaded, downloaded, merged, created }
 
 /// An envelope ready to be sent, with the salt of the key that sealed it.
 typedef _SealedVault = ({Uint8List envelope, String envelopeSalt});
+
+/// What the user answered for a synchronisation: the master password of the remote
+/// file, the password the merged vault keeps, and whether a vault linked to none of the
+/// server may be sent as a new one.
+typedef _SyncRequest = ({String? remotePassword, bool? keepRemotePassword, bool createRemoteVault});
+
+/// An envelope downloaded from the server, with the vault and the version it holds.
+typedef _DownloadedEnvelope = ({String remoteVaultId, int version, Uint8List envelope});
+
+/// What the merge of the server file decided: the credentials that opened it, the salt
+/// of the key that opened its envelope, and the master password the merged vault keeps.
+typedef _RemoteMerge = ({
+  Credentials remoteCredentials,
+  String remoteEnvelopeSalt,
+  bool adoptsRemotePassword,
+  bool keepsLocalPassword,
+});
 
 /// Synchronisation of the vault with subrosa-api.
 ///
@@ -70,6 +94,13 @@ typedef _SealedVault = ({Uint8List envelope, String envelopeSalt});
 /// downloaded envelope only becomes the salt of the vault once the envelope opened with
 /// it, and the device remembers which local vault is linked to the remote one, so that
 /// another vault opened on the device is never sent over it.
+///
+/// The device keeps up with the other devices without waiting for a change on its own
+/// side: while the vault is locked, the server is asked whether a newer version exists,
+/// downloaded at once ([checkRemoteVersion]) and merged right after the unlock. A vault
+/// that only received the changes of the server is not sent back: each synchronisation
+/// would otherwise make a new version, which the other devices would download and send
+/// back in turn, and no device would ever find the server up to date.
 class SyncUseCase {
   SyncUseCase({
     required this.kdbxService,
@@ -82,6 +113,7 @@ class SyncUseCase {
     required this.biometricUnlock,
     required this.session,
     required this.syncState,
+    required this.remoteVersionCheck,
   });
 
   final KdbxService kdbxService;
@@ -94,6 +126,7 @@ class SyncUseCase {
   final BiometricUnlockService biometricUnlock;
   final VaultSessionManager session;
   final SyncStateNotifier syncState;
+  final RemoteVersionCheckNotifier remoteVersionCheck;
 
   /// Beyond this number of refusals in a row, the delay before a new try stops growing.
   static const int _maxBusyDelayDoublings = 10;
@@ -103,6 +136,18 @@ class SyncUseCase {
 
   /// Refusals of a busy server in a row, which make the delay before a new try grow.
   int _busyRefusals = 0;
+
+  /// The check of the version of the server in progress, shared by its callers.
+  Future<RemoteVersionCheck>? _runningCheck;
+
+  /// Number of the latest check: an older check, or a check made before the device
+  /// changed its file or its link with the server, neither shows its result nor keeps
+  /// its download.
+  int _lastCheckNumber = 0;
+
+  /// The newer version found on the server while the vault was locked, merged by the
+  /// next synchronisation.
+  _DownloadedEnvelope? _envelopeDownloadedBeforeUnlock;
 
   /*==========*/
   /* TRIGGERS */
@@ -116,11 +161,32 @@ class SyncUseCase {
     _scheduledSync = null;
   }
 
+  /// Synchronises without a screen waiting for the result: after the unlock, at the
+  /// return to the foreground, or a few seconds after a change. A remote file protected
+  /// by another master password is reported through [syncStateProvider]: the banner at
+  /// the top of the vault leads to the account screen, which asks for that password.
+  Future<void> synchronizeInBackground() async {
+    try {
+      await synchronize();
+    } on SyncRemotePasswordException {
+      _logger.info('The remote file has another master password, asked on the account screen');
+    }
+  }
+
   /// Cancels the scheduled synchronisation and waits for the one running, if any: the
   /// device is about to use another file or to forget its link with the server, which a
-  /// synchronisation of the previous file must not write back afterwards.
+  /// synchronisation of the previous file must not write back afterwards. What the last
+  /// check of the server found, and a failure waiting for the user, belong to the
+  /// previous file too.
   Future<void> stopSynchronisation() async {
     cancelScheduledSynchronisation();
+    _discardPreviousCheck();
+    _runningCheck = null;
+    await _waitForRunningSynchronisation();
+    await _showRememberedState();
+  }
+
+  Future<void> _waitForRunningSynchronisation() async {
     final running = _runningSync;
     if (running == null) {
       return;
@@ -137,7 +203,7 @@ class SyncUseCase {
   void _scheduleIn(Duration delay) {
     _scheduledSync?.cancel();
     _scheduledSync = Timer(delay, () {
-      unawaited(synchronize());
+      unawaited(synchronizeInBackground());
     });
   }
 
@@ -147,19 +213,172 @@ class SyncUseCase {
     return settings.syncEnabled && authManager.isAuthenticated;
   }
 
-  /// Refreshes the state shown in the screens from what the device remembers.
+  /// Refreshes the state shown in the screens from what the device remembers. While the
+  /// synchronisation is on, a failure waiting for the user stays shown, for example when
+  /// the account screen opens: only a new synchronisation can tell that it is solved.
   Future<void> refreshState() async {
-    final enabled = await isEnabled();
+    final shown = syncState.current;
+    if (shown.status.isFailure && await isEnabled()) {
+      await _reportFailure(shown.status, shown.errorMessage);
+      return;
+    }
+
+    await _showRememberedState();
+  }
+
+  /// Shows what the device remembers, without the failure of an earlier synchronisation:
+  /// once a synchronisation got through, or once the device left the previous link.
+  Future<void> _showRememberedState() async {
+    final settings = await settingsRepository.getAppSettings();
     final metadata = await syncRepository.getMetadata();
     syncState.update(
       SyncState(
-        status: enabled ? SyncStatus.idle : SyncStatus.disabled,
+        status: _statusWithoutFailure(settings),
         remoteVaultId: metadata.remoteVaultId,
         lastVersion: metadata.lastVersion,
         lastSyncAt: metadata.lastSyncAt,
         hasLocalChanges: metadata.hasLocalChanges,
       ),
     );
+  }
+
+  /// Off, ready, or waiting for a new login once the session ended by itself. A logout
+  /// asked by the user asks nothing, and neither does the startup while the saved token
+  /// is still being read.
+  SyncStatus _statusWithoutFailure(AppSettings settings) {
+    if (!settings.syncEnabled) {
+      return SyncStatus.disabled;
+    }
+    if (authManager.isAuthenticated) {
+      return SyncStatus.idle;
+    }
+    if (settings.syncPausedByLogout || authManager.isReadingSavedToken) {
+      return SyncStatus.disabled;
+    }
+
+    return SyncStatus.needsLogin;
+  }
+
+  /*=========================*/
+  /* CHECK BEFORE THE UNLOCK */
+  /*=========================*/
+  /// Asks the server, while the vault is locked, whether another device sent a newer
+  /// version since the last synchronisation of this device, and downloads it at once.
+  /// The envelope stays sealed, since only the master password opens it: the
+  /// synchronisation that follows the unlock merges it without downloading it again.
+  ///
+  /// The versions are compared rather than dates: a version only grows on the server,
+  /// whatever the clocks of the devices say. When nothing changed, the only exchange is
+  /// the request of the version, a few hundred bytes. The result is shown on the unlock
+  /// screen through [remoteVersionCheckProvider].
+  Future<RemoteVersionCheck> checkRemoteVersion() {
+    final running = _runningCheck;
+    if (running != null) {
+      return running;
+    }
+
+    final checkNumber = _discardPreviousCheck();
+    final check = _checkRemoteVersionGuarded(checkNumber).whenComplete(() {
+      if (checkNumber == _lastCheckNumber) {
+        _runningCheck = null;
+      }
+    });
+    _runningCheck = check;
+
+    return check;
+  }
+
+  /// Never throws: a server out of reach must not get in the way of the unlock.
+  Future<RemoteVersionCheck> _checkRemoteVersionGuarded(int checkNumber) async {
+    try {
+      final metadata = await syncRepository.getMetadata();
+      final remoteVaultId = metadata.remoteVaultId;
+      final enabled = await isEnabled();
+      if (!enabled || remoteVaultId == null) {
+        return RemoteVersionCheck.notChecked;
+      }
+
+      _applyCheck(checkNumber, RemoteVersionCheck.checking);
+      final answer = await _askNewerVersion(remoteVaultId, metadata.lastVersion);
+      return _applyCheck(checkNumber, answer.check, downloaded: answer.downloaded);
+    } on Object catch (error) {
+      _logger.info('The version of the server was not checked: $error');
+      return _applyCheck(checkNumber, RemoteVersionCheck.failed);
+    }
+  }
+
+  /// Asks the version of the server, and downloads the vault when this version is newer
+  /// than the last one this device synchronised. An older version is left to the
+  /// synchronisation, which refuses it and tells the user why.
+  Future<({RemoteVersionCheck check, _DownloadedEnvelope? downloaded})> _askNewerVersion(
+    String remoteVaultId,
+    int? lastVersion,
+  ) async {
+    final remote = await syncRepository.getRemoteVault(remoteVaultId);
+    if (remote.version == lastVersion) {
+      return (check: RemoteVersionCheck.upToDate, downloaded: null);
+    }
+    if (lastVersion != null && remote.version < lastVersion) {
+      return (check: RemoteVersionCheck.notChecked, downloaded: null);
+    }
+
+    final envelope = await syncRepository.downloadRemoteVault(remote.id);
+    return (
+      check: RemoteVersionCheck.newerVersionDownloaded,
+      downloaded: (remoteVaultId: remote.id, version: remote.version, envelope: envelope),
+    );
+  }
+
+  /// Shows [check] on the unlock screen and keeps what it downloaded, unless a newer
+  /// check, or a change of file or of link, made it outdated.
+  RemoteVersionCheck _applyCheck(
+    int checkNumber,
+    RemoteVersionCheck check, {
+    _DownloadedEnvelope? downloaded,
+  }) {
+    if (checkNumber != _lastCheckNumber) {
+      return check;
+    }
+
+    remoteVersionCheck.update(check);
+    _envelopeDownloadedBeforeUnlock = downloaded;
+    return check;
+  }
+
+  /// Makes the previous check outdated: its result leaves the unlock screen and what it
+  /// downloaded is dropped. Returns the number of the next check.
+  int _discardPreviousCheck() {
+    _lastCheckNumber++;
+    _envelopeDownloadedBeforeUnlock = null;
+    remoteVersionCheck.update(RemoteVersionCheck.notChecked);
+
+    return _lastCheckNumber;
+  }
+
+  /// A check started before the unlock may still be downloading the newer version: the
+  /// synchronisation waits for it rather than downloading the same version twice.
+  Future<void> _waitForRunningCheck() async {
+    final running = _runningCheck;
+    if (running == null) {
+      return;
+    }
+
+    await running;
+  }
+
+  /// The envelope of [remote]: the one downloaded before the unlock when it holds this
+  /// version, downloaded now otherwise. The envelope downloaded before the unlock serves
+  /// once at most.
+  Future<Uint8List> _envelopeOf(RemoteVault remote) async {
+    final downloaded = _envelopeDownloadedBeforeUnlock;
+    _envelopeDownloadedBeforeUnlock = null;
+    if (downloaded != null &&
+        downloaded.remoteVaultId == remote.id &&
+        downloaded.version == remote.version) {
+      return downloaded.envelope;
+    }
+
+    return syncRepository.downloadRemoteVault(remote.id);
   }
 
   /*=============*/
@@ -171,13 +390,35 @@ class SyncUseCase {
   ///   asked to the user and passed as [remotePassword];
   /// - [SyncPasswordChoiceException]: both passwords open a file, the user chooses which
   ///   one the merged vault keeps, passed as [keepRemotePassword].
-  Future<SyncOutcome> synchronize({String? remotePassword, bool? keepRemotePassword}) {
-    final running = _runningSync;
-    if (running != null) {
-      return running;
+  /// - [SyncVaultChoiceRequiredException] is not thrown but reported: the account keeps
+  ///   vaults on the server and this one is linked to none of them. [createRemoteVault]
+  ///   sends it as a new one, once the user chose to.
+  ///
+  /// A synchronisation without answer of the user joins the one running, if any. One
+  /// carrying an answer waits for it to end, then runs with that answer: joining the
+  /// running one would drop the answer.
+  Future<SyncOutcome> synchronize({
+    String? remotePassword,
+    bool? keepRemotePassword,
+    bool createRemoteVault = false,
+  }) async {
+    final _SyncRequest request = (
+      remotePassword: remotePassword,
+      keepRemotePassword: keepRemotePassword,
+      createRemoteVault: createRemoteVault,
+    );
+
+    var running = _runningSync;
+    while (running != null) {
+      if (!_carriesAnswer(request)) {
+        return running;
+      }
+
+      await _waitForRunningSynchronisation();
+      running = _runningSync;
     }
 
-    final sync = _synchronizeGuarded(remotePassword, keepRemotePassword).whenComplete(() {
+    final sync = _synchronizeGuarded(request).whenComplete(() {
       _runningSync = null;
     });
     _runningSync = sync;
@@ -185,16 +426,20 @@ class SyncUseCase {
     return sync;
   }
 
-  Future<SyncOutcome> _synchronizeGuarded(
-    String? remotePassword,
-    bool? keepRemotePassword,
-  ) async {
+  static bool _carriesAnswer(_SyncRequest request) {
+    return request.remotePassword != null ||
+        request.keepRemotePassword != null ||
+        request.createRemoteVault;
+  }
+
+  Future<SyncOutcome> _synchronizeGuarded(_SyncRequest request) async {
     final enabled = await isEnabled();
     if (!enabled || !session.isUnlocked) {
       await refreshState();
       return SyncOutcome.skipped;
     }
 
+    await _waitForRunningCheck();
     final metadata = await syncRepository.getMetadata();
     syncState.update(
       SyncState(
@@ -207,9 +452,9 @@ class SyncUseCase {
     );
 
     try {
-      final outcome = await _synchronizeWith(metadata, remotePassword, keepRemotePassword);
+      final outcome = await _synchronizeWith(metadata, request);
       _busyRefusals = 0;
-      await refreshState();
+      await _showRememberedState();
       return outcome;
     } on SyncRemotePasswordException {
       await _reportFailure(SyncStatus.needsRemotePassword, null);
@@ -220,6 +465,9 @@ class SyncUseCase {
     } on SyncServerBusyException catch (error) {
       await _retryLater(error.retryAfter);
       return SyncOutcome.skipped;
+    } on SyncVaultChoiceRequiredException {
+      await _reportFailure(SyncStatus.needsVaultChoice, null);
+      return SyncOutcome.skipped;
     } on Object catch (error) {
       /* Whatever goes wrong, the screens must not stay on "synchronising" */
       await _reportStoppedSynchronisation(error);
@@ -227,22 +475,19 @@ class SyncUseCase {
     }
   }
 
-  Future<SyncOutcome> _synchronizeWith(
-    SyncMetadata metadata,
-    String? remotePassword,
-    bool? keepRemotePassword,
-  ) async {
+  Future<SyncOutcome> _synchronizeWith(SyncMetadata metadata, _SyncRequest request) async {
     final vault = session.openVaultOrNull;
     if (vault == null) {
       throw const SyncCancelledException();
     }
 
-    final remoteVaultId = metadata.remoteVaultId;
-    if (remoteVaultId == null) {
-      return _createRemoteVault(vault);
+    final link = await _linkOf(vault, metadata);
+    final remoteVaultId = link?.remoteVaultId;
+    if (link == null || remoteVaultId == null) {
+      return _createRemoteVaultIfWanted(vault, createRemoteVault: request.createRemoteVault);
     }
 
-    _refuseUnlinkedLocalVault(vault, metadata);
+    _refuseUnlinkedLocalVault(vault, link);
     for (var attempt = 1; attempt <= Constantes.maxSyncAttempts; attempt++) {
       final remote = await syncRepository.getRemoteVault(remoteVaultId);
       final latestMetadata = await syncRepository.getMetadata();
@@ -253,7 +498,13 @@ class SyncUseCase {
           return await _uploadLocalChanges(vault, remote, latestMetadata);
         }
 
-        return await _mergeRemoteChanges(vault, remote, remotePassword, keepRemotePassword);
+        return await _mergeRemoteChanges(
+          vault,
+          remote,
+          latestMetadata,
+          request.remotePassword,
+          request.keepRemotePassword,
+        );
       } on SyncConflictException {
         _logger.info('Synchronisation conflict, attempt $attempt');
       }
@@ -265,20 +516,17 @@ class SyncUseCase {
   /// The device remembers the root folder of the local vault linked to the remote one:
   /// another vault opened on this device must never be sent over it.
   void _refuseUnlinkedLocalVault(OpenVault vault, SyncMetadata metadata) {
-    final linkedVaultUuid = metadata.localVaultUuid;
-    if (linkedVaultUuid == null || linkedVaultUuid == vault.rootGroup.uuid.uuid) {
+    if (metadata.localVaultUuid == vault.rootGroup.uuid.uuid) {
       return;
     }
 
     throw const SyncUnrelatedVaultException();
   }
 
-  /// The server did not change since the last synchronisation, and the link between the
-  /// local and the remote vault was checked: the local changes are sent as they are. A
-  /// link made by an earlier version of the application goes through a merge once,
-  /// which compares the root folders of both files.
+  /// The server did not change since the last synchronisation: the local changes are
+  /// sent as they are.
   bool _canUploadWithoutMerge(RemoteVault remote, SyncMetadata metadata) {
-    return remote.version == metadata.lastVersion && metadata.localVaultUuid != null;
+    return remote.version == metadata.lastVersion;
   }
 
   /// The version of a vault only grows on the server: an older one means a restored
@@ -288,6 +536,51 @@ class SyncUseCase {
     if (lastVersion != null && remote.version < lastVersion) {
       throw SyncRollbackException(remoteVersion: remote.version, lastVersion: lastVersion);
     }
+  }
+
+  /// The link of the open vault with the server: the one the device follows, or the one
+  /// set aside when the user opened another file, found back by the root folder of the
+  /// vault. Null when this vault was never linked on this device.
+  Future<SyncMetadata?> _linkOf(OpenVault vault, SyncMetadata metadata) async {
+    if (metadata.remoteVaultId != null) {
+      return metadata;
+    }
+
+    final archivedLink = await syncRepository.takeArchivedLink(vault.rootGroup.uuid.uuid);
+    if (archivedLink == null) {
+      return null;
+    }
+
+    /* A change saved since the vault was opened again stays pending, whatever the link
+       remembered: the flag is only ever raised here */
+    _logger.info('The vault was linked before another file was opened: its link is restored');
+    await syncRepository.saveMetadataKeepingLocalChanges(archivedLink);
+    if (archivedLink.hasLocalChanges) {
+      await syncRepository.markLocalChanges();
+    }
+
+    return syncRepository.getMetadata();
+  }
+
+  /// The open vault is linked to no vault of the server. It is sent as a new one when the
+  /// user asked for it, or when the account keeps no vault yet: its first synchronisation.
+  /// When the account already keeps vaults, the user chooses between sending this one
+  /// and using one of them here: sending it silently would split the vault of the user
+  /// in two copies that no longer share their changes.
+  Future<SyncOutcome> _createRemoteVaultIfWanted(
+    OpenVault vault, {
+    required bool createRemoteVault,
+  }) async {
+    if (createRemoteVault) {
+      return _createRemoteVault(vault);
+    }
+
+    final remoteVaults = await syncRepository.listRemoteVaults();
+    if (remoteVaults.isNotEmpty) {
+      throw const SyncVaultChoiceRequiredException();
+    }
+
+    return _createRemoteVault(vault);
   }
 
   /// First synchronisation: the local file becomes the remote vault.
@@ -303,16 +596,20 @@ class SyncUseCase {
   /// Creates the remote vault under the name of the file, or under a numbered name when
   /// the account already has a vault with this name: a vault unlinked from this device,
   /// or a creation whose answer was lost on the network.
+  /// The name is made safe first: a file picked outside the application can hold
+  /// characters that the server refuses.
   Future<RemoteVault> _createWithAvailableName(String fileName, Uint8List envelope) async {
+    final safeFileName = sanitizeVaultFileName(fileName);
+
     for (var attempt = 1; attempt < Constantes.maxRemoteVaultNameAttempts; attempt++) {
       try {
-        return await syncRepository.createRemoteVault(_numberedName(fileName, attempt), envelope);
+        return await syncRepository.createRemoteVault(_numberedName(safeFileName, attempt), envelope);
       } on SyncNameTakenException {
         _logger.info('The account already has a vault with this name, trying another one');
       }
     }
 
-    final lastName = _numberedName(fileName, Constantes.maxRemoteVaultNameAttempts);
+    final lastName = _numberedName(safeFileName, Constantes.maxRemoteVaultNameAttempts);
     return syncRepository.createRemoteVault(lastName, envelope);
   }
 
@@ -344,35 +641,57 @@ class SyncUseCase {
     return SyncOutcome.uploaded;
   }
 
-  /// The server changed: merge its file into the local one, then send the result.
+  /// The server changed: its file is merged into the local one. The merged vault goes
+  /// back to the server only when it holds something the server does not have: a local
+  /// change not sent yet, or the local password the user chose to keep.
   Future<SyncOutcome> _mergeRemoteChanges(
+    OpenVault vault,
+    RemoteVault remote,
+    SyncMetadata metadata,
+    String? remotePassword,
+    bool? keepRemotePassword,
+  ) async {
+    final merge = await _mergeRemoteFile(vault, remote, remotePassword, keepRemotePassword);
+    session.markModified();
+
+    final mustSendBack = metadata.hasLocalChanges || merge.keepsLocalPassword;
+    final outcome = mustSendBack
+        ? await _sendMergedVault(vault, remote, merge)
+        : await _keepMergedVault(vault, remote, merge);
+
+    if (merge.adoptsRemotePassword) {
+      await biometricUnlock.replaceKey(merge.remoteCredentials);
+    }
+
+    return outcome;
+  }
+
+  /// Opens the envelope and the file of the server, with the credentials of the vault
+  /// or with [remotePassword] when the user typed it, merges the file into the open
+  /// vault, then applies the choice of the master password.
+  Future<_RemoteMerge> _mergeRemoteFile(
     OpenVault vault,
     RemoteVault remote,
     String? remotePassword,
     bool? keepRemotePassword,
   ) async {
-    final remoteEnvelope = await syncRepository.downloadRemoteVault(remote.id);
+    final remoteEnvelope = await _envelopeOf(remote);
     final usesLocalCredentials = remotePassword == null;
     final remoteCredentials = usesLocalCredentials
         ? vault.credentials
         : KdbxService.buildCredentials(remotePassword);
     final (remoteBytes, remoteKey) = await _openEnvelope(vault, remoteEnvelope, remoteCredentials);
+    final remoteEnvelopeSalt = remoteKey.saltBase64;
 
-    final bool adoptRemotePassword;
-    final DateTime? remoteKeyChangedAt;
+    final ({bool adoptsRemotePassword, DateTime? remoteKeyChangedAt}) passwordChoice;
     try {
-      final remoteFile = await _openRemoteFile(vault, remoteBytes, remoteCredentials);
-      try {
-        if (remoteFile.body.rootGroup.uuid != vault.rootGroup.uuid) {
-          throw const SyncUnrelatedVaultException();
-        }
-
-        remoteKeyChangedAt = remoteFile.body.meta.masterKeyChanged.get();
-        adoptRemotePassword = _decidePassword(vault, remoteKeyChangedAt, remotePassword, keepRemotePassword);
-        kdbxService.merge(vault.kdbxFile, remoteFile);
-      } finally {
-        remoteFile.dispose();
-      }
+      passwordChoice = await _mergeRemoteBytes(
+        vault,
+        remoteBytes,
+        remoteCredentials,
+        remotePassword,
+        keepRemotePassword,
+      );
     } catch (_) {
       _forgetRemoteKey(vault, remoteKey);
       rethrow;
@@ -382,27 +701,100 @@ class SyncUseCase {
       vault,
       remoteCredentials: remoteCredentials,
       remoteKey: remoteKey,
-      remoteKeyChangedAt: remoteKeyChangedAt,
+      remoteKeyChangedAt: passwordChoice.remoteKeyChangedAt,
       usesLocalCredentials: usesLocalCredentials,
-      adoptRemotePassword: adoptRemotePassword,
+      adoptRemotePassword: passwordChoice.adoptsRemotePassword,
     );
 
-    session.markModified();
+    return (
+      remoteCredentials: remoteCredentials,
+      remoteEnvelopeSalt: remoteEnvelopeSalt,
+      adoptsRemotePassword: passwordChoice.adoptsRemotePassword,
+      keepsLocalPassword: !usesLocalCredentials && !passwordChoice.adoptsRemotePassword,
+    );
+  }
+
+  /// Opens the file of the server and merges it into the open vault: the most recently
+  /// modified version of each account wins. Returns when the master password of the
+  /// server file changed, and whether the merged vault adopts that password.
+  Future<({bool adoptsRemotePassword, DateTime? remoteKeyChangedAt})> _mergeRemoteBytes(
+    OpenVault vault,
+    Uint8List remoteBytes,
+    Credentials remoteCredentials,
+    String? remotePassword,
+    bool? keepRemotePassword,
+  ) async {
+    final remoteFile = await _openRemoteFile(vault, remoteBytes, remoteCredentials);
+    try {
+      if (remoteFile.body.rootGroup.uuid != vault.rootGroup.uuid) {
+        throw const SyncUnrelatedVaultException();
+      }
+
+      final remoteKeyChangedAt = remoteFile.body.meta.masterKeyChanged.get();
+      final adoptsRemotePassword =
+          _decidePassword(vault, remoteKeyChangedAt, remotePassword, keepRemotePassword);
+      kdbxService.merge(vault.kdbxFile, remoteFile);
+
+      return (adoptsRemotePassword: adoptsRemotePassword, remoteKeyChangedAt: remoteKeyChangedAt);
+    } finally {
+      remoteFile.dispose();
+    }
+  }
+
+  /// Sends the merged vault back to the server, as the version following [remote].
+  Future<SyncOutcome> _sendMergedVault(
+    OpenVault vault,
+    RemoteVault remote,
+    _RemoteMerge merge,
+  ) async {
     final revisionBeforeUpload = session.revision;
     final sealed = await _sealForUpload(vault);
-    if (adoptRemotePassword) {
-      /* The backup of the previous version opens with the old password */
-      await fileRepository.deleteBackup(vault.file);
-    }
+    await _deleteBackupOfOldPassword(vault, merge);
 
     final uploaded = await syncRepository.uploadRemoteVault(remote.id, sealed.envelope, remote.version);
     await _saveSynchronised(vault, uploaded, revisionBeforeUpload, sealed.envelopeSalt);
 
-    if (adoptRemotePassword) {
-      await biometricUnlock.replaceKey(remoteCredentials);
+    return SyncOutcome.merged;
+  }
+
+  /// Keeps the vault merged with [remote] on the device without sending it back: it
+  /// holds nothing the server does not have. The local changes waiting to be sent are
+  /// left as they are: a change saved meanwhile, by the user or by another writer of the
+  /// file merged during the write, is not on the server, and another synchronisation
+  /// sends it.
+  Future<SyncOutcome> _keepMergedVault(
+    OpenVault vault,
+    RemoteVault remote,
+    _RemoteMerge merge,
+  ) async {
+    final revisionBeforeWrite = session.revision;
+    await _writeVault(vault);
+    await _deleteBackupOfOldPassword(vault, merge);
+
+    await syncRepository.saveMetadataKeepingLocalChanges(
+      _metadataOf(
+        remote,
+        envelopeSalt: merge.remoteEnvelopeSalt,
+        localVaultUuid: vault.rootGroup.uuid.uuid,
+      ),
+    );
+    if (session.revision != revisionBeforeWrite) {
+      _logger.info('The vault changed during the merge, synchronising again');
+      await syncRepository.markLocalChanges();
+      scheduleSynchronisation();
     }
 
-    return SyncOutcome.merged;
+    return SyncOutcome.downloaded;
+  }
+
+  /// Once the vault adopted the password of the server file, the backup of the previous
+  /// version, which opens with the old password, is deleted.
+  Future<void> _deleteBackupOfOldPassword(OpenVault vault, _RemoteMerge merge) async {
+    if (!merge.adoptsRemotePassword) {
+      return;
+    }
+
+    await fileRepository.deleteBackup(vault.file);
   }
 
   /// With two different master passwords, the user chooses which one the merged vault
@@ -630,6 +1022,19 @@ class SyncUseCase {
     return syncRepository.listRemoteVaults();
   }
 
+  /// True when the account keeps vaults on the server while the vault of this device is
+  /// linked to none of them: a first synchronisation would send it as one more vault,
+  /// instead of joining the one the other devices of the user share.
+  Future<bool> accountHasUnlinkedVaults() async {
+    final metadata = await syncRepository.getMetadata();
+    if (metadata.remoteVaultId != null) {
+      return false;
+    }
+
+    final remoteVaults = await syncRepository.listRemoteVaults();
+    return remoteVaults.isNotEmpty;
+  }
+
   /// Downloads a remote vault to use it on this device (new device or lost file).
   /// Throws [InvalidMasterPasswordException] when [masterPassword] does not open it.
   Future<void> adoptRemoteVault(RemoteVault remote, String masterPassword) async {
@@ -650,17 +1055,22 @@ class SyncUseCase {
 
     /* A synchronisation of the previous file must not write its link after this one */
     await stopSynchronisation();
+    await setAsideCurrentLink();
 
     /* The name chosen on the server is made safe and unique by the repository */
     final file = await fileRepository.createPrivateFile(remote.name);
     await fileRepository.writeBytes(file, bytes);
     await fileRepository.setConfiguredFile(file);
     await biometricUnlock.disableIfEnabled();
+
+    /* The adopted vault follows the server from now on: a link set aside for it is outdated */
+    final adoptedVaultUuid = kdbxFile.body.rootGroup.uuid.uuid;
+    await syncRepository.takeArchivedLink(adoptedVaultUuid);
     await _saveSynchronisedMetadata(
       remote,
       hasLocalChanges: false,
       envelopeSalt: envelopeKey.saltBase64,
-      localVaultUuid: kdbxFile.body.rootGroup.uuid.uuid,
+      localVaultUuid: adoptedVaultUuid,
     );
 
     await session.setUnlocked(
@@ -708,12 +1118,39 @@ class SyncUseCase {
     await refreshState();
   }
 
-  Future<void> deleteRemoteVault(String id) async {
+  /// Deletes a vault of the server, and forgets the links set aside to it. Returns true
+  /// when it was the vault linked to the open one, which is then unlinked.
+  Future<bool> deleteRemoteVault(String id) async {
     await syncRepository.deleteRemoteVault(id);
+    await syncRepository.forgetArchivedLinksTo(id);
+
     final metadata = await syncRepository.getMetadata();
-    if (metadata.remoteVaultId == id) {
-      await unlinkRemoteVault();
+    if (metadata.remoteVaultId != id) {
+      return false;
     }
+
+    await unlinkRemoteVault();
+    return true;
+  }
+
+  /// Deletes every vault of the account on the server for good: the user deletes the
+  /// account. The synchronisation stops first, and every link of the device with the
+  /// server is forgotten, the one of the open vault and the ones set aside.
+  Future<void> deleteAllRemoteVaults() async {
+    await stopSynchronisation();
+    await syncRepository.deleteAllRemoteVaults();
+    await syncRepository.saveMetadata(const SyncMetadata());
+    await syncRepository.forgetArchivedLinks();
+    await refreshState();
+  }
+
+  /// The device stops using the open file: its link with the server is set aside, so
+  /// that opening this vault again finds it back instead of sending it as a new vault,
+  /// and the next file starts without a link.
+  Future<void> setAsideCurrentLink() async {
+    final link = await syncRepository.getMetadata();
+    await syncRepository.archiveLink(link);
+    await syncRepository.saveMetadata(const SyncMetadata());
   }
 
   /*===========*/
@@ -750,14 +1187,29 @@ class SyncUseCase {
     required String localVaultUuid,
   }) {
     return syncRepository.saveMetadata(
-      SyncMetadata(
-        remoteVaultId: remote.id,
-        lastVersion: remote.version,
-        lastSyncAt: DateTime.now(),
+      _metadataOf(
+        remote,
         hasLocalChanges: hasLocalChanges,
         envelopeSalt: envelopeSalt,
         localVaultUuid: localVaultUuid,
       ),
+    );
+  }
+
+  /// What the device remembers once its vault holds the version [remote] of the server.
+  SyncMetadata _metadataOf(
+    RemoteVault remote, {
+    required String envelopeSalt,
+    required String localVaultUuid,
+    bool hasLocalChanges = false,
+  }) {
+    return SyncMetadata(
+      remoteVaultId: remote.id,
+      lastVersion: remote.version,
+      lastSyncAt: DateTime.now(),
+      hasLocalChanges: hasLocalChanges,
+      envelopeSalt: envelopeSalt,
+      localVaultUuid: localVaultUuid,
     );
   }
 
@@ -769,7 +1221,7 @@ class SyncUseCase {
     _busyRefusals++;
 
     await _reportFailure(
-      SyncStatus.error,
+      SyncStatus.serverBusy,
       'Le serveur est occupé : nouvel essai dans ${delay.inSeconds} s.',
     );
     _scheduleIn(delay);
@@ -792,7 +1244,9 @@ class SyncUseCase {
       case SyncOfflineException():
         await _reportFailure(SyncStatus.offline, null);
       case SyncNotLoggedInException():
-        await _reportFailure(SyncStatus.disabled, 'Compte déconnecté.');
+        /* The server refused the token and the account is logged out: unless the user
+           asked for it, the vault asks to log in again */
+        await _showRememberedState();
       default:
         await _reportFailure(SyncStatus.error, _errorMessageOf(error));
     }
@@ -806,6 +1260,10 @@ class SyncUseCase {
         'Le serveur a renvoyé une version plus ancienne du coffre (version $remoteVersion, '
             'alors que la version $lastVersion avait déjà été synchronisée). Vérifiez le '
             'serveur, puis dissociez et réassociez le coffre.',
+      SyncRemoteVaultNotFoundException() =>
+        'Le coffre relié à cet appareil n\'existe plus sur le serveur : il a sans doute été '
+            'supprimé depuis un autre appareil. Dissociez-le, puis envoyez-le de nouveau ou '
+            'utilisez un autre coffre du serveur.',
       SyncRemoteFileTooLargeException() => 'Le fichier du serveur dépasse la taille acceptée.',
       SyncLocalFileTooLargeException() => 'Le coffre dépasse la taille acceptée par le serveur.',
       SyncVaultLimitException() =>

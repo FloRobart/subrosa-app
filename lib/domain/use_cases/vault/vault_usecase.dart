@@ -10,7 +10,6 @@ import 'package:subrosa_app/data/services/security/clipboard_service.dart';
 import 'package:subrosa_app/data/services/vault/open_vault.dart';
 import 'package:subrosa_app/data/services/vault/vault_file_writer.dart';
 import 'package:subrosa_app/data/services/vault/vault_session_manager.dart';
-import 'package:subrosa_app/domain/models/sync/sync_metadata.dart';
 import 'package:subrosa_app/domain/models/vault/vault_exceptions.dart';
 import 'package:subrosa_app/domain/models/vault/vault_file_info.dart';
 import 'package:subrosa_app/domain/models/vault/vault_security_settings.dart';
@@ -190,7 +189,7 @@ class VaultUseCase {
   /// Ends the biometric unlock, after checking the master password: whoever holds the
   /// unlocked phone must not be able to lock its owner out of the quick unlock.
   Future<void> disableBiometricUnlock({required String masterPassword}) async {
-    _verifyMasterPassword(masterPassword);
+    verifyMasterPassword(masterPassword);
     await biometricUnlock.disable();
   }
 
@@ -238,7 +237,7 @@ class VaultUseCase {
   /// Lets the user save a copy of the file, after checking the master password.
   /// Returns false when cancelled.
   Future<bool> exportVault({required String masterPassword}) async {
-    _verifyMasterPassword(masterPassword);
+    verifyMasterPassword(masterPassword);
     final vault = session.openVault;
     final bytes = await fileRepository.readBytes(vault.file);
 
@@ -254,7 +253,7 @@ class VaultUseCase {
     required String currentPassword,
     required String newPassword,
   }) async {
-    _verifyMasterPassword(currentPassword);
+    verifyMasterPassword(currentPassword);
     final vault = session.openVault;
     final previousCredentials = vault.credentials;
 
@@ -267,8 +266,9 @@ class VaultUseCase {
     await biometricUnlock.replaceKey(newCredentials);
   }
 
-  /// Throws [InvalidMasterPasswordException] when [password] does not open the vault.
-  void _verifyMasterPassword(String password) {
+  /// Throws [InvalidMasterPasswordException] when [password] does not open the vault:
+  /// asked again before the actions that weaken or destroy what protects the vault.
+  void verifyMasterPassword(String password) {
     final typedCredentials = KdbxService.buildCredentials(password);
     final matches = listEquals(
       typedCredentials.getHash(),
@@ -294,7 +294,7 @@ class VaultUseCase {
     VaultSecuritySettings security, {
     required String masterPassword,
   }) async {
-    _verifyMasterPassword(masterPassword);
+    verifyMasterPassword(masterPassword);
     kdbxService.applySecuritySettings(session.openVault.kdbxFile, security);
     await _saveWithoutBackup();
   }
@@ -310,17 +310,19 @@ class VaultUseCase {
     await fileRepository.deleteBackup(session.openVault.file);
   }
 
-  /// A new file means a new biometric key and a new synchronisation history. A
+  /// A new file means a new biometric key, and its own link with the server. A
   /// synchronisation of the previous file ends first: it must not link the new file
-  /// with the remote copy of the previous one once the history is reset.
+  /// with the remote copy of the previous one. The link of the previous file is set
+  /// aside, so that opening it again keeps synchronising it with the same remote vault.
   Future<void> _resetDeviceState() async {
     await syncUseCase.stopSynchronisation();
     await biometricUnlock.disableIfEnabled();
-    await syncRepository.saveMetadata(const SyncMetadata());
+    await syncUseCase.setAsideCurrentLink();
   }
 
-  Future<void> _markLocalChanges() async {
-    final metadata = await syncRepository.getMetadata();
-    await syncRepository.saveMetadata(metadata.copyWith(hasLocalChanges: true));
+  /// Only the flag is written: writing back the whole metadata read a moment earlier
+  /// would undo a synchronisation that recorded a new version meanwhile.
+  Future<void> _markLocalChanges() {
+    return syncRepository.markLocalChanges();
   }
 }

@@ -64,8 +64,8 @@ class BiometricUnlockService {
     await _saveSetting(enabled: false);
   }
 
-  /// Disables the biometric unlock when it is enabled. Deleting the key may show the
-  /// biometric prompt on Android, so nothing is done when it is already disabled.
+  /// Disables the biometric unlock when it is enabled: nothing is done when it is
+  /// already disabled.
   Future<void> disableIfEnabled() async {
     if (await isEnabled()) {
       await disable();

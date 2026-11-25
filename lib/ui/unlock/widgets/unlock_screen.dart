@@ -9,6 +9,7 @@ import 'package:subrosa_app/ui/core/ui/utils/vault_file_messages.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/app_dialogs.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/welcome_layout.dart';
 import 'package:subrosa_app/ui/unlock/view_models/unlock_viewmodel.dart';
+import 'package:subrosa_app/ui/unlock/widgets/remote_version_status.dart';
 
 /// Screen asking the master password of the configured file.
 class UnlockScreen extends ConsumerStatefulWidget {
@@ -126,6 +127,8 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
+
+          const RemoteVersionStatus(),
 
           const SizedBox(height: 20),
 

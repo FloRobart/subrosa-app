@@ -2,6 +2,7 @@ import 'package:subrosa_app/data/repositories/auth/auth_repository.dart';
 import 'package:subrosa_app/data/repositories/auth/auth_repository_local.dart';
 import 'package:subrosa_app/data/repositories/auth/auth_repository_remote.dart';
 import 'package:subrosa_app/data/services/auth/auth_manager.dart';
+import 'package:subrosa_app/domain/models/auth/auth_exceptions.dart';
 import 'package:subrosa_app/domain/models/platform/platform_exceptions.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
@@ -69,6 +70,25 @@ class AuthRepositoryImpl implements AuthRepository {
       await remote.logout();
     } finally {
       await globalAuthNotifier.logout();
+    }
+  }
+
+  /// Deletes the account on FlorAccess, then forgets its token and its email: they
+  /// belong to no account any more. Throws [AccountDeletionException] when FlorAccess
+  /// did not delete it, the device then stays logged in so that the user can try again.
+  @override
+  Future<void> deleteAccount() async {
+    try {
+      await remote.deleteAccount();
+    } catch (_) {
+      throw const AccountDeletionException();
+    }
+
+    await globalAuthNotifier.logout();
+    try {
+      await local.deleteEmail();
+    } on SecureStorageUnavailableException {
+      /* The account is deleted all the same: a storage out of reach cannot show the email either */
     }
   }
 }

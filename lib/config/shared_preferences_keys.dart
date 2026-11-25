@@ -27,10 +27,16 @@ class SharedPreferencesKeys {
 
   /* Synchronisation */
   static const String syncEnabled = 'sync_enabled';
+  static const String syncProposalAnswered = 'sync_proposal_answered';
+  static const String syncPausedByLogout = 'sync_paused_by_logout';
   static const String syncVaultId = 'sync_vault_id';
   static const String syncLastVersion = 'sync_last_version';
   static const String syncLastAt = 'sync_last_at';
   static const String syncHasLocalChanges = 'sync_has_local_changes';
   static const String syncEnvelopeSalt = 'sync_envelope_salt';
   static const String syncLocalVaultUuid = 'sync_local_vault_uuid';
+
+  /// The links with the server of the other vaults this device used, set aside while
+  /// another file is open (JSON, by uuid of the root folder of each vault).
+  static const String syncArchivedLinks = 'sync_archived_links';
 }

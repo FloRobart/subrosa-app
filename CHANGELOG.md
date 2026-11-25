@@ -9,16 +9,29 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 ### Added
 
 - Écran d'accueil : liste des « Coffres de cet appareil », pour rouvrir un coffre du stockage privé après avoir utilisé un autre fichier.
+- Synchronisation proposée une seule fois, par une carte en haut de la liste des comptes (« Activer » ou « Non merci ») ; « Activer » ouvre la connexion si besoin puis envoie le coffre, même vide. Si le compte a déjà un coffre sur le serveur, l'écran du compte laisse choisir au lieu d'en créer un second.
+- Synchronisation : avant le déverrouillage (démarrage, verrouillage, retour dans l'application), la version du serveur est vérifiée et une version plus récente téléchargée, encore chiffrée ; elle est fusionnée dès le déverrouillage. L'écran de déverrouillage indique si le coffre est à jour avec les autres appareils.
+- Compte : « Supprimer mon compte » efface définitivement tous les coffres du serveur, puis le compte FlorAccess, après le mot de passe principal du coffre ouvert. Les coffres de l'appareil restent.
+- Synchronisation : chaque coffre de l'appareil garde son lien avec le serveur ; un coffre relié à aucun coffre du serveur alors que le compte en a déjà demande de choisir entre « Envoyer ce coffre comme nouveau coffre » et « Utiliser sur cet appareil ».
+- Synchronisation : un bandeau en haut de la liste des comptes signale qu'elle attend une action. Après une session expirée ou fermée depuis un autre appareil, il propose « Se connecter » ou « Rester déconnecté » ; pour le mot de passe principal du fichier du serveur ou une erreur, « Résoudre » ouvre l'écran du compte. Il reste affiché pendant les nouvelles tentatives et disparaît dès qu'une synchronisation aboutit.
 
 ### Changed
 
 - Remplissage automatique : un compte n'est plus proposé parce que le nom de l'application ressemble à son site ; seuls les comptes du site vérifié ou liés à l'application (`androidapp://`) le sont.
 - « Utiliser un autre fichier » n'est plus proposé dans la fenêtre de remplissage automatique, et son message dit où retrouver le coffre.
-- Synchronisation : un nom déjà pris sur le serveur crée le coffre sous un nom numéroté ; un serveur occupé (`429`, `503`) est réessayé plus tard, avec un délai qui double à chaque refus.
+- Synchronisation : un nom déjà pris sur le serveur crée le coffre sous un nom numéroté ; un serveur occupé (`429`, `503`) est réessayé plus tard, avec un délai qui double à chaque refus, sans être signalé comme une erreur.
 - Le verrouillage pour inactivité tient compte du clavier, de la molette et de la saisie dans les formulaires, et repart à chaque déverrouillage.
+- Synchronisation : un appareil qui n'a fait que recevoir des modifications ne renvoie plus le coffre fusionné au serveur (chaque synchronisation créait une nouvelle version que les autres appareils retéléchargeaient).
+- « Utiliser sur cet appareil » (coffre récupéré depuis le compte) active la synchronisation.
+- Synchronisation : une déconnexion demandée la met en pause sans rien demander, et la connexion suivante la reprend aussitôt, en envoyant les modifications faites entre-temps.
+- Politique de confidentialité 1.1 : avec la synchronisation activée, le serveur voit les moments où l'application est ouverte (vérification de la version).
 
 ### Fixed
 
+- Après la connexion, l'écran « Compte et synchronisation » n'avait plus de bouton retour.
+- Ouvrir l'écran « Compte et synchronisation » effaçait l'erreur de synchronisation ou la demande du mot de passe du fichier du serveur, et avec elle le bouton pour le saisir.
+- Un paramètre enregistré avant le chargement des autres (connexion ou coffre récupéré depuis l'écran d'accueil) les remettait tous à leur valeur par défaut.
+- Une synchronisation automatique face à un fichier du serveur protégé par un autre mot de passe principal finissait en erreur non gérée ; l'écran du compte demande ce mot de passe.
 - Verrouiller pendant un enregistrement pouvait écrire un coffre dont tous les mots de passe étaient vides : le verrouillage attend désormais la fin de l'enregistrement.
 - Après la suppression définitive de la corbeille, les comptes supprimés disparaissaient du fichier sans trace : une nouvelle corbeille est créée.
 - Un fichier enregistré par la fenêtre de remplissage automatique ou par un autre logiciel KeePass n'est plus écrasé : ses changements sont fusionnés avant l'écriture.
@@ -28,9 +41,15 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 - Le message de suppression d'un dossier déjà dans la corbeille annonce une suppression définitive.
 - Windows Hello : l'option « biométrie seule », refusée par Windows, empêchait d'activer le déverrouillage biométrique.
 - Les fichiers AES-KDF enregistrés par SubRosa sont de nouveau lisibles par KeePass 2.x (nombre de tours enregistré en UInt64).
+- Rouvrir un coffre après avoir utilisé un autre fichier (ou en créer, en importer un) l'envoyait sur le serveur comme un nouveau coffre (`nom (2).kdbx`) : les appareils ne partageaient plus leurs modifications, sans rien signaler.
+- Supprimer du serveur le coffre relié à l'appareil le renvoyait à la synchronisation suivante : sa synchronisation est désormais désactivée.
+- Le mot de passe du fichier du serveur, ou le choix de l'utilisateur, saisi pendant une synchronisation en cours était ignoré.
+- Une erreur biométrique passagère (délai dépassé, capteur occupé) désactivait le déverrouillage biométrique.
 
 ### Security
 
+- Android : la biométrie est demandée à chaque déverrouillage. La clé du Keystore n'est plus déverrouillée une fois pour toute la vie du processus : elle n'est utilisable que pour une opération, après l'invite du système liée au déchiffrement.
+- Android : une autre application ne peut plus ouvrir un écran interne (dont le choix d'un compte du remplissage automatique) ni faire planter SubRosa par l'intent qui lance l'activité principale.
 - Remplissage automatique : le site annoncé par une application n'est cru que s'il est vérifié par Android ou s'il vient d'un navigateur connu ; ouvrir des liens web ne suffit plus.
 - Un autre coffre ouvert sur l'appareil n'est jamais envoyé à la place du coffre distant associé.
 - Un sel imposé par le serveur dans une enveloppe n'est adopté qu'une fois l'enveloppe ouverte.

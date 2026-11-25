@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:kdbx/kdbx_advanced.dart';
@@ -56,8 +57,13 @@ VaultEnvelopeService createTestEnvelopeService() {
 }
 
 /// A container of providers where the platform is replaced by in-memory fakes.
-/// [server] links the device with the other devices of the test.
-ProviderContainer createTestContainer({FakeSyncServer? server, String? jwt}) {
+/// [server] links the device with the other devices of the test, and [overrides]
+/// replaces what the test needs on top of that (the launch mode, for example).
+ProviderContainer createTestContainer({
+  FakeSyncServer? server,
+  String? jwt,
+  List<Override> overrides = const [],
+}) {
   SharedPreferences.setMockInitialValues({});
   final secureStorage = FakeSecureStorageService();
   if (jwt != null) {
@@ -75,6 +81,7 @@ ProviderContainer createTestContainer({FakeSyncServer? server, String? jwt}) {
       publicSuffixListProvider.overrideWithValue(testPublicSuffixList),
       if (server != null)
         syncRepositoryProvider.overrideWithValue(FakeSyncRepository(server)),
+      ...overrides,
     ],
   );
   addTearDown(container.dispose);
@@ -82,9 +89,15 @@ ProviderContainer createTestContainer({FakeSyncServer? server, String? jwt}) {
   return container;
 }
 
+/// Logs the device in with a fake JWT, without turning the synchronisation on.
+Future<void> logIn(ProviderContainer container) async {
+  await container.read(authNotifierProvider.notifier).setAuthenticated(buildFakeJwt());
+  await pumpEventQueue();
+}
+
 /// Logs the device in with a fake JWT and enables the synchronisation.
 Future<void> logInAndEnableSync(ProviderContainer container) async {
-  await container.read(authNotifierProvider.notifier).setAuthenticated(buildFakeJwt());
+  await logIn(container);
   await container
       .read(settingsUseCaseProvider)
       .updateSettings(const AppSettings(syncEnabled: true));

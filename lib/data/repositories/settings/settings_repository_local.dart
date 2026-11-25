@@ -34,6 +34,12 @@ class SettingsRepositoryLocal {
               defaults.screenProtectionEnabled,
       syncEnabled: sharedPreferences.getBool(SharedPreferencesKeys.syncEnabled) ??
           defaults.syncEnabled,
+      syncProposalAnswered:
+          sharedPreferences.getBool(SharedPreferencesKeys.syncProposalAnswered) ??
+              defaults.syncProposalAnswered,
+      syncPausedByLogout:
+          sharedPreferences.getBool(SharedPreferencesKeys.syncPausedByLogout) ??
+              defaults.syncPausedByLogout,
     );
   }
 
@@ -62,6 +68,14 @@ class SettingsRepositoryLocal {
     await sharedPreferences.setBool(
       SharedPreferencesKeys.syncEnabled,
       settings.syncEnabled,
+    );
+    await sharedPreferences.setBool(
+      SharedPreferencesKeys.syncProposalAnswered,
+      settings.syncProposalAnswered,
+    );
+    await sharedPreferences.setBool(
+      SharedPreferencesKeys.syncPausedByLogout,
+      settings.syncPausedByLogout,
     );
   }
 

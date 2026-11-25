@@ -129,4 +129,10 @@ class VaultApiClient {
   Future<void> deleteVault(String id) async {
     await apiClient.request(HttpMethod.delete, '$_baseUrl/$id');
   }
+
+  /// Deletes every vault of the account for good, revisions included: the user deletes
+  /// the account. Unlike [deleteVault], the server keeps nothing to restore.
+  Future<void> deleteAllVaults() async {
+    await apiClient.request(HttpMethod.delete, _baseUrl);
+  }
 }

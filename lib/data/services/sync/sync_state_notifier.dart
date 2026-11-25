@@ -13,6 +13,9 @@ class SyncStateNotifier extends Notifier<SyncState> {
     return const SyncState(status: SyncStatus.disabled);
   }
 
+  /// The state shown in the screens right now.
+  SyncState get current => state;
+
   void update(SyncState newState) {
     state = newState;
   }

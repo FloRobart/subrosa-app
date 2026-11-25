@@ -22,6 +22,17 @@ class SyncRepositoryLocal {
   }
 
   Future<void> saveMetadata(SyncMetadata metadata) async {
+    await saveMetadataKeepingLocalChanges(metadata);
+
+    final sharedPreferences = await SharedPreferences.getInstance();
+    await sharedPreferences.setBool(
+      SharedPreferencesKeys.syncHasLocalChanges,
+      metadata.hasLocalChanges,
+    );
+  }
+
+  /// Saves everything but [SyncMetadata.hasLocalChanges], which keeps its stored value.
+  Future<void> saveMetadataKeepingLocalChanges(SyncMetadata metadata) async {
     final sharedPreferences = await SharedPreferences.getInstance();
     await _setOrRemoveString(
       sharedPreferences,
@@ -44,17 +55,16 @@ class SyncRepositoryLocal {
       metadata.localVaultUuid,
     );
 
-    final lastVersion = metadata.lastVersion;
-    if (lastVersion == null) {
-      await sharedPreferences.remove(SharedPreferencesKeys.syncLastVersion);
-    } else {
-      await sharedPreferences.setInt(SharedPreferencesKeys.syncLastVersion, lastVersion);
-    }
-
-    await sharedPreferences.setBool(
-      SharedPreferencesKeys.syncHasLocalChanges,
-      metadata.hasLocalChanges,
+    await _setOrRemoveInt(
+      sharedPreferences,
+      SharedPreferencesKeys.syncLastVersion,
+      metadata.lastVersion,
     );
+  }
+
+  Future<void> markLocalChanges() async {
+    final sharedPreferences = await SharedPreferences.getInstance();
+    await sharedPreferences.setBool(SharedPreferencesKeys.syncHasLocalChanges, true);
   }
 
   Future<void> _setOrRemoveString(
@@ -68,5 +78,18 @@ class SyncRepositoryLocal {
     }
 
     await sharedPreferences.setString(key, value);
+  }
+
+  Future<void> _setOrRemoveInt(
+    SharedPreferences sharedPreferences,
+    String key,
+    int? value,
+  ) async {
+    if (value == null) {
+      await sharedPreferences.remove(key);
+      return;
+    }
+
+    await sharedPreferences.setInt(key, value);
   }
 }

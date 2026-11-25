@@ -15,9 +15,11 @@ class AppSettingsController extends AsyncNotifier<AppSettings> {
     return ref.read(settingsUseCaseProvider).getSettings();
   }
 
-  /// Applies a change and saves it.
+  /// Applies a change and saves it. The saved settings are loaded first: a change applied
+  /// to the defaults would overwrite every other setting, for example when a login from
+  /// the welcome screen resumes the synchronisation before any screen read the settings.
   Future<void> change(AppSettings Function(AppSettings) apply) async {
-    final current = state.value ?? const AppSettings();
+    final current = await future;
     final updated = apply(current);
     state = AsyncData(updated);
     await ref.read(settingsUseCaseProvider).updateSettings(updated);

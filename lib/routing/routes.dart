@@ -34,6 +34,33 @@ class AppRoutes {
   /* Query parameters */
   static const String groupQueryParameter = 'group';
 
+  /// Set on the login screens opened from the proposal of the synchronisation: the
+  /// login turns the synchronisation on and goes back to the vault.
+  static const String enableSyncQueryParameter = 'enable_sync';
+
+  /// The login screen, which turns the synchronisation on once done when [enableSync].
+  static String loginPath({bool enableSync = false}) {
+    return _withEnableSync(login, enableSync: enableSync);
+  }
+
+  /// The code entry screen, which turns the synchronisation on when [enableSync].
+  static String codeEntryPath({bool enableSync = false}) {
+    return _withEnableSync(codeEntry, enableSync: enableSync);
+  }
+
+  /// True when a login screen was opened from the proposal of the synchronisation.
+  static bool enablesSync(Uri uri) {
+    return uri.queryParameters[enableSyncQueryParameter] == 'true';
+  }
+
+  static String _withEnableSync(String path, {required bool enableSync}) {
+    if (!enableSync) {
+      return path;
+    }
+
+    return '$path?$enableSyncQueryParameter=true';
+  }
+
   static String groupPath(String uuid) => '/groups/$uuid';
 
   static String entryDetailsPath(String uuid) => '/entries/$uuid';

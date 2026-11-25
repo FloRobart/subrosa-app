@@ -58,6 +58,9 @@ class AuthManager extends Notifier<AuthStatus> {
 
   String? get getJwt => _jwt;
 
+  /// True at startup, while the token saved during a previous launch is being read.
+  bool get isReadingSavedToken => state == AuthStatus.unknown;
+
   String? get getEmail => _email;
 
   bool get isAuthenticated {

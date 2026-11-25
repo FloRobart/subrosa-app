@@ -36,4 +36,8 @@ class SyncRepositoryRemote {
   Future<void> deleteVault(String id) {
     return vaultApiClient.deleteVault(id);
   }
+
+  Future<void> deleteAllVaults() {
+    return vaultApiClient.deleteAllVaults();
+  }
 }

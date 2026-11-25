@@ -8,6 +8,7 @@ import 'package:subrosa_app/routing/router.dart';
 import 'package:subrosa_app/ui/core/themes/theme.dart';
 import 'package:subrosa_app/ui/core/themes/theme_controller.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/auto_lock_observer.dart';
+import 'package:subrosa_app/ui/core/ui/widgets/auto_sync_observer.dart';
 
 /// Root of the application.
 class App extends ConsumerWidget {
@@ -57,9 +58,12 @@ class App extends ConsumerWidget {
       /* Routing */
       routerConfig: ref.watch(routerProvider),
 
-      /* Automatic lock around every screen */
-      builder: (context, child) =>
-          AutoLockObserver(child: child ?? const SizedBox.shrink()),
+      /* Automatic lock and synchronisation around every screen. The lock observes the
+         lifecycle first: at the return to the foreground, the vault is locked before the
+         synchronisation decides between checking the server and synchronising. */
+      builder: (context, child) => AutoLockObserver(
+        child: AutoSyncObserver(child: child ?? const SizedBox.shrink()),
+      ),
 
       /* Debug */
       debugShowCheckedModeBanner: false,

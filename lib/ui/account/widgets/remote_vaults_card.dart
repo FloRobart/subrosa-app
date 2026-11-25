@@ -63,7 +63,8 @@ class RemoteVaultsCard extends ConsumerWidget {
       context,
       title: 'Supprimer du serveur',
       message: '« ${vault.name} » sera supprimé du serveur. Les fichiers des appareils ne '
-          'sont pas touchés.',
+          'sont pas touchés. Si c\'est le coffre de cet appareil, sa synchronisation est '
+          'désactivée.',
       confirmLabel: 'Supprimer',
       isDestructive: true,
     );
@@ -72,8 +73,11 @@ class RemoteVaultsCard extends ConsumerWidget {
     }
 
     try {
-      await ref.read(accountViewModelProvider).deleteRemoteVault(vault);
+      final syncTurnedOff = await ref.read(accountViewModelProvider).deleteRemoteVault(vault);
       ref.invalidate(remoteVaultsProvider);
+      if (syncTurnedOff && context.mounted) {
+        showAppSnackBar(context, 'Copie du serveur supprimée : la synchronisation de ce coffre est désactivée.');
+      }
     } catch (error) {
       if (context.mounted) {
         showAppSnackBar(context, 'La suppression a échoué.', isError: true);

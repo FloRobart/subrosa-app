@@ -8,7 +8,10 @@ import 'package:subrosa_app/ui/core/ui/widgets/welcome_layout.dart';
 
 /// Login to the FlorAccess account: a code is sent by email.
 class LoginScreen extends ConsumerWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.enableSyncAfterLogin = false});
+
+  /// True when the login was started from the proposal of the synchronisation.
+  final bool enableSyncAfterLogin;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -33,9 +36,15 @@ class LoginScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 20),
           initialEmail.when(
-            data: (email) => LoginForm(initialEmail: email),
+            data: (email) => LoginForm(
+              initialEmail: email,
+              enableSyncAfterLogin: enableSyncAfterLogin,
+            ),
             loading: () => const LoadingWidget(),
-            error: (_, _) => const LoginForm(initialEmail: null),
+            error: (_, _) => LoginForm(
+              initialEmail: null,
+              enableSyncAfterLogin: enableSyncAfterLogin,
+            ),
           ),
         ],
       ),

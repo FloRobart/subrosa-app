@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:subrosa_app/config/constantes.dart';
 import 'package:subrosa_app/data/models/vaults/vault_dto.dart';
 import 'package:subrosa_app/data/models/vaults/vault_dto_mapper.dart';
+import 'package:subrosa_app/data/repositories/sync/sync_link_archive_local.dart';
 import 'package:subrosa_app/data/repositories/sync/sync_repository.dart';
 import 'package:subrosa_app/data/repositories/sync/sync_repository_local.dart';
 import 'package:subrosa_app/data/repositories/sync/sync_repository_remote.dart';
@@ -15,16 +16,41 @@ import 'package:subrosa_app/domain/models/sync/sync_metadata.dart';
 
 /// Repository of the synchronisation: metadata on the device, files on the server.
 class SyncRepositoryImpl implements SyncRepository {
-  const SyncRepositoryImpl({required this.remote, required this.local});
+  const SyncRepositoryImpl({
+    required this.remote,
+    required this.local,
+    this.linkArchive = const SyncLinkArchiveLocal(),
+  });
 
   final SyncRepositoryRemote remote;
   final SyncRepositoryLocal local;
+  final SyncLinkArchiveLocal linkArchive;
 
   @override
   Future<SyncMetadata> getMetadata() => local.getMetadata();
 
   @override
   Future<void> saveMetadata(SyncMetadata metadata) => local.saveMetadata(metadata);
+
+  @override
+  Future<void> saveMetadataKeepingLocalChanges(SyncMetadata metadata) {
+    return local.saveMetadataKeepingLocalChanges(metadata);
+  }
+
+  @override
+  Future<void> markLocalChanges() => local.markLocalChanges();
+
+  @override
+  Future<void> archiveLink(SyncMetadata link) => linkArchive.archive(link);
+
+  @override
+  Future<SyncMetadata?> takeArchivedLink(String localVaultUuid) => linkArchive.take(localVaultUuid);
+
+  @override
+  Future<void> forgetArchivedLinksTo(String remoteVaultId) => linkArchive.forgetLinksTo(remoteVaultId);
+
+  @override
+  Future<void> forgetArchivedLinks() => linkArchive.forgetAll();
 
   @override
   Future<List<RemoteVault>> listRemoteVaults() {
@@ -87,6 +113,11 @@ class SyncRepositoryImpl implements SyncRepository {
     return _guard(() => remote.deleteVault(id));
   }
 
+  @override
+  Future<void> deleteAllRemoteVaults() {
+    return _guard(() => remote.deleteAllVaults());
+  }
+
   /// Translates the transport errors into the exceptions of the domain.
   Future<T> _guard<T>(Future<T> Function() action) async {
     try {
@@ -107,6 +138,8 @@ class SyncRepositoryImpl implements SyncRepository {
     switch (statusCode) {
       case 401:
         return const SyncNotLoggedInException();
+      case 404:
+        return const SyncRemoteVaultNotFoundException();
       case 413:
         return const SyncLocalFileTooLargeException();
       case 429:

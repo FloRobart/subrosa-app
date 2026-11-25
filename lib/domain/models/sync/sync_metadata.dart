@@ -28,8 +28,7 @@ abstract class SyncMetadata with _$SyncMetadata {
 
     /// Uuid of the root folder of the local vault linked to [remoteVaultId]: another
     /// vault opened on this device is never sent over the remote one. Null until the
-    /// first synchronisation, and for a link made by an earlier version of the
-    /// application, which the next synchronisation checks against the remote file.
+    /// first synchronisation.
     String? localVaultUuid,
   }) = _SyncMetadata;
 

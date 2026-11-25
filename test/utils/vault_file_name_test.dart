@@ -51,4 +51,51 @@ void main() {
       expect(sanitizeVaultFileName(longName, now: now), '${'a' * 100}.kdbx');
     });
   });
+
+  group('sanitizeVaultFileName follows the rules of the synchronisation server', () {
+    final now = DateTime(2026, 11, 10, 9, 30, 0);
+
+    test('keeps the parentheses and the apostrophe', () {
+      expect(sanitizeVaultFileName("Coffre d'Alice (2).kdbx", now: now), "Coffre d'Alice (2).kdbx");
+    });
+
+    test('keeps the letters of other scripts and the combining accents', () {
+      expect(sanitizeVaultFileName('密码.kdbx', now: now), '密码.kdbx');
+      expect(sanitizeVaultFileName('Cle\u0301s.kdbx', now: now), 'Cle\u0301s.kdbx');
+    });
+
+    test('replaces the characters that could inject something', () {
+      expect(sanitizeVaultFileName("'; DROP TABLE vaults; --.kdbx", now: now), "'_ DROP TABLE vaults_ --.kdbx");
+      expect(sanitizeVaultFileName('<script>.kdbx', now: now), '_script_.kdbx');
+      expect(sanitizeVaultFileName(r'${x}#[1]%.kdbx', now: now), '__x___1__.kdbx');
+    });
+
+    test('replaces the invisible and misleading Unicode characters', () {
+      expect(sanitizeVaultFileName('\u202Exbdk.kdbx', now: now), '_xbdk.kdbx');
+      expect(sanitizeVaultFileName('a\u200Bb\u00A0c.kdbx', now: now), 'a_b_c.kdbx');
+      expect(sanitizeVaultFileName('🔑 perso.kdbx', now: now), '_ perso.kdbx');
+      expect(sanitizeVaultFileName('a\uD800b.kdbx', now: now), 'a_b.kdbx');
+    });
+
+    test('never starts with a lone accent nor ends with a dot or a space', () {
+      expect(sanitizeVaultFileName('\u0301coffre.kdbx', now: now), 'coffre.kdbx');
+      expect(sanitizeVaultFileName('coffre. .kdbx', now: now), 'coffre.kdbx');
+    });
+
+    test('gives a leading underscore to a name Windows keeps for a device', () {
+      expect(sanitizeVaultFileName('CON.kdbx', now: now), '_CON.kdbx');
+      expect(sanitizeVaultFileName('nul.backup.kdbx', now: now), '_nul.backup.kdbx');
+      expect(sanitizeVaultFileName('Com1.kdbx', now: now), '_Com1.kdbx');
+      expect(sanitizeVaultFileName('console.kdbx', now: now), 'console.kdbx');
+    });
+
+    test('never cuts a letter outside the basic plane, nor ends with a dot once shortened', () {
+      final astralLetter = '\u{1D400}';
+      final astralName = '${astralLetter * 150}.kdbx';
+      final dottedName = '${'a' * 99}.${'b' * 50}.kdbx';
+
+      expect(sanitizeVaultFileName(astralName, now: now), '${astralLetter * 100}.kdbx');
+      expect(sanitizeVaultFileName(dottedName, now: now), '${'a' * 99}.kdbx');
+    });
+  });
 }

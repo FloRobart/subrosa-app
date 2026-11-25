@@ -84,8 +84,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const AdvancedSettingsScreen(),
       ),
       GoRoute(path: AppRoutes.account, builder: (_, _) => const AccountScreen()),
-      GoRoute(path: AppRoutes.login, builder: (_, _) => const LoginScreen()),
-      GoRoute(path: AppRoutes.codeEntry, builder: (_, _) => const CodeEntryScreen()),
+      GoRoute(
+        path: AppRoutes.login,
+        builder: (_, state) => LoginScreen(enableSyncAfterLogin: AppRoutes.enablesSync(state.uri)),
+      ),
+      GoRoute(
+        path: AppRoutes.codeEntry,
+        builder: (_, state) => CodeEntryScreen(enableSyncAfterLogin: AppRoutes.enablesSync(state.uri)),
+      ),
       GoRoute(path: AppRoutes.autofill, builder: (_, _) => const AutofillSelectionScreen()),
     ],
   );
@@ -130,9 +136,26 @@ String? redirectFor(VaultStatus status, AppMode mode, String location) {
     case VaultStatus.locked:
       return location == AppRoutes.unlock ? null : AppRoutes.unlock;
     case VaultStatus.unlocked:
-      if (!_entryLocations.contains(location)) {
-        return null;
-      }
-      return mode == AppMode.autofill ? AppRoutes.autofill : AppRoutes.home;
+      return _redirectOnceUnlocked(mode, location);
   }
+}
+
+/// Once the vault is open, the entry screens lead to the first screen of the window.
+/// The screens of the autofill only open in the autofill window: in the application,
+/// they would answer a request that Android never made, which another application
+/// could forge to receive an account.
+String? _redirectOnceUnlocked(AppMode mode, String location) {
+  final firstScreen = mode == AppMode.autofill ? AppRoutes.autofill : AppRoutes.home;
+  if (_entryLocations.contains(location)) {
+    return firstScreen;
+  }
+
+  if (mode != AppMode.autofill && _isAutofillLocation(location)) {
+    return AppRoutes.home;
+  }
+  return null;
+}
+
+bool _isAutofillLocation(String location) {
+  return location == AppRoutes.autofill || location.startsWith('${AppRoutes.autofill}/');
 }

@@ -28,6 +28,20 @@ class SyncUnrelatedVaultException implements Exception {
   const SyncUnrelatedVaultException();
 }
 
+/// The open vault is linked to no vault of the server, while the account already keeps
+/// some: sending it as one more vault would split the vault of the user in two copies
+/// that no longer share their changes. The user chooses: send it, or use a vault of the
+/// server on this device.
+class SyncVaultChoiceRequiredException implements Exception {
+  const SyncVaultChoiceRequiredException();
+}
+
+/// The server has no vault with the id the device is linked to: it was deleted, from
+/// another device for example, or belongs to another account.
+class SyncRemoteVaultNotFoundException implements Exception {
+  const SyncRemoteVaultNotFoundException();
+}
+
 /// The vault was locked while the synchronisation was running: it stops there, and the
 /// changes not sent yet stay pending for the next synchronisation.
 class SyncCancelledException implements Exception {

@@ -18,7 +18,13 @@ mixin _$AppSettings {
  int get lockAfterBackgroundSeconds;/// Delay before locking without any interaction, see [Constantes].
  int get lockAfterInactivitySeconds;/// Delay before a copied secret is removed from the clipboard, 0 to keep it.
  int get clipboardClearSeconds; bool get biometricUnlockEnabled;/// Hides the application in the recent apps and forbids screenshots (Android).
- bool get screenProtectionEnabled; bool get syncEnabled;
+ bool get screenProtectionEnabled; bool get syncEnabled;/// True once the user answered the proposal of the synchronisation shown at the top
+/// of the vault, or turned the synchronisation on: the proposal is made only once.
+ bool get syncProposalAnswered;/// True once the user logged out, or chose to stay logged out after the session
+/// ended by itself: the synchronisation waits for the next login without asking
+/// for it. A session that ends by itself (token expired, or refused by the server)
+/// leaves it false, so that the vault asks the user to log in again.
+ bool get syncPausedByLogout;
 /// Create a copy of AppSettings
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -29,16 +35,16 @@ $AppSettingsCopyWith<AppSettings> get copyWith => _$AppSettingsCopyWithImpl<AppS
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppSettings&&(identical(other.lockAfterBackgroundSeconds, lockAfterBackgroundSeconds) || other.lockAfterBackgroundSeconds == lockAfterBackgroundSeconds)&&(identical(other.lockAfterInactivitySeconds, lockAfterInactivitySeconds) || other.lockAfterInactivitySeconds == lockAfterInactivitySeconds)&&(identical(other.clipboardClearSeconds, clipboardClearSeconds) || other.clipboardClearSeconds == clipboardClearSeconds)&&(identical(other.biometricUnlockEnabled, biometricUnlockEnabled) || other.biometricUnlockEnabled == biometricUnlockEnabled)&&(identical(other.screenProtectionEnabled, screenProtectionEnabled) || other.screenProtectionEnabled == screenProtectionEnabled)&&(identical(other.syncEnabled, syncEnabled) || other.syncEnabled == syncEnabled));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppSettings&&(identical(other.lockAfterBackgroundSeconds, lockAfterBackgroundSeconds) || other.lockAfterBackgroundSeconds == lockAfterBackgroundSeconds)&&(identical(other.lockAfterInactivitySeconds, lockAfterInactivitySeconds) || other.lockAfterInactivitySeconds == lockAfterInactivitySeconds)&&(identical(other.clipboardClearSeconds, clipboardClearSeconds) || other.clipboardClearSeconds == clipboardClearSeconds)&&(identical(other.biometricUnlockEnabled, biometricUnlockEnabled) || other.biometricUnlockEnabled == biometricUnlockEnabled)&&(identical(other.screenProtectionEnabled, screenProtectionEnabled) || other.screenProtectionEnabled == screenProtectionEnabled)&&(identical(other.syncEnabled, syncEnabled) || other.syncEnabled == syncEnabled)&&(identical(other.syncProposalAnswered, syncProposalAnswered) || other.syncProposalAnswered == syncProposalAnswered)&&(identical(other.syncPausedByLogout, syncPausedByLogout) || other.syncPausedByLogout == syncPausedByLogout));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,lockAfterBackgroundSeconds,lockAfterInactivitySeconds,clipboardClearSeconds,biometricUnlockEnabled,screenProtectionEnabled,syncEnabled);
+int get hashCode => Object.hash(runtimeType,lockAfterBackgroundSeconds,lockAfterInactivitySeconds,clipboardClearSeconds,biometricUnlockEnabled,screenProtectionEnabled,syncEnabled,syncProposalAnswered,syncPausedByLogout);
 
 @override
 String toString() {
-  return 'AppSettings(lockAfterBackgroundSeconds: $lockAfterBackgroundSeconds, lockAfterInactivitySeconds: $lockAfterInactivitySeconds, clipboardClearSeconds: $clipboardClearSeconds, biometricUnlockEnabled: $biometricUnlockEnabled, screenProtectionEnabled: $screenProtectionEnabled, syncEnabled: $syncEnabled)';
+  return 'AppSettings(lockAfterBackgroundSeconds: $lockAfterBackgroundSeconds, lockAfterInactivitySeconds: $lockAfterInactivitySeconds, clipboardClearSeconds: $clipboardClearSeconds, biometricUnlockEnabled: $biometricUnlockEnabled, screenProtectionEnabled: $screenProtectionEnabled, syncEnabled: $syncEnabled, syncProposalAnswered: $syncProposalAnswered, syncPausedByLogout: $syncPausedByLogout)';
 }
 
 
@@ -49,7 +55,7 @@ abstract mixin class $AppSettingsCopyWith<$Res>  {
   factory $AppSettingsCopyWith(AppSettings value, $Res Function(AppSettings) _then) = _$AppSettingsCopyWithImpl;
 @useResult
 $Res call({
- int lockAfterBackgroundSeconds, int lockAfterInactivitySeconds, int clipboardClearSeconds, bool biometricUnlockEnabled, bool screenProtectionEnabled, bool syncEnabled
+ int lockAfterBackgroundSeconds, int lockAfterInactivitySeconds, int clipboardClearSeconds, bool biometricUnlockEnabled, bool screenProtectionEnabled, bool syncEnabled, bool syncProposalAnswered, bool syncPausedByLogout
 });
 
 
@@ -66,7 +72,7 @@ class _$AppSettingsCopyWithImpl<$Res>
 
 /// Create a copy of AppSettings
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? lockAfterBackgroundSeconds = null,Object? lockAfterInactivitySeconds = null,Object? clipboardClearSeconds = null,Object? biometricUnlockEnabled = null,Object? screenProtectionEnabled = null,Object? syncEnabled = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? lockAfterBackgroundSeconds = null,Object? lockAfterInactivitySeconds = null,Object? clipboardClearSeconds = null,Object? biometricUnlockEnabled = null,Object? screenProtectionEnabled = null,Object? syncEnabled = null,Object? syncProposalAnswered = null,Object? syncPausedByLogout = null,}) {
   return _then(_self.copyWith(
 lockAfterBackgroundSeconds: null == lockAfterBackgroundSeconds ? _self.lockAfterBackgroundSeconds : lockAfterBackgroundSeconds // ignore: cast_nullable_to_non_nullable
 as int,lockAfterInactivitySeconds: null == lockAfterInactivitySeconds ? _self.lockAfterInactivitySeconds : lockAfterInactivitySeconds // ignore: cast_nullable_to_non_nullable
@@ -74,6 +80,8 @@ as int,clipboardClearSeconds: null == clipboardClearSeconds ? _self.clipboardCle
 as int,biometricUnlockEnabled: null == biometricUnlockEnabled ? _self.biometricUnlockEnabled : biometricUnlockEnabled // ignore: cast_nullable_to_non_nullable
 as bool,screenProtectionEnabled: null == screenProtectionEnabled ? _self.screenProtectionEnabled : screenProtectionEnabled // ignore: cast_nullable_to_non_nullable
 as bool,syncEnabled: null == syncEnabled ? _self.syncEnabled : syncEnabled // ignore: cast_nullable_to_non_nullable
+as bool,syncProposalAnswered: null == syncProposalAnswered ? _self.syncProposalAnswered : syncProposalAnswered // ignore: cast_nullable_to_non_nullable
+as bool,syncPausedByLogout: null == syncPausedByLogout ? _self.syncPausedByLogout : syncPausedByLogout // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
@@ -159,10 +167,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int lockAfterBackgroundSeconds,  int lockAfterInactivitySeconds,  int clipboardClearSeconds,  bool biometricUnlockEnabled,  bool screenProtectionEnabled,  bool syncEnabled)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int lockAfterBackgroundSeconds,  int lockAfterInactivitySeconds,  int clipboardClearSeconds,  bool biometricUnlockEnabled,  bool screenProtectionEnabled,  bool syncEnabled,  bool syncProposalAnswered,  bool syncPausedByLogout)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AppSettings() when $default != null:
-return $default(_that.lockAfterBackgroundSeconds,_that.lockAfterInactivitySeconds,_that.clipboardClearSeconds,_that.biometricUnlockEnabled,_that.screenProtectionEnabled,_that.syncEnabled);case _:
+return $default(_that.lockAfterBackgroundSeconds,_that.lockAfterInactivitySeconds,_that.clipboardClearSeconds,_that.biometricUnlockEnabled,_that.screenProtectionEnabled,_that.syncEnabled,_that.syncProposalAnswered,_that.syncPausedByLogout);case _:
   return orElse();
 
 }
@@ -180,10 +188,10 @@ return $default(_that.lockAfterBackgroundSeconds,_that.lockAfterInactivitySecond
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int lockAfterBackgroundSeconds,  int lockAfterInactivitySeconds,  int clipboardClearSeconds,  bool biometricUnlockEnabled,  bool screenProtectionEnabled,  bool syncEnabled)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int lockAfterBackgroundSeconds,  int lockAfterInactivitySeconds,  int clipboardClearSeconds,  bool biometricUnlockEnabled,  bool screenProtectionEnabled,  bool syncEnabled,  bool syncProposalAnswered,  bool syncPausedByLogout)  $default,) {final _that = this;
 switch (_that) {
 case _AppSettings():
-return $default(_that.lockAfterBackgroundSeconds,_that.lockAfterInactivitySeconds,_that.clipboardClearSeconds,_that.biometricUnlockEnabled,_that.screenProtectionEnabled,_that.syncEnabled);case _:
+return $default(_that.lockAfterBackgroundSeconds,_that.lockAfterInactivitySeconds,_that.clipboardClearSeconds,_that.biometricUnlockEnabled,_that.screenProtectionEnabled,_that.syncEnabled,_that.syncProposalAnswered,_that.syncPausedByLogout);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -200,10 +208,10 @@ return $default(_that.lockAfterBackgroundSeconds,_that.lockAfterInactivitySecond
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int lockAfterBackgroundSeconds,  int lockAfterInactivitySeconds,  int clipboardClearSeconds,  bool biometricUnlockEnabled,  bool screenProtectionEnabled,  bool syncEnabled)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int lockAfterBackgroundSeconds,  int lockAfterInactivitySeconds,  int clipboardClearSeconds,  bool biometricUnlockEnabled,  bool screenProtectionEnabled,  bool syncEnabled,  bool syncProposalAnswered,  bool syncPausedByLogout)?  $default,) {final _that = this;
 switch (_that) {
 case _AppSettings() when $default != null:
-return $default(_that.lockAfterBackgroundSeconds,_that.lockAfterInactivitySeconds,_that.clipboardClearSeconds,_that.biometricUnlockEnabled,_that.screenProtectionEnabled,_that.syncEnabled);case _:
+return $default(_that.lockAfterBackgroundSeconds,_that.lockAfterInactivitySeconds,_that.clipboardClearSeconds,_that.biometricUnlockEnabled,_that.screenProtectionEnabled,_that.syncEnabled,_that.syncProposalAnswered,_that.syncPausedByLogout);case _:
   return null;
 
 }
@@ -215,7 +223,7 @@ return $default(_that.lockAfterBackgroundSeconds,_that.lockAfterInactivitySecond
 
 
 class _AppSettings implements AppSettings {
-  const _AppSettings({this.lockAfterBackgroundSeconds = Constantes.defaultLockAfterBackgroundSeconds, this.lockAfterInactivitySeconds = Constantes.defaultLockAfterInactivitySeconds, this.clipboardClearSeconds = Constantes.defaultClipboardClearSeconds, this.biometricUnlockEnabled = false, this.screenProtectionEnabled = true, this.syncEnabled = false});
+  const _AppSettings({this.lockAfterBackgroundSeconds = Constantes.defaultLockAfterBackgroundSeconds, this.lockAfterInactivitySeconds = Constantes.defaultLockAfterInactivitySeconds, this.clipboardClearSeconds = Constantes.defaultClipboardClearSeconds, this.biometricUnlockEnabled = false, this.screenProtectionEnabled = true, this.syncEnabled = false, this.syncProposalAnswered = false, this.syncPausedByLogout = false});
   
 
 /// Delay before locking once the application goes to the background, see [Constantes].
@@ -228,6 +236,14 @@ class _AppSettings implements AppSettings {
 /// Hides the application in the recent apps and forbids screenshots (Android).
 @override@JsonKey() final  bool screenProtectionEnabled;
 @override@JsonKey() final  bool syncEnabled;
+/// True once the user answered the proposal of the synchronisation shown at the top
+/// of the vault, or turned the synchronisation on: the proposal is made only once.
+@override@JsonKey() final  bool syncProposalAnswered;
+/// True once the user logged out, or chose to stay logged out after the session
+/// ended by itself: the synchronisation waits for the next login without asking
+/// for it. A session that ends by itself (token expired, or refused by the server)
+/// leaves it false, so that the vault asks the user to log in again.
+@override@JsonKey() final  bool syncPausedByLogout;
 
 /// Create a copy of AppSettings
 /// with the given fields replaced by the non-null parameter values.
@@ -239,16 +255,16 @@ _$AppSettingsCopyWith<_AppSettings> get copyWith => __$AppSettingsCopyWithImpl<_
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _AppSettings&&(identical(other.lockAfterBackgroundSeconds, lockAfterBackgroundSeconds) || other.lockAfterBackgroundSeconds == lockAfterBackgroundSeconds)&&(identical(other.lockAfterInactivitySeconds, lockAfterInactivitySeconds) || other.lockAfterInactivitySeconds == lockAfterInactivitySeconds)&&(identical(other.clipboardClearSeconds, clipboardClearSeconds) || other.clipboardClearSeconds == clipboardClearSeconds)&&(identical(other.biometricUnlockEnabled, biometricUnlockEnabled) || other.biometricUnlockEnabled == biometricUnlockEnabled)&&(identical(other.screenProtectionEnabled, screenProtectionEnabled) || other.screenProtectionEnabled == screenProtectionEnabled)&&(identical(other.syncEnabled, syncEnabled) || other.syncEnabled == syncEnabled));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _AppSettings&&(identical(other.lockAfterBackgroundSeconds, lockAfterBackgroundSeconds) || other.lockAfterBackgroundSeconds == lockAfterBackgroundSeconds)&&(identical(other.lockAfterInactivitySeconds, lockAfterInactivitySeconds) || other.lockAfterInactivitySeconds == lockAfterInactivitySeconds)&&(identical(other.clipboardClearSeconds, clipboardClearSeconds) || other.clipboardClearSeconds == clipboardClearSeconds)&&(identical(other.biometricUnlockEnabled, biometricUnlockEnabled) || other.biometricUnlockEnabled == biometricUnlockEnabled)&&(identical(other.screenProtectionEnabled, screenProtectionEnabled) || other.screenProtectionEnabled == screenProtectionEnabled)&&(identical(other.syncEnabled, syncEnabled) || other.syncEnabled == syncEnabled)&&(identical(other.syncProposalAnswered, syncProposalAnswered) || other.syncProposalAnswered == syncProposalAnswered)&&(identical(other.syncPausedByLogout, syncPausedByLogout) || other.syncPausedByLogout == syncPausedByLogout));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,lockAfterBackgroundSeconds,lockAfterInactivitySeconds,clipboardClearSeconds,biometricUnlockEnabled,screenProtectionEnabled,syncEnabled);
+int get hashCode => Object.hash(runtimeType,lockAfterBackgroundSeconds,lockAfterInactivitySeconds,clipboardClearSeconds,biometricUnlockEnabled,screenProtectionEnabled,syncEnabled,syncProposalAnswered,syncPausedByLogout);
 
 @override
 String toString() {
-  return 'AppSettings(lockAfterBackgroundSeconds: $lockAfterBackgroundSeconds, lockAfterInactivitySeconds: $lockAfterInactivitySeconds, clipboardClearSeconds: $clipboardClearSeconds, biometricUnlockEnabled: $biometricUnlockEnabled, screenProtectionEnabled: $screenProtectionEnabled, syncEnabled: $syncEnabled)';
+  return 'AppSettings(lockAfterBackgroundSeconds: $lockAfterBackgroundSeconds, lockAfterInactivitySeconds: $lockAfterInactivitySeconds, clipboardClearSeconds: $clipboardClearSeconds, biometricUnlockEnabled: $biometricUnlockEnabled, screenProtectionEnabled: $screenProtectionEnabled, syncEnabled: $syncEnabled, syncProposalAnswered: $syncProposalAnswered, syncPausedByLogout: $syncPausedByLogout)';
 }
 
 
@@ -259,7 +275,7 @@ abstract mixin class _$AppSettingsCopyWith<$Res> implements $AppSettingsCopyWith
   factory _$AppSettingsCopyWith(_AppSettings value, $Res Function(_AppSettings) _then) = __$AppSettingsCopyWithImpl;
 @override @useResult
 $Res call({
- int lockAfterBackgroundSeconds, int lockAfterInactivitySeconds, int clipboardClearSeconds, bool biometricUnlockEnabled, bool screenProtectionEnabled, bool syncEnabled
+ int lockAfterBackgroundSeconds, int lockAfterInactivitySeconds, int clipboardClearSeconds, bool biometricUnlockEnabled, bool screenProtectionEnabled, bool syncEnabled, bool syncProposalAnswered, bool syncPausedByLogout
 });
 
 
@@ -276,7 +292,7 @@ class __$AppSettingsCopyWithImpl<$Res>
 
 /// Create a copy of AppSettings
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? lockAfterBackgroundSeconds = null,Object? lockAfterInactivitySeconds = null,Object? clipboardClearSeconds = null,Object? biometricUnlockEnabled = null,Object? screenProtectionEnabled = null,Object? syncEnabled = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? lockAfterBackgroundSeconds = null,Object? lockAfterInactivitySeconds = null,Object? clipboardClearSeconds = null,Object? biometricUnlockEnabled = null,Object? screenProtectionEnabled = null,Object? syncEnabled = null,Object? syncProposalAnswered = null,Object? syncPausedByLogout = null,}) {
   return _then(_AppSettings(
 lockAfterBackgroundSeconds: null == lockAfterBackgroundSeconds ? _self.lockAfterBackgroundSeconds : lockAfterBackgroundSeconds // ignore: cast_nullable_to_non_nullable
 as int,lockAfterInactivitySeconds: null == lockAfterInactivitySeconds ? _self.lockAfterInactivitySeconds : lockAfterInactivitySeconds // ignore: cast_nullable_to_non_nullable
@@ -284,6 +300,8 @@ as int,clipboardClearSeconds: null == clipboardClearSeconds ? _self.clipboardCle
 as int,biometricUnlockEnabled: null == biometricUnlockEnabled ? _self.biometricUnlockEnabled : biometricUnlockEnabled // ignore: cast_nullable_to_non_nullable
 as bool,screenProtectionEnabled: null == screenProtectionEnabled ? _self.screenProtectionEnabled : screenProtectionEnabled // ignore: cast_nullable_to_non_nullable
 as bool,syncEnabled: null == syncEnabled ? _self.syncEnabled : syncEnabled // ignore: cast_nullable_to_non_nullable
+as bool,syncProposalAnswered: null == syncProposalAnswered ? _self.syncProposalAnswered : syncProposalAnswered // ignore: cast_nullable_to_non_nullable
+as bool,syncPausedByLogout: null == syncPausedByLogout ? _self.syncPausedByLogout : syncPausedByLogout // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }

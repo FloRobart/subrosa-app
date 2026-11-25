@@ -40,21 +40,53 @@ class FakeSyncServer {
   /// act on the device while the upload is "on the network".
   Completer<void>? uploadGate;
 
+  /// When set, a download waits for this completer before answering.
+  Completer<void>? downloadGate;
+
   /// When set, every request is refused like a busy server would, with this delay.
   Duration? busyRetryAfter;
 
+  /// When true, every request fails like a device without network.
+  bool isOffline = false;
+
+  /// When set, every request is refused like an expired or revoked token. The callback
+  /// logs the device out first, like the interceptor of the real client does.
+  Future<void> Function()? refuseToken;
+
+  /// Requests of the version of a vault, and downloads of its bytes, since the start.
+  int versionRequests = 0;
+  int downloads = 0;
+
   String nextId() => 'vault-${_nextId++}';
 
-  /// Like subrosa-api, refuses the requests while [busyRetryAfter] is set.
-  void refuseIfBusy() {
+  /// Refuses the requests while the device is offline or, like subrosa-api, while
+  /// [busyRetryAfter] or [refuseToken] is set.
+  Future<void> refuseIfAsked() async {
+    if (isOffline) {
+      throw const SyncOfflineException();
+    }
+
     final retryAfter = busyRetryAfter;
     if (retryAfter != null) {
       throw SyncServerBusyException(retryAfter);
+    }
+
+    final logOut = refuseToken;
+    if (logOut != null) {
+      await logOut();
+      throw const SyncNotLoggedInException();
     }
   }
 
   Future<void> waitForUploadGate() async {
     final gate = uploadGate;
+    if (gate != null) {
+      await gate.future;
+    }
+  }
+
+  Future<void> waitForDownloadGate() async {
+    final gate = downloadGate;
     if (gate != null) {
       await gate.future;
     }
@@ -68,6 +100,9 @@ class FakeSyncRepository implements SyncRepository {
   final FakeSyncServer server;
   SyncMetadata metadata = const SyncMetadata();
 
+  /// The links set aside by uuid of local vault, like `SyncLinkArchiveLocal`.
+  final Map<String, SyncMetadata> archivedLinks = {};
+
   @override
   Future<SyncMetadata> getMetadata() async => metadata;
 
@@ -77,19 +112,59 @@ class FakeSyncRepository implements SyncRepository {
   }
 
   @override
+  Future<void> saveMetadataKeepingLocalChanges(SyncMetadata newMetadata) async {
+    metadata = newMetadata.copyWith(hasLocalChanges: metadata.hasLocalChanges);
+  }
+
+  @override
+  Future<void> markLocalChanges() async {
+    metadata = metadata.copyWith(hasLocalChanges: true);
+  }
+
+  @override
+  Future<void> archiveLink(SyncMetadata link) async {
+    final localVaultUuid = link.localVaultUuid;
+    if (link.remoteVaultId == null || localVaultUuid == null) {
+      return;
+    }
+
+    archivedLinks[localVaultUuid] = link;
+  }
+
+  @override
+  Future<SyncMetadata?> takeArchivedLink(String localVaultUuid) async {
+    return archivedLinks.remove(localVaultUuid);
+  }
+
+  @override
+  Future<void> forgetArchivedLinksTo(String remoteVaultId) async {
+    archivedLinks.removeWhere((_, link) => link.remoteVaultId == remoteVaultId);
+  }
+
+  @override
+  Future<void> forgetArchivedLinks() async {
+    archivedLinks.clear();
+  }
+
+  @override
   Future<List<RemoteVault>> listRemoteVaults() async {
+    await server.refuseIfAsked();
     return server.vaults.values.map((vault) => vault.toRemote()).toList();
   }
 
   @override
   Future<RemoteVault> getRemoteVault(String id) async {
-    server.refuseIfBusy();
+    await server.refuseIfAsked();
+    server.versionRequests++;
     return _stored(id).toRemote();
   }
 
   /// Like the real repository, refuses a file larger than the application accepts.
   @override
   Future<Uint8List> downloadRemoteVault(String id) async {
+    await server.refuseIfAsked();
+    server.downloads++;
+    await server.waitForDownloadGate();
     final bytes = _stored(id).bytes;
     if (bytes.length > Constantes.maxVaultSizeBytes) {
       throw const SyncRemoteFileTooLargeException(Constantes.maxVaultSizeBytes);
@@ -101,7 +176,7 @@ class FakeSyncRepository implements SyncRepository {
   /// Like subrosa-api, refuses a name already used by another vault of the account.
   @override
   Future<RemoteVault> createRemoteVault(String name, Uint8List bytes) async {
-    server.refuseIfBusy();
+    await server.refuseIfAsked();
     if (server.vaults.values.any((stored) => stored.name == name)) {
       throw const SyncNameTakenException();
     }
@@ -132,10 +207,16 @@ class FakeSyncRepository implements SyncRepository {
     server.vaults.remove(id);
   }
 
+  @override
+  Future<void> deleteAllRemoteVaults() async {
+    await server.refuseIfAsked();
+    server.vaults.clear();
+  }
+
   StoredVault _stored(String id) {
     final vault = server.vaults[id];
     if (vault == null) {
-      throw const SyncServerException(404, 'Vault not found');
+      throw const SyncRemoteVaultNotFoundException();
     }
 
     return vault;

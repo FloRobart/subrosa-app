@@ -3,9 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:subrosa_app/data/services/auth/auth_manager.dart';
 import 'package:subrosa_app/data/services/vault/vault_session_manager.dart';
+import 'package:subrosa_app/domain/models/auth/auth_exceptions.dart';
+import 'package:subrosa_app/domain/models/sync/sync_exceptions.dart';
+import 'package:subrosa_app/domain/models/vault/vault_exceptions.dart';
 import 'package:subrosa_app/domain/models/vault/vault_session.dart';
 import 'package:subrosa_app/routing/routes.dart';
 import 'package:subrosa_app/ui/account/view_models/account_viewmodel.dart';
+import 'package:subrosa_app/ui/account/widgets/account_deletion_dialog.dart';
 import 'package:subrosa_app/ui/account/widgets/remote_vaults_card.dart';
 import 'package:subrosa_app/ui/account/widgets/sync_status_card.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/app_dialogs.dart';
@@ -22,6 +26,9 @@ class AccountScreen extends ConsumerStatefulWidget {
 }
 
 class _AccountScreenState extends ConsumerState<AccountScreen> {
+  /// True while the account is being deleted: the buttons of the account wait for it.
+  bool _isDeletingAccount = false;
+
   @override
   void initState() {
     super.initState();
@@ -50,6 +57,49 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     }
   }
 
+  /// Deletes the account and the vaults it keeps on the server, after the confirmation of
+  /// the user: the master password of the open vault, or a typed word without vault.
+  Future<void> _deleteAccount() async {
+    final isUnlocked = ref.read(vaultSessionProvider).status == VaultStatus.unlocked;
+    final confirmation = await showAccountDeletionDialog(context, asksMasterPassword: isUnlocked);
+    if (confirmation == null || !mounted) {
+      return;
+    }
+
+    setState(() => _isDeletingAccount = true);
+    try {
+      await ref.read(accountViewModelProvider).deleteAccount(masterPassword: confirmation.masterPassword);
+      ref.invalidate(remoteVaultsProvider);
+      if (mounted) {
+        showAppSnackBar(context, 'Compte supprimé. Les coffres de cet appareil sont toujours là.');
+      }
+    } on Object catch (error) {
+      if (mounted) {
+        showAppSnackBar(context, _accountDeletionErrorMessage(error), isError: true);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isDeletingAccount = false);
+      }
+    }
+  }
+
+  /// What failed, and whether something was deleted: the vaults of the server go first.
+  static String _accountDeletionErrorMessage(Object error) {
+    return switch (error) {
+      InvalidMasterPasswordException() => 'Mot de passe incorrect : rien n\'a été supprimé.',
+      AccountDeletionException() =>
+        'Vos coffres ont été supprimés du serveur, mais pas votre compte : réessayez.',
+      SyncOfflineException() =>
+        'Le serveur est injoignable : rien n\'a été supprimé. Réessayez plus tard.',
+      SyncServerBusyException() =>
+        'Le serveur est occupé : rien n\'a été supprimé. Réessayez dans quelques instants.',
+      SyncNotLoggedInException() =>
+        'Votre session a expiré : reconnectez-vous, puis recommencez.',
+      _ => 'La suppression a échoué : réessayez plus tard.',
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -60,6 +110,9 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
 
     return BaseApp(
       title: 'Compte et synchronisation',
+      /* Reached after the login, the screen has no previous one: the way back leads to
+         the vault, or to the screen the state of the vault calls for */
+      leading: context.canPop() ? null : BackButton(onPressed: () => context.go(AppRoutes.home)),
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
@@ -72,9 +125,16 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                   Text(email ?? 'Connecté', style: theme.textTheme.titleSmall),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
-                    onPressed: _logout,
+                    onPressed: _isDeletingAccount ? null : _logout,
                     icon: const Icon(Icons.logout),
                     label: const Text('Se déconnecter'),
+                  ),
+                  const SizedBox(height: 4),
+                  TextButton.icon(
+                    onPressed: _isDeletingAccount ? null : _deleteAccount,
+                    style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
+                    icon: const Icon(Icons.delete_forever_outlined),
+                    label: const Text('Supprimer mon compte'),
                   ),
                 ] else ...[
                   Text(

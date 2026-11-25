@@ -27,9 +27,15 @@ class SyncStatusCard extends ConsumerWidget {
       case SyncStatus.syncing:
         return 'Synchronisation en cours…';
       case SyncStatus.offline:
-        return 'Serveur injoignable, nouvel essai à la prochaine modification';
+        return 'Serveur injoignable, nouvel essai à la prochaine modification ou au retour dans l\'application';
+      case SyncStatus.serverBusy:
+        return state.errorMessage ?? 'Serveur occupé, nouvel essai dans quelques instants';
+      case SyncStatus.needsLogin:
+        return 'Session terminée : reconnectez-vous pour reprendre la synchronisation';
       case SyncStatus.needsRemotePassword:
         return 'Le fichier du serveur a un autre mot de passe principal';
+      case SyncStatus.needsVaultChoice:
+        return 'Ce coffre n\'est relié à aucun coffre du serveur';
       case SyncStatus.error:
         return state.errorMessage ?? 'Erreur';
     }
@@ -42,7 +48,10 @@ class SyncStatusCard extends ConsumerWidget {
       case SyncStatus.syncing:
         return AppTheme.infoColor;
       case SyncStatus.offline:
+      case SyncStatus.serverBusy:
+      case SyncStatus.needsLogin:
       case SyncStatus.needsRemotePassword:
+      case SyncStatus.needsVaultChoice:
         return AppTheme.warningColor;
       case SyncStatus.error:
         return AppTheme.errorColor;
@@ -57,6 +66,8 @@ class SyncStatusCard extends ConsumerWidget {
         return 'Coffre envoyé sur le serveur.';
       case SyncOutcome.uploaded:
         return 'Modifications envoyées.';
+      case SyncOutcome.downloaded:
+        return 'Modifications de vos autres appareils récupérées.';
       case SyncOutcome.merged:
         return 'Modifications fusionnées avec le serveur.';
       case SyncOutcome.upToDate:
@@ -131,12 +142,23 @@ class SyncStatusCard extends ConsumerWidget {
     }
   }
 
+  /// The account keeps vaults on the server and this one is linked to none: the user
+  /// chose to send it as one more vault.
+  Future<void> _sendAsNewVault(BuildContext context, WidgetRef ref) async {
+    final outcome = await ref.read(accountViewModelProvider).sendAsNewRemoteVault();
+    ref.invalidate(remoteVaultsProvider);
+    if (context.mounted) {
+      showAppSnackBar(context, _outcomeMessage(outcome));
+    }
+  }
+
   Future<void> _unlink(BuildContext context, WidgetRef ref) async {
     final confirmed = await showConfirmationDialog(
       context,
       title: 'Dissocier du serveur',
       message: 'Le coffre de cet appareil ne sera plus synchronisé avec le fichier du '
-          'serveur. Rien n\'est supprimé. La prochaine synchronisation créera un nouveau fichier.',
+          'serveur. Rien n\'est supprimé : vous pourrez ensuite l\'envoyer comme nouveau '
+          'coffre, ou utiliser un coffre du serveur sur cet appareil.',
       confirmLabel: 'Dissocier',
     );
     if (confirmed) {
@@ -160,7 +182,10 @@ class SyncStatusCard extends ConsumerWidget {
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
             title: const Text('Synchroniser ce coffre'),
-            subtitle: const Text('Le fichier chiffré est copié sur le serveur après chaque modification'),
+            subtitle: const Text(
+              'Le fichier chiffré est envoyé après chaque modification, et les modifications '
+              'de vos autres appareils sont récupérées à chaque ouverture',
+            ),
             value: settings.syncEnabled,
             onChanged: (enabled) => ref.read(accountViewModelProvider).setSyncEnabled(enabled),
           ),
@@ -195,6 +220,22 @@ class SyncStatusCard extends ConsumerWidget {
                 onPressed: () => _askRemotePassword(context, ref),
                 icon: const Icon(Icons.key_outlined),
                 label: const Text('Saisir le mot de passe du fichier distant'),
+              ),
+            ],
+
+            if (state.status == SyncStatus.needsVaultChoice) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Votre compte a déjà des coffres sur le serveur. Pour retrouver celui de vos '
+                'autres appareils, choisissez « Utiliser sur cet appareil » dans la liste '
+                'ci-dessous. Si ce coffre-ci est différent, envoyez-le comme nouveau coffre.',
+                style: theme.textTheme.bodySmall,
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: isSyncing ? null : () => _sendAsNewVault(context, ref),
+                icon: const Icon(Icons.cloud_upload_outlined),
+                label: const Text('Envoyer ce coffre comme nouveau coffre'),
               ),
             ],
 

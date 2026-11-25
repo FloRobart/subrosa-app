@@ -30,4 +30,7 @@ abstract class AuthRepository {
   /// Forgets a login code that was requested but never confirmed.
   Future<void> discardLoginToken();
   Future<void> logout();
+
+  /// Deletes the account on FlorAccess, then forgets it on the device.
+  Future<void> deleteAccount();
 }
