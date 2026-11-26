@@ -1,44 +1,46 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+// The store behind the preferences, to write in it like another Flutter engine does.
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
+import 'package:subrosa_app/config/shared_preferences_keys.dart';
 import 'package:subrosa_app/data/repositories/sync/sync_repository_local.dart';
 import 'package:subrosa_app/domain/models/sync/sync_metadata.dart';
 
 void main() {
-  const local = SyncRepositoryLocal();
-  const linkedMetadata = SyncMetadata(
-    remoteVaultId: 'vault-1',
-    lastVersion: 3,
-    envelopeSalt: 'c2FsdA==',
-    localVaultUuid: 'root-uuid',
-  );
+  const repository = SyncRepositoryLocal();
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  test('saving the version of the server keeps the local changes waiting to be sent', () async {
-    await local.saveMetadata(linkedMetadata.copyWith(hasLocalChanges: true));
+  test('keeps the metadata of the synchronisation', () async {
+    final metadata = SyncMetadata(
+      remoteVaultId: 'vault-1',
+      lastVersion: 3,
+      lastSyncAt: DateTime.utc(2026, 11, 26, 9),
+      hasLocalChanges: true,
+      envelopeSalt: 'c2FsdA==',
+      localVaultUuid: 'root-of-the-vault',
+    );
 
-    await local.saveMetadataKeepingLocalChanges(linkedMetadata.copyWith(lastVersion: 4));
+    await repository.saveMetadata(metadata);
 
-    final metadata = await local.getMetadata();
-    expect(metadata.lastVersion, 4);
-    expect(metadata.hasLocalChanges, isTrue);
+    expect(await repository.getMetadata(), metadata);
   });
 
-  test('marks a local change without writing back the rest of the metadata', () async {
-    await local.saveMetadata(linkedMetadata);
+  test('sees a change flagged by the autofill window, which has its own cache', () async {
+    await repository.saveMetadata(const SyncMetadata(remoteVaultId: 'vault-1', lastVersion: 3));
+    expect((await repository.getMetadata()).hasLocalChanges, isFalse);
 
-    await local.markLocalChanges();
+    /* The autofill window, another Flutter engine of the same process, saves an account:
+       it writes the flag in the preferences of the device, not in the cache read above */
+    await SharedPreferencesStorePlatform.instance.setValue(
+      'Bool',
+      'flutter.${SharedPreferencesKeys.syncHasLocalChanges}',
+      true,
+    );
 
-    expect(await local.getMetadata(), linkedMetadata.copyWith(hasLocalChanges: true));
-  });
-
-  test('saving the whole metadata replaces the local changes too, and can forget the link', () async {
-    await local.saveMetadata(linkedMetadata.copyWith(hasLocalChanges: true));
-
-    await local.saveMetadata(const SyncMetadata());
-
-    expect(await local.getMetadata(), const SyncMetadata());
+    expect((await repository.getMetadata()).hasLocalChanges, isTrue);
   });
 }

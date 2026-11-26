@@ -300,7 +300,7 @@ void main() {
     test('goes away when the device leaves the file for another one', () async {
       await rollBackServerOfA();
 
-      await deviceA.read(vaultUseCaseProvider).forgetVault(deleteFile: false);
+      await deviceA.read(vaultUseCaseProvider).forgetVault();
 
       final state = deviceA.read(syncStateProvider);
       expect(state.status.waitsForUser, isFalse);
@@ -399,7 +399,7 @@ void main() {
 
     test('adopting the remote password refreshes the file, the backup and the biometric key', () async {
       await shareVaultAndChangePasswordOnB();
-      await deviceA.read(vaultUseCaseProvider).enableBiometricUnlock();
+      await deviceA.read(vaultUseCaseProvider).enableBiometricUnlock(masterPassword: masterPassword);
       final keyStore = deviceA.read(biometricKeyStoreProvider) as FakeBiometricKeyStore;
       final files = deviceA.read(vaultFileRepositoryProvider) as FakeVaultFileRepository;
       final file = deviceA.read(vaultSessionProvider).file!;
@@ -449,7 +449,7 @@ void main() {
       final service = envelope(deviceA);
       final key = await service.deriveKey(KdbxService.buildCredentials(password), salt: service.saltOf(stored));
 
-      return service.open(stored, key);
+      return service.open(stored, key).vaultBytes;
     }
 
     test('sends the server an envelope it cannot read, never the KeePass file', () async {
@@ -737,6 +737,147 @@ void main() {
       expect(server.vaults, isEmpty);
       expect(repository.metadata.remoteVaultId, isNull);
       expect(repository.archivedLinks, isEmpty);
+    });
+  });
+
+  group('Version sealed in the envelope', () {
+    /// Device A sends two versions, device B follows the vault: returns the envelope of
+    /// the first version, which a malicious server could replay.
+    Future<Uint8List> sendTwoVersionsFromA() async {
+      final root = await createVaultOnA();
+      expect(await sync(deviceA).synchronize(), SyncOutcome.created);
+      final firstEnvelope = server.vaults.values.single.bytes;
+
+      await sync(deviceB).adoptRemoteVault((await sync(deviceB).listRemoteVaults()).single, masterPassword);
+      await at(const Duration(hours: 1), () => entries(deviceA).createEntry(draft(root)));
+      expect(await sync(deviceA).synchronize(), SyncOutcome.uploaded);
+
+      return firstEnvelope;
+    }
+
+    test('refuses an old envelope that the server announces as the latest version', () async {
+      final firstEnvelope = await sendTwoVersionsFromA();
+      final stored = server.vaults.values.single;
+      stored.bytes = firstEnvelope;
+      stored.version = 3;
+
+      expect(await sync(deviceB).synchronize(), SyncOutcome.skipped);
+
+      final state = deviceB.read(syncStateProvider);
+      final repository = deviceB.read(syncRepositoryProvider) as FakeSyncRepository;
+      expect(state.status, SyncStatus.error);
+      expect(state.errorMessage, contains('version 1'));
+      expect(repository.metadata.lastVersion, 1, reason: 'the replayed version was not adopted');
+      expect(entries(deviceB).getAllEntries(), isEmpty);
+    });
+
+    test('refuses to get on a new device an old envelope announced as the latest version', () async {
+      final firstEnvelope = await sendTwoVersionsFromA();
+      final stored = server.vaults.values.single;
+      stored.bytes = firstEnvelope;
+      final newDevice = createTestContainer(server: server);
+      await logInAndEnableSync(newDevice);
+
+      await expectLater(
+        sync(newDevice).adoptRemoteVault(stored.toRemote(), masterPassword),
+        throwsA(isA<SyncReplayedVersionException>()),
+      );
+
+      expect(newDevice.read(vaultSessionProvider).status, isNot(VaultStatus.unlocked));
+    });
+
+    test('starts again when another device sent a version during the download', () async {
+      await sendTwoVersionsFromA();
+      final root = entries(deviceA).getGroupContent(null).group.uuid;
+
+      /* Device B asked the version, and its download is still on the network */
+      server.downloadGate = Completer<void>();
+      final synchronisationOfB = sync(deviceB).synchronize();
+      await pumpEventQueue();
+
+      /* Device A sends one more version meanwhile: B receives a newer one than announced */
+      await at(const Duration(hours: 2), () {
+        return entries(deviceA).createEntry(draft(root, title: 'Sent meanwhile'));
+      });
+      expect(await sync(deviceA).synchronize(), SyncOutcome.uploaded);
+      final gate = server.downloadGate!;
+      server.downloadGate = null;
+      gate.complete();
+
+      expect(await synchronisationOfB, SyncOutcome.downloaded);
+      expect(entries(deviceB).getAllEntries().map((entry) => entry.title), contains('Sent meanwhile'));
+      expect((deviceB.read(syncRepositoryProvider) as FakeSyncRepository).metadata.lastVersion, 3);
+    });
+
+    test('refuses an envelope of a format this version does not read', () async {
+      await sendTwoVersionsFromA();
+      final stored = server.vaults.values.single;
+      stored.bytes = Uint8List.fromList(stored.bytes)..[4] = 1;
+      stored.version++;
+
+      expect(await sync(deviceB).synchronize(), SyncOutcome.skipped);
+
+      expect(deviceB.read(syncStateProvider).errorMessage, contains('autre version de SubRosa'));
+    });
+  });
+
+  group('Getting a vault of the server on a device that already has it', () {
+    /// Opens on device B a copy of the file of device A, got outside of the application
+    /// (USB key, cloud folder): the same vault, linked to nothing on B.
+    Future<void> openCopyOfTheVaultOfAOnB() async {
+      final fileOfA = deviceA.read(vaultSessionProvider).file!;
+      final filesOfA = deviceA.read(vaultFileRepositoryProvider) as FakeVaultFileRepository;
+      final filesOfB = deviceB.read(vaultFileRepositoryProvider) as FakeVaultFileRepository;
+      filesOfB.files[fileOfA.path] = Uint8List.fromList(filesOfA.files[fileOfA.path]!);
+
+      await openOn(deviceB, fileOfA);
+    }
+
+    test('merges the vault of the server into the open one instead of replacing it', () async {
+      final root = await createVaultOnA();
+      await at(const Duration(hours: 1), () => entries(deviceA).createEntry(draft(root, title: 'Before the copy')));
+      await openCopyOfTheVaultOfAOnB();
+      expect(await sync(deviceA).synchronize(), SyncOutcome.created);
+
+      /* Both devices change their copy, then B gets the vault of the server */
+      await at(const Duration(hours: 2), () => entries(deviceA).createEntry(draft(root, title: 'Added on A')));
+      expect(await sync(deviceA).synchronize(), SyncOutcome.uploaded);
+      await at(const Duration(hours: 3), () => entries(deviceB).createEntry(draft(root, title: 'Added on B')));
+      final fileOfB = deviceB.read(vaultSessionProvider).file!;
+
+      final adoption = await sync(deviceB).adoptRemoteVault(
+        (await sync(deviceB).listRemoteVaults()).single,
+        masterPassword,
+      );
+      expect(adoption, RemoteVaultAdoption.linkedToOpenVault);
+      expect(await sync(deviceB).synchronize(), SyncOutcome.merged);
+
+      expect(deviceB.read(vaultSessionProvider).file, fileOfB, reason: 'the file of the device is kept');
+      expect(
+        entries(deviceB).getAllEntries().map((entry) => entry.title),
+        containsAll(['Before the copy', 'Added on A', 'Added on B']),
+      );
+      expect(server.vaults, hasLength(1));
+      expect(server.vaults.values.single.version, 3);
+    });
+
+    test('warns before replacing a locked vault whose changes were never sent', () async {
+      final root = await createVaultOnA();
+      expect(await sync(deviceA).synchronize(), SyncOutcome.created);
+      final remote = (await sync(deviceB).listRemoteVaults()).single;
+      await sync(deviceB).adoptRemoteVault(remote, masterPassword);
+      expect(await sync(deviceB).adoptionWouldAbandonChanges(remote.id), isFalse);
+
+      await at(const Duration(hours: 1), () => entries(deviceB).createEntry(draft(root)));
+      sync(deviceB).cancelScheduledSynchronisation();
+      expect(
+        await sync(deviceB).adoptionWouldAbandonChanges(remote.id),
+        isFalse,
+        reason: 'an open vault synchronises: nothing is left behind',
+      );
+
+      await deviceB.read(vaultUseCaseProvider).lock();
+      expect(await sync(deviceB).adoptionWouldAbandonChanges(remote.id), isTrue);
     });
   });
 

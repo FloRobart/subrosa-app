@@ -74,8 +74,9 @@ class Constantes {
 
   /* Envelope wrapping the vault sent to the server (see VaultEnvelopeService).
      The key derivation parameters are fixed by the version of the envelope: the server
-     never sees which parameters protect a vault. They match the default KDF of a vault. */
-  static const int envelopeVersion = 1;
+     never sees which parameters protect a vault. They match the default KDF of a vault:
+     a vault whose KDF the user strengthened is better protected than its envelope. */
+  static const int envelopeVersion = 2;
   static const int envelopeSaltLength = 32;
   static const int envelopeNonceLength = 12;
   static const int envelopeTagLength = 16;
@@ -83,6 +84,10 @@ class Constantes {
   static const int envelopeKdfMemoryMebibytes = 64;
   static const int envelopeKdfIterations = 3;
   static const int envelopeKdfParallelism = 2;
+
+  /* Autofill: the longest wait for the server before the window closes, once an account
+     was saved from it. An account not sent in time is sent later by the application */
+  static const Duration autofillSyncTimeout = Duration(seconds: 8);
 
   /* Autofill: KeePassDX and Keepass2Android store the Android package in the URL with this scheme */
   static const String androidAppUrlScheme = 'androidapp://';

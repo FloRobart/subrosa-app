@@ -3,6 +3,7 @@ import 'package:subrosa_app/domain/models/sync/remote_vault.dart';
 import 'package:subrosa_app/domain/use_cases/auth/account_deletion/account_deletion_usecase.dart';
 import 'package:subrosa_app/domain/use_cases/auth/login/login_usecase.dart';
 import 'package:subrosa_app/domain/use_cases/sync/sync_usecase.dart';
+import 'package:subrosa_app/domain/use_cases/vault/vault_usecase.dart';
 import 'package:subrosa_app/ui/core/settings/sync_activation.dart';
 
 /// Provides an instance of [AccountViewModel].
@@ -11,6 +12,7 @@ final accountViewModelProvider = Provider<AccountViewModel>((ref) {
     loginUseCase: ref.read(loginUseCaseProvider),
     accountDeletionUseCase: ref.read(accountDeletionUseCaseProvider),
     syncUseCase: ref.read(syncUseCaseProvider),
+    vaultUseCase: ref.read(vaultUseCaseProvider),
     syncActivation: ref.read(syncActivationProvider),
   );
 });
@@ -26,12 +28,14 @@ class AccountViewModel {
     required this.loginUseCase,
     required this.accountDeletionUseCase,
     required this.syncUseCase,
+    required this.vaultUseCase,
     required this.syncActivation,
   });
 
   final LoginUseCase loginUseCase;
   final AccountDeletionUseCase accountDeletionUseCase;
   final SyncUseCase syncUseCase;
+  final VaultUseCase vaultUseCase;
   final SyncActivation syncActivation;
 
   /// Logs out. The synchronisation waits for the next login without asking for it,
@@ -62,6 +66,11 @@ class AccountViewModel {
     );
   }
 
+  /// Whether the vault now opens with [password], null while it is locked. Asked after a
+  /// synchronisation that had to choose between two master passwords: only the vault
+  /// itself tells which one it kept, whatever stopped the synchronisation on the way.
+  bool? vaultOpensWith(String password) => vaultUseCase.isMasterPassword(password);
+
   /// The user chose to send the vault of this device as a new vault of the account,
   /// next to the ones the account already keeps.
   Future<SyncOutcome> sendAsNewRemoteVault() {
@@ -70,11 +79,20 @@ class AccountViewModel {
 
   Future<void> refreshState() => syncUseCase.refreshState();
 
-  /// Downloads a vault of the server to use it on this device, and keeps it synchronised:
-  /// the user got it from the account to share it with the other devices.
-  Future<void> adoptRemoteVault(RemoteVault vault, String masterPassword) async {
-    await syncUseCase.adoptRemoteVault(vault, masterPassword);
+  /// Gets a vault of the server on this device, and keeps it synchronised: the user got
+  /// it from the account to share it with the other devices. The synchronisation turned
+  /// on merges it with the open vault when both are the same vault.
+  Future<RemoteVaultAdoption> adoptRemoteVault(RemoteVault vault, String masterPassword) async {
+    final adoption = await syncUseCase.adoptRemoteVault(vault, masterPassword);
     await syncActivation.setEnabled(true);
+
+    return adoption;
+  }
+
+  /// True when getting [vault] on this device would leave behind changes that the
+  /// locked vault of the device never sent.
+  Future<bool> adoptionWouldAbandonChanges(RemoteVault vault) {
+    return syncUseCase.adoptionWouldAbandonChanges(vault.id);
   }
 
   Future<void> unlinkRemoteVault() => syncUseCase.unlinkRemoteVault();

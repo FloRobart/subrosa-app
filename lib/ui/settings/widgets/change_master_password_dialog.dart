@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:subrosa_app/config/constantes.dart';
 import 'package:subrosa_app/ui/core/ui/forms/password_field.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/password_strength_bar.dart';
+import 'package:subrosa_app/utils/master_password_validator.dart';
 
 /// The passwords typed in [ChangeMasterPasswordDialog].
 class MasterPasswordChange {
@@ -84,9 +84,7 @@ class _ChangeMasterPasswordDialogState extends State<ChangeMasterPasswordDialog>
                 controller: _newController,
                 label: 'Nouveau mot de passe',
                 textInputAction: TextInputAction.next,
-                validator: (value) => (value?.length ?? 0) < Constantes.minMasterPasswordLength
-                    ? 'Au moins ${Constantes.minMasterPasswordLength} caractères'
-                    : null,
+                validator: validateNewMasterPassword,
               ),
               const SizedBox(height: 8),
               PasswordStrengthBar(password: _newController.text),

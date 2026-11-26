@@ -17,7 +17,7 @@ final vaultEnvelopeServiceProvider = Provider<VaultEnvelopeService>((ref) {
   return VaultEnvelopeService(argon2: ref.read(kdbxServiceProvider).argon2);
 });
 
-/// Thrown when bytes are not an envelope: wrong magic bytes, unknown version, truncated.
+/// Thrown when bytes are not an envelope: wrong magic bytes, truncated.
 class VaultEnvelopeFormatException implements Exception {
   const VaultEnvelopeFormatException(this.message);
 
@@ -25,6 +25,15 @@ class VaultEnvelopeFormatException implements Exception {
 
   @override
   String toString() => 'VaultEnvelopeFormatException: $message';
+}
+
+/// Thrown when bytes are an envelope of a version this application does not read: one
+/// sealed by a newer SubRosa, or by a build older than the first release.
+class VaultEnvelopeVersionException extends VaultEnvelopeFormatException {
+  const VaultEnvelopeVersionException(this.version)
+      : super('unsupported envelope version $version');
+
+  final int version;
 }
 
 /// Thrown when the key does not open the envelope (other master password, or an envelope
@@ -55,6 +64,10 @@ class VaultEnvelopeKdfParameters {
   final int iterations;
   final int parallelism;
 }
+
+/// What an envelope holds once opened: the vault file, and the version of the remote
+/// vault this file was sealed as.
+typedef OpenedVaultEnvelope = ({Uint8List vaultBytes, int vaultVersion});
 
 /// The key of the envelope of a vault, derived from the credentials of the vault and a
 /// salt. Kept in memory while the vault is open, wiped with it.
@@ -110,25 +123,32 @@ class VaultEnvelopeKey {
 /// neither the KeePass header (which is in clear in a `.kdbx` file and names the key
 /// derivation parameters), nor the exact size of the file, nor two identical uploads.
 ///
-/// Layout of an envelope, version 1 (every number is big-endian):
+/// Layout of an envelope, version 2 (every number is big-endian):
 ///
 /// | Offset | Size | Content                                              |
 /// |--------|------|------------------------------------------------------|
 /// | 0      | 4    | Magic bytes `SRVE`                                   |
-/// | 4      | 1    | Version of the envelope (1)                          |
+/// | 4      | 1    | Version of the envelope (2)                          |
 /// | 5      | 32   | Salt of the key derivation                           |
 /// | 37     | 12   | Nonce of AES-256-GCM, random for each envelope       |
 /// | 49     | ...  | Ciphertext, then the 16-byte authentication tag      |
 ///
 /// The 49 header bytes are authenticated as associated data. The plaintext is the
-/// length of the vault file on 4 bytes, the file, then zeros up to a multiple of 64 KiB,
-/// so that the server only learns the size to the nearest 64 KiB.
+/// version of the remote vault on 4 bytes, the length of the vault file on 4 bytes, the
+/// file, then zeros up to a multiple of 64 KiB, so that the server only learns the size
+/// to the nearest 64 KiB.
+///
+/// The version of the remote vault is the number the server gives to this upload (1 for
+/// a new vault, the previous version plus one afterwards). Sealed with the file, it lets
+/// a device check that the server sends the version it announces: a server cannot pass
+/// an old envelope off as the latest one.
 ///
 /// The key is derived from the composite hash of the credentials of the vault (master
 /// password and key file, the same input as the KDF of the file itself) with Argon2id,
 /// with parameters fixed by the version of the envelope and a random salt per vault, then
-/// HKDF-SHA256 for the AES key. A thief of the server therefore faces the same brute force
-/// cost on the envelope as on the file inside, whatever the parameters the user chose.
+/// HKDF-SHA256 for the AES key. These parameters are the default ones of a vault file: a
+/// thief of the server faces the brute force cost of a default file, even when the user
+/// strengthened the key derivation of the file itself.
 class VaultEnvelopeService {
   VaultEnvelopeService({
     required this.argon2,
@@ -140,7 +160,10 @@ class VaultEnvelopeService {
 
   static const int _magicLength = 4;
   static const int _versionLength = 1;
+  static const int _vaultVersionLength = 4;
   static const int _lengthPrefixLength = 4;
+  static const int _contentOffset = _vaultVersionLength + _lengthPrefixLength;
+  static const int _maxVaultVersion = 0xFFFFFFFF;
   static const int _derivedKeyLength = 32;
   static const int _argon2TypeId = 2;
 
@@ -157,7 +180,7 @@ class VaultEnvelopeService {
       headerLength + Constantes.envelopePaddingBlockBytes + Constantes.envelopeTagLength;
 
   static final Uint8List _hkdfInfo =
-      Uint8List.fromList(utf8.encode('subrosa-vault-envelope-v1-aes-256-gcm'));
+      Uint8List.fromList(utf8.encode('subrosa-vault-envelope-v2-aes-256-gcm'));
 
   /*================*/
   /* KEY DERIVATION */
@@ -201,11 +224,16 @@ class VaultEnvelopeService {
   /*======*/
   /* SEAL */
   /*======*/
-  /// Encrypts [vaultBytes] into a new envelope with [key]. A fresh nonce is drawn every
-  /// time: two envelopes of the same file never look alike.
-  Uint8List seal(Uint8List vaultBytes, VaultEnvelopeKey key) {
+  /// Encrypts [vaultBytes] into a new envelope with [key], as the version [vaultVersion]
+  /// of the remote vault. A fresh nonce is drawn every time: two envelopes of the same
+  /// file never look alike.
+  Uint8List seal(Uint8List vaultBytes, VaultEnvelopeKey key, {required int vaultVersion}) {
+    if (vaultVersion < 1 || vaultVersion > _maxVaultVersion) {
+      throw ArgumentError.value(vaultVersion, 'vaultVersion', 'not a version of a remote vault');
+    }
+
     final header = _buildHeader(key.salt, _randomBytes(Constantes.envelopeNonceLength));
-    final plaintext = _pad(vaultBytes);
+    final plaintext = _pad(vaultBytes, vaultVersion);
 
     final cipher = GCMBlockCipher(AESEngine())
       ..init(true, _parametersOf(key, header));
@@ -218,10 +246,11 @@ class VaultEnvelopeService {
   /*======*/
   /* OPEN */
   /*======*/
-  /// Decrypts an envelope with [key] and returns the vault file it holds.
+  /// Decrypts an envelope with [key] and returns the vault file it holds, with the
+  /// version of the remote vault it was sealed as.
   /// Throws [VaultEnvelopeFormatException] when [envelope] is not an envelope and
   /// [VaultEnvelopeKeyException] when the key does not open it.
-  Uint8List open(Uint8List envelope, VaultEnvelopeKey key) {
+  OpenedVaultEnvelope open(Uint8List envelope, VaultEnvelopeKey key) {
     _checkFormat(envelope);
     final header = Uint8List.sublistView(envelope, 0, headerLength);
     final sealed = Uint8List.sublistView(envelope, headerLength);
@@ -235,10 +264,10 @@ class VaultEnvelopeService {
       throw const VaultEnvelopeKeyException();
     }
 
-    final vaultBytes = _unpad(plaintext);
+    final opened = _unpad(plaintext);
     plaintext.fillRange(0, plaintext.length, 0);
 
-    return vaultBytes;
+    return opened;
   }
 
   /// Reads the salt of the key derivation in the header of an envelope.
@@ -252,7 +281,7 @@ class VaultEnvelopeService {
     );
   }
 
-  /// True when [bytes] start like an envelope of a known version.
+  /// True when [bytes] start like an envelope, whatever its version.
   bool isEnvelope(Uint8List bytes) {
     if (bytes.length < headerLength) {
       return false;
@@ -264,7 +293,7 @@ class VaultEnvelopeService {
       }
     }
 
-    return bytes[_magicLength] == Constantes.envelopeVersion;
+    return true;
   }
 
   /*===========*/
@@ -273,6 +302,11 @@ class VaultEnvelopeService {
   void _checkFormat(Uint8List envelope) {
     if (!isEnvelope(envelope)) {
       throw const VaultEnvelopeFormatException('not a SubRosa envelope');
+    }
+
+    final version = envelope[_magicLength];
+    if (version != Constantes.envelopeVersion) {
+      throw VaultEnvelopeVersionException(version);
     }
 
     if (envelope.length < minimumLength) {
@@ -296,31 +330,36 @@ class VaultEnvelopeService {
     );
   }
 
-  /// Length prefix, the bytes, then zeros up to a multiple of the padding block.
-  static Uint8List _pad(Uint8List vaultBytes) {
+  /// The version of the remote vault, the length of the file, the file, then zeros up
+  /// to a multiple of the padding block.
+  static Uint8List _pad(Uint8List vaultBytes, int vaultVersion) {
     const block = Constantes.envelopePaddingBlockBytes;
-    final contentLength = _lengthPrefixLength + vaultBytes.length;
+    final contentLength = _contentOffset + vaultBytes.length;
     final paddedLength = ((contentLength + block - 1) ~/ block) * block;
 
     final plaintext = Uint8List(paddedLength);
-    ByteData.sublistView(plaintext).setUint32(0, vaultBytes.length);
-    plaintext.setRange(_lengthPrefixLength, contentLength, vaultBytes);
+    ByteData.sublistView(plaintext)
+      ..setUint32(0, vaultVersion)
+      ..setUint32(_vaultVersionLength, vaultBytes.length);
+    plaintext.setRange(_contentOffset, contentLength, vaultBytes);
 
     return plaintext;
   }
 
-  static Uint8List _unpad(Uint8List plaintext) {
-    if (plaintext.length < _lengthPrefixLength) {
+  static OpenedVaultEnvelope _unpad(Uint8List plaintext) {
+    if (plaintext.length < _contentOffset) {
       throw const VaultEnvelopeFormatException('truncated content');
     }
 
-    final length = ByteData.sublistView(plaintext).getUint32(0);
-    if (length > plaintext.length - _lengthPrefixLength) {
+    final numbers = ByteData.sublistView(plaintext);
+    final length = numbers.getUint32(_vaultVersionLength);
+    if (length > plaintext.length - _contentOffset) {
       throw const VaultEnvelopeFormatException('inconsistent content length');
     }
 
-    return Uint8List.fromList(
-      plaintext.sublist(_lengthPrefixLength, _lengthPrefixLength + length),
+    return (
+      vaultBytes: Uint8List.fromList(plaintext.sublist(_contentOffset, _contentOffset + length)),
+      vaultVersion: numbers.getUint32(0),
     );
   }
 

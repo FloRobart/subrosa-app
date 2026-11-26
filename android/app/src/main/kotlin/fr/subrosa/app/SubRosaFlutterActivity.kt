@@ -28,6 +28,11 @@ abstract class SubRosaFlutterActivity : FlutterFragmentActivity() {
         BiometricKeyChannel.register(this, flutterEngine)
     }
 
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        PlatformChannel.unregister(flutterEngine)
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
     /* Neither the data of the intent, at launch or later, nor its "route" extra choose a screen */
     override fun shouldHandleDeeplinking(): Boolean = false
 

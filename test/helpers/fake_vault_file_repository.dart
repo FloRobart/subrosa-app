@@ -17,6 +17,9 @@ class FakeVaultFileRepository implements VaultFileRepository {
   final Map<String, Uint8List> files = {};
   VaultFileInfo? configured;
 
+  /// When set, every write fails with it, like a full disk would.
+  Exception? writeFailure;
+
   @override
   Future<VaultFileInfo?> getConfiguredFile() async => configured;
 
@@ -70,6 +73,11 @@ class FakeVaultFileRepository implements VaultFileRepository {
 
   @override
   Future<void> writeBytes(VaultFileInfo file, Uint8List bytes, {String? expectedDigest}) async {
+    final failure = writeFailure;
+    if (failure != null) {
+      throw failure;
+    }
+
     final previous = files[file.path];
     if (previous != null && expectedDigest != null && vaultFileDigest(previous) != expectedDigest) {
       throw VaultFileChangedException(file.path);

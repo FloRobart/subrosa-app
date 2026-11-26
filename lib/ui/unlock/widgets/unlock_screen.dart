@@ -104,7 +104,11 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
       return;
     }
 
-    await ref.read(unlockViewModelProvider).useAnotherFile();
+    try {
+      await ref.read(unlockViewModelProvider).useAnotherFile();
+    } on BiometricCancelledException {
+      _showError('Confirmez avec la biométrie pour utiliser un autre fichier : elle sera désactivée pour ce coffre.');
+    }
   }
 
   @override

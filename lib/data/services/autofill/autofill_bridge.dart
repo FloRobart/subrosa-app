@@ -58,8 +58,10 @@ class AutofillBridge {
       appId: metadata.appId,
       appIdTrusted: metadata.appIdTrusted,
       webDomain: focusedDomain?.domain,
+      webScheme: focusedDomain?.scheme,
       webDomainVerified: focusedDomain?.dalVerified ?? false,
       isWebOrigin: metadata.isWebOrigin,
+      appIsBrowser: metadata.appIsBrowser,
       saveUsername: metadata.saveInfo?.username,
       savePassword: metadata.saveInfo?.password,
     );

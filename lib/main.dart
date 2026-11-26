@@ -74,7 +74,7 @@ void runSubRosa(AppMode mode) {
           publicSuffixListProvider.overrideWithValue(publicSuffixList),
         ],
       );
-      await _applyStartupSettings(container);
+      await _applyStartupSettings(container, mode);
 
       runApp(UncontrolledProviderScope(container: container, child: const App()));
     },
@@ -85,9 +85,15 @@ void runSubRosa(AppMode mode) {
 }
 
 /// Applies the settings that act on the platform before the first screen is shown.
-Future<void> _applyStartupSettings(ProviderContainer container) async {
+Future<void> _applyStartupSettings(ProviderContainer container, AppMode mode) async {
   await container.read(settingsUseCaseProvider).applyPlatformSettings();
-  await container.read(loginUseCaseProvider).discardPendingLogin();
+
+  /* The autofill window starts while the application may be waiting for a login code:
+     the user fills the password of the mailbox with SubRosa to read that code. The
+     pending login belongs to the application, which is the only one to forget it */
+  if (mode == AppMode.standard) {
+    await container.read(loginUseCaseProvider).discardPendingLogin();
+  }
 
   if (!Platform.isAndroid) {
     return;

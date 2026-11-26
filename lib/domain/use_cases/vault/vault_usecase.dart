@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kdbx/kdbx.dart';
@@ -33,9 +34,10 @@ final vaultUseCaseProvider = Provider<VaultUseCase>((ref) {
 
 /// Lifecycle of the vault: creation, opening, locking, saving and master password.
 ///
-/// The actions that weaken the protection of the vault (export of a copy, change of
-/// the key derivation, end of the biometric unlock) ask the master password again,
-/// so that a phone left unlocked for a minute does not give the file away.
+/// The actions that weaken or destroy what protects the vault (export of a copy, change
+/// of the key derivation, start and end of the biometric unlock, deletion of the file)
+/// ask the master password again, so that a phone left unlocked for a minute neither
+/// gives the file away nor loses it.
 class VaultUseCase {
   VaultUseCase({
     required this.kdbxService,
@@ -180,10 +182,14 @@ class VaultUseCase {
   /*=================*/
   /* BIOMETRIC SETUP */
   /*=================*/
-  /// Saves the key of the open vault behind the biometrics of the device.
-  /// Throws [BiometricUnavailableException] or [BiometricCancelledException].
-  Future<void> enableBiometricUnlock() {
-    return biometricUnlock.enable(session.openVault.credentials);
+  /// Saves the key of the open vault behind the biometrics of the device, after
+  /// checking the master password: whoever holds the unlocked phone must not be able to
+  /// add a way of opening the vault later, with a fingerprint of their own.
+  /// Throws [InvalidMasterPasswordException], [BiometricUnavailableException] or
+  /// [BiometricCancelledException].
+  Future<void> enableBiometricUnlock({required String masterPassword}) async {
+    verifyMasterPassword(masterPassword);
+    await biometricUnlock.enable(session.openVault.credentials);
   }
 
   /// Ends the biometric unlock, after checking the master password: whoever holds the
@@ -205,10 +211,49 @@ class VaultUseCase {
     await locking;
   }
 
-  /// Forgets the configured file, to create or open another one. The file itself is
-  /// deleted only when [deleteFile] is true: otherwise a vault of the private storage
-  /// stays listed on the welcome screen, to be opened again.
-  Future<void> forgetVault({required bool deleteFile}) async {
+  /// Forgets the configured file, to create or open another one. The file is kept: a
+  /// vault of the private storage stays listed on the welcome screen, to be opened
+  /// again, and its link with the server is set aside for that day.
+  ///
+  /// Only the biometric unlock ends with the file. Like [disableBiometricUnlock], this
+  /// asks a proof that the owner is there: [masterPassword] while the vault is open,
+  /// the biometric prompt itself while it is locked.
+  /// Throws [InvalidMasterPasswordException] or [BiometricCancelledException].
+  Future<void> forgetVault({String? masterPassword}) async {
+    await _confirmEndOfBiometricUnlock(masterPassword);
+    await _forgetConfiguredFile(deleteFile: false);
+  }
+
+  /// Deletes the file of the open vault from the device, after checking the master
+  /// password, then forgets it.
+  /// Throws [InvalidMasterPasswordException].
+  Future<void> deleteVault({required String masterPassword}) async {
+    verifyMasterPassword(masterPassword);
+    await _forgetConfiguredFile(deleteFile: true);
+  }
+
+  /// True when forgetting the configured file ends a biometric unlock: the screens ask
+  /// the master password of the open vault first.
+  Future<bool> forgettingVaultEndsBiometricUnlock() => biometricUnlock.isEnabled();
+
+  Future<void> _confirmEndOfBiometricUnlock(String? masterPassword) async {
+    if (!await biometricUnlock.isEnabled()) {
+      return;
+    }
+
+    if (session.isUnlocked) {
+      verifyMasterPassword(masterPassword ?? '');
+      return;
+    }
+
+    try {
+      await biometricUnlock.readKey();
+    } on BiometricKeyInvalidatedException {
+      /* The key was already unusable, and the biometric unlock ended with it */
+    }
+  }
+
+  Future<void> _forgetConfiguredFile({required bool deleteFile}) async {
     await lock();
     await fileRepository.forgetConfiguredFile(deleteFile: deleteFile);
     await _resetDeviceState();
@@ -224,6 +269,11 @@ class VaultUseCase {
   Future<void> save() async {
     session.markModified();
     await writeToDisk();
+    await _announceWrittenChanges();
+  }
+
+  /// The file holds changes the server does not have: they are sent in a few seconds.
+  Future<void> _announceWrittenChanges() async {
     await _markLocalChanges();
     syncUseCase.scheduleSynchronisation();
   }
@@ -249,6 +299,10 @@ class VaultUseCase {
   /*=================*/
   /// Replaces the master password after checking the current one. The backup of the
   /// previous version is removed: no copy openable with the old password stays behind.
+  ///
+  /// When the file cannot be written, the vault keeps the current password: the file
+  /// still opens with it, and a later save must not write the new one behind the back
+  /// of the user, who was told that the change failed.
   Future<void> changeMasterPassword({
     required String currentPassword,
     required String newPassword,
@@ -256,14 +310,30 @@ class VaultUseCase {
     verifyMasterPassword(currentPassword);
     final vault = session.openVault;
     final previousCredentials = vault.credentials;
-
+    final previousChangeDate = vault.kdbxFile.body.meta.masterKeyChanged.get();
     final newCredentials = KdbxService.buildCredentials(newPassword);
-    vault.kdbxFile.credentials = newCredentials;
-    vault.kdbxFile.body.meta.masterKeyChanged.setToNow();
-    vault.credentials = newCredentials;
-    await _saveWithoutBackup();
+
+    _setCredentials(vault, newCredentials, changedAt: clock.now().toUtc());
+    try {
+      session.markModified();
+      await writeToDisk();
+    } on Object {
+      _setCredentials(vault, previousCredentials, changedAt: previousChangeDate);
+      newCredentials.wipe();
+      rethrow;
+    }
+
     previousCredentials.wipe();
+    await _announceWrittenChanges();
+    await fileRepository.deleteBackup(vault.file);
     await biometricUnlock.replaceKey(newCredentials);
+  }
+
+  /// The credentials the next write encrypts the file with, and the date of their change.
+  void _setCredentials(OpenVault vault, Credentials credentials, {required DateTime? changedAt}) {
+    vault.kdbxFile.credentials = credentials;
+    vault.kdbxFile.body.meta.masterKeyChanged.set(changedAt);
+    vault.credentials = credentials;
   }
 
   /// Throws [InvalidMasterPasswordException] when [password] does not open the vault:
@@ -278,6 +348,20 @@ class VaultUseCase {
 
     if (!matches) {
       throw const InvalidMasterPasswordException();
+    }
+  }
+
+  /// Whether [password] opens the vault, null while no vault is open.
+  bool? isMasterPassword(String password) {
+    if (!session.isUnlocked) {
+      return null;
+    }
+
+    try {
+      verifyMasterPassword(password);
+      return true;
+    } on InvalidMasterPasswordException {
+      return false;
     }
   }
 

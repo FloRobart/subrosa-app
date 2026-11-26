@@ -48,8 +48,46 @@ class VaultFileSection extends ConsumerWidget {
       message: useAnotherFileMessage(ref.read(vaultSessionProvider).file),
       confirmLabel: 'Continuer',
     );
-    if (confirmed) {
-      await ref.read(settingsViewModelProvider).changeFile();
+    if (!confirmed || !context.mounted) {
+      return;
+    }
+
+    /* Changing file ends the biometric unlock, which asks the master password */
+    final viewModel = ref.read(settingsViewModelProvider);
+    final needsMasterPassword = await viewModel.changeFileNeedsMasterPassword();
+    if (!needsMasterPassword) {
+      await viewModel.changeFile();
+      return;
+    }
+    if (!context.mounted) {
+      return;
+    }
+
+    await _withMasterPassword(
+      context,
+      confirmLabel: 'Continuer',
+      action: (masterPassword) => viewModel.changeFile(masterPassword: masterPassword),
+    );
+  }
+
+  /// Asks the master password, then runs [action] with it: a phone left unlocked for a
+  /// minute must not be enough to lose the vault or its quick unlock.
+  Future<void> _withMasterPassword(
+    BuildContext context, {
+    required String confirmLabel,
+    required Future<void> Function(String masterPassword) action,
+  }) async {
+    final masterPassword = await askMasterPassword(context, confirmLabel: confirmLabel);
+    if (masterPassword == null) {
+      return;
+    }
+
+    try {
+      await action(masterPassword);
+    } on InvalidMasterPasswordException {
+      if (context.mounted) {
+        showAppSnackBar(context, 'Le mot de passe principal est incorrect.', isError: true);
+      }
     }
   }
 
@@ -62,9 +100,15 @@ class VaultFileSection extends ConsumerWidget {
       confirmLabel: 'Supprimer',
       isDestructive: true,
     );
-    if (confirmed) {
-      await ref.read(settingsViewModelProvider).deleteVault();
+    if (!confirmed || !context.mounted) {
+      return;
     }
+
+    await _withMasterPassword(
+      context,
+      confirmLabel: 'Supprimer',
+      action: ref.read(settingsViewModelProvider).deleteVault,
+    );
   }
 
   String _locationLabel(bool isExternal, String path) {

@@ -59,6 +59,6 @@ abstract class SyncRepository {
 
   Future<void> deleteRemoteVault(String id);
 
-  /// Deletes every vault of the account on the server for good, revisions included.
+  /// Deletes every vault of the account on the server for good.
   Future<void> deleteAllRemoteVaults();
 }

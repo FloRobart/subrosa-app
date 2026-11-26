@@ -6,8 +6,13 @@ import 'package:subrosa_app/domain/models/sync/sync_metadata.dart';
 class SyncRepositoryLocal {
   const SyncRepositoryLocal();
 
+  /// The preferences are read again from the device first. On Android, the autofill
+  /// window is a second copy of the application, with its own cache of the preferences:
+  /// without this, the application would never see that an account saved from that
+  /// window is waiting to be sent, and would believe itself up to date.
   Future<SyncMetadata> getMetadata() async {
     final sharedPreferences = await SharedPreferences.getInstance();
+    await sharedPreferences.reload();
     final lastSyncAt = sharedPreferences.getString(SharedPreferencesKeys.syncLastAt);
 
     return SyncMetadata(

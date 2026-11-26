@@ -18,13 +18,11 @@ class SecuritySection extends ConsumerWidget {
   Future<void> _toggleBiometrics(BuildContext context, WidgetRef ref, bool enable) async {
     final viewModel = ref.read(settingsViewModelProvider);
     try {
-      if (enable) {
-        await viewModel.enableBiometrics();
-      } else {
-        final disabled = await _disableBiometrics(context, viewModel);
-        if (!disabled) {
-          return;
-        }
+      final changed = enable
+          ? await _enableBiometrics(context, viewModel)
+          : await _disableBiometrics(context, viewModel);
+      if (!changed) {
+        return;
       }
       await ref.read(appSettingsProvider.notifier).reload();
     } on BiometricCancelledException {
@@ -37,15 +35,40 @@ class SecuritySection extends ConsumerWidget {
   }
 
   /// The master password is asked first: an unlocked phone in other hands must not be
+  /// enough to open the vault later with a fingerprint added to the device. Returns
+  /// true when enabled.
+  Future<bool> _enableBiometrics(BuildContext context, SettingsViewModel viewModel) {
+    return _changeBiometrics(
+      context,
+      confirmLabel: 'Activer',
+      change: viewModel.enableBiometrics,
+    );
+  }
+
+  /// The master password is asked first: an unlocked phone in other hands must not be
   /// enough to take the quick unlock away from its owner. Returns true when disabled.
-  Future<bool> _disableBiometrics(BuildContext context, SettingsViewModel viewModel) async {
-    final masterPassword = await askMasterPassword(context, confirmLabel: 'Désactiver');
+  Future<bool> _disableBiometrics(BuildContext context, SettingsViewModel viewModel) {
+    return _changeBiometrics(
+      context,
+      confirmLabel: 'Désactiver',
+      change: viewModel.disableBiometrics,
+    );
+  }
+
+  /// Asks the master password, then applies [change] with it. Returns false when the
+  /// user cancelled or typed a wrong password.
+  Future<bool> _changeBiometrics(
+    BuildContext context, {
+    required String confirmLabel,
+    required Future<void> Function(String masterPassword) change,
+  }) async {
+    final masterPassword = await askMasterPassword(context, confirmLabel: confirmLabel);
     if (masterPassword == null) {
       return false;
     }
 
     try {
-      await viewModel.disableBiometrics(masterPassword);
+      await change(masterPassword);
       return true;
     } on InvalidMasterPasswordException {
       if (context.mounted) {

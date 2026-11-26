@@ -239,7 +239,7 @@ void main() {
       await sendAccountFromB(root, 'From B', const Duration(hours: 2));
       expect(await sync(deviceA).checkRemoteVersion(), RemoteVersionCheck.newerVersionDownloaded);
 
-      await vault(deviceA).forgetVault(deleteFile: false);
+      await vault(deviceA).forgetVault();
 
       expect(shownCheck(deviceA), RemoteVersionCheck.notChecked);
     });

@@ -14,6 +14,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 - Compte : « Supprimer mon compte » efface définitivement tous les coffres du serveur, puis le compte FlorAccess, après le mot de passe principal du coffre ouvert. Les coffres de l'appareil restent.
 - Synchronisation : chaque coffre de l'appareil garde son lien avec le serveur ; un coffre relié à aucun coffre du serveur alors que le compte en a déjà demande de choisir entre « Envoyer ce coffre comme nouveau coffre » et « Utiliser sur cet appareil ».
 - Synchronisation : un bandeau en haut de la liste des comptes signale qu'elle attend une action. Après une session expirée ou fermée depuis un autre appareil, il propose « Se connecter » ou « Rester déconnecté » ; pour le mot de passe principal du fichier du serveur ou une erreur, « Résoudre » ouvre l'écran du compte. Il reste affiché pendant les nouvelles tentatives et disparaît dès qu'une synchronisation aboutit.
+- Mot de passe principal : un estimateur du type zxcvbn remplace le simple comptage des caractères. Il reconnaît les mots de passe, mots et prénoms courants, les suites de touches (AZERTY et QWERTY), les suites, les répétitions et les dates, dit pourquoi un mot de passe est faible, et refuse un nouveau mot de passe principal trop facile à deviner.
+- Remplissage automatique : « Faire confiance à ce navigateur » retient la signature d'un navigateur que SubRosa ne connaît pas (une version de F-Droid, par exemple).
 
 ### Changed
 
@@ -25,6 +27,12 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 - « Utiliser sur cet appareil » (coffre récupéré depuis le compte) active la synchronisation.
 - Synchronisation : une déconnexion demandée la met en pause sans rien demander, et la connexion suivante la reprend aussitôt, en envoyant les modifications faites entre-temps.
 - Politique de confidentialité 1.1 : avec la synchronisation activée, le serveur voit les moments où l'application est ouverte (vérification de la version).
+- Activer le déverrouillage biométrique et supprimer le coffre de l'appareil demandent le mot de passe principal. « Utiliser un autre fichier » le demande aussi quand le déverrouillage biométrique est activé (ou l'invite biométrique, depuis l'écran verrouillé) ; le lien du coffre avec le compte est conservé.
+- Remplissage automatique : quand aucun compte ne correspond au site ou à l'application, aucun n'est proposé d'office ; « Afficher tous les comptes » ouvre le reste du coffre après un avertissement.
+- « Utiliser sur cet appareil » sur le coffre déjà ouvert sur l'appareil (ou une copie du même fichier) le relie au coffre du serveur et fusionne les deux, au lieu de télécharger un second fichier ; l'application prévient quand des modifications jamais envoyées resteraient de côté.
+- Synchronisation : enveloppe au format version 2, qui scelle le numéro de version du coffre. Les enveloppes de version 1, jamais publiées, ne sont plus lues : un coffre envoyé par une version de développement doit être supprimé du serveur puis renvoyé.
+- Serveur : un coffre supprimé du serveur l'est aussitôt et définitivement, et le serveur ne garde plus les versions précédentes (rien ne permettait de les récupérer). Un compte dispose d'un espace limité sur le serveur ; l'application explique quand il est atteint.
+- Politique de confidentialité : suppression immédiate sur le serveur, plus de versions précédentes conservées.
 
 ### Fixed
 
@@ -45,10 +53,21 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 - Supprimer du serveur le coffre relié à l'appareil le renvoyait à la synchronisation suivante : sa synchronisation est désormais désactivée.
 - Le mot de passe du fichier du serveur, ou le choix de l'utilisateur, saisi pendant une synchronisation en cours était ignoré.
 - Une erreur biométrique passagère (délai dépassé, capteur occupé) désactivait le déverrouillage biométrique.
+- Supprimer un dossier qui contenait la corbeille (fichier venant d'un autre logiciel KeePass) faisait disparaître le dossier et ses comptes à l'enregistrement suivant : la corbeille est d'abord sortie du dossier, et un dossier ne peut plus être déplacé dans son propre contenu.
+- Un changement de mot de passe principal dont l'écriture échoue est annulé : le coffre garde le mot de passe que l'utilisateur connaît.
+- Un compte enregistré depuis la fenêtre de remplissage automatique est envoyé au serveur avant la fermeture de la fenêtre, et l'application voit désormais qu'il reste à envoyer.
+- Ouvrir la fenêtre de remplissage automatique pendant une connexion au compte (pour lire le code reçu par email) faisait refuser ce code.
+- « Ce coffre s'ouvre désormais avec le mot de passe du serveur » s'affichait même quand la synchronisation n'avait rien appliqué : le message dit maintenant quel mot de passe le coffre a réellement gardé.
+- Le message de « Utiliser un autre fichier » annonçait la fin du lien avec le compte, qui est conservé.
 
 ### Security
 
 - Android : la biométrie est demandée à chaque déverrouillage. La clé du Keystore n'est plus déverrouillée une fois pour toute la vie du processus : elle n'est utilisable que pour une opération, après l'invite du système liée au déchiffrement.
+- Synchronisation : chaque enveloppe scelle le numéro de version sous lequel elle est envoyée. Un serveur ne peut plus faire passer une ancienne enveloppe pour la dernière version, et sa réponse à un envoi est contrôlée.
+- Remplissage automatique : un navigateur n'est cru que si sa signature est connue (liste de Google) ou approuvée par l'utilisateur ; porter le nom de paquet d'un navigateur ne suffit plus. Un compte n'est jamais lié au paquet d'un navigateur.
+- Remplissage automatique : un mot de passe enregistré pour un site `https` n'est rempli dans une page `http` qu'après confirmation.
+- Android : les journaux du plugin de remplissage automatique (applications et sites où un formulaire est ouvert) ne sont plus écrits dans le journal système.
+- Android : l'effacement du presse-papiers et le verrouillage en arrière-plan sont doublés d'une alarme du système : ils ont lieu même quand Android a gelé ou fermé l'application.
 - Android : une autre application ne peut plus ouvrir un écran interne (dont le choix d'un compte du remplissage automatique) ni faire planter SubRosa par l'intent qui lance l'activité principale.
 - Remplissage automatique : le site annoncé par une application n'est cru que s'il est vérifié par Android ou s'il vient d'un navigateur connu ; ouvrir des liens web ne suffit plus.
 - Un autre coffre ouvert sur l'appareil n'est jamais envoyé à la place du coffre distant associé.

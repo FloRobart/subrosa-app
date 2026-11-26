@@ -63,6 +63,18 @@ class SyncLocalFileTooLargeException implements Exception {
   const SyncLocalFileTooLargeException();
 }
 
+/// The vaults of the account would weigh more than what the server keeps for one
+/// account: nothing was sent.
+class SyncAccountStorageFullException implements Exception {
+  const SyncAccountStorageFullException();
+}
+
+/// The server gave up waiting for the vault: the connection of the device is too slow
+/// to send it within the time the server allows.
+class SyncUploadTooSlowException implements Exception {
+  const SyncUploadTooSlowException();
+}
+
 /// The server is overloaded or limits the requests of this device for a while: the
 /// synchronisation is tried again later.
 class SyncServerBusyException implements Exception {
@@ -80,6 +92,25 @@ class SyncRollbackException implements Exception {
 
   final int remoteVersion;
   final int lastVersion;
+}
+
+/// The server sent an envelope sealed as an older version than the one it announces. The
+/// version sealed in the envelope cannot be forged, unlike the announced one: the server
+/// replays an old file, or was restored from a backup. Nothing is merged.
+class SyncReplayedVersionException implements Exception {
+  const SyncReplayedVersionException({
+    required this.sealedVersion,
+    required this.announcedVersion,
+  });
+
+  final int sealedVersion;
+  final int announcedVersion;
+}
+
+/// The server keeps the vault in an envelope of a version this application does not
+/// read: sealed by a newer SubRosa, or by a build older than the first release.
+class SyncUnsupportedEnvelopeException implements Exception {
+  const SyncUnsupportedEnvelopeException();
 }
 
 /// The remote file is larger than what the application accepts to decrypt.

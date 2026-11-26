@@ -127,7 +127,7 @@ void main() {
       await createVault();
       expect(await vaultUseCase().canUnlockWithBiometrics(), isFalse);
 
-      await vaultUseCase().enableBiometricUnlock();
+      await vaultUseCase().enableBiometricUnlock(masterPassword: masterPassword);
       await vaultUseCase().lock();
       expect(await vaultUseCase().canUnlockWithBiometrics(), isTrue);
 
@@ -146,7 +146,7 @@ void main() {
 
     test('disables the biometric unlock when its key became unusable', () async {
       await createVault();
-      await vaultUseCase().enableBiometricUnlock();
+      await vaultUseCase().enableBiometricUnlock(masterPassword: masterPassword);
       await vaultUseCase().lock();
       final keyStore = container.read(biometricKeyStoreProvider) as FakeBiometricKeyStore;
       keyStore.invalidated = true;
@@ -163,7 +163,7 @@ void main() {
 
     test('refreshes the biometric key when the master password changes', () async {
       await createVault();
-      await vaultUseCase().enableBiometricUnlock();
+      await vaultUseCase().enableBiometricUnlock(masterPassword: masterPassword);
 
       await vaultUseCase().changeMasterPassword(
         currentPassword: masterPassword,
@@ -280,10 +280,144 @@ void main() {
     test('forgets the vault to start again', () async {
       await createVault();
 
-      await vaultUseCase().forgetVault(deleteFile: true);
+      await vaultUseCase().deleteVault(masterPassword: masterPassword);
 
       expect(status(), VaultStatus.missing);
       expect(container.read(vaultSessionProvider).file, isNull);
+    });
+  });
+
+  group('Folder holding the recycle bin', () {
+    test('goes to the recycle bin with its accounts, instead of vanishing with it', () async {
+      await createVault();
+      final root = entryUseCase().getGroupContent(null).group;
+      final personal = await groupUseCase().createGroup(parentUuid: root.uuid, name: 'Perso');
+      final account = await entryUseCase().createEntry(draft(personal.uuid));
+
+      /* Like a file coming from another KeePass application: the recycle bin is in the folder */
+      final vault = container.read(vaultSessionProvider.notifier).openVault;
+      final recycleBin = EntryUseCase.recycleBinOf(vault);
+      vault.kdbxFile.move(recycleBin, vault.kdbxFile.findGroupByUuid(KdbxUuid(personal.uuid)));
+
+      await groupUseCase().deleteGroup(personal.uuid);
+      expect(recycleBin.parent, vault.rootGroup);
+      expect(groupUseCase().deletesForGood(personal.uuid), isTrue, reason: 'the folder is in the recycle bin');
+
+      /* The folder and its account are written in the file, not lost at the save */
+      await vaultUseCase().lock();
+      await vaultUseCase().unlock(masterPassword);
+      final reopened = container.read(vaultSessionProvider.notifier).openVault;
+      expect(
+        reopened.rootGroup.getAllEntries().map((entry) => entry.uuid.uuid),
+        contains(account.uuid),
+      );
+    });
+  });
+
+  group('Master password of the open vault', () {
+    test('is recognised, and nothing is told while the vault is locked', () async {
+      await createVault();
+      expect(vaultUseCase().isMasterPassword(masterPassword), isTrue);
+      expect(vaultUseCase().isMasterPassword('another password'), isFalse);
+
+      await vaultUseCase().lock();
+      expect(vaultUseCase().isMasterPassword(masterPassword), isNull);
+    });
+  });
+
+  group('Actions that ask the master password again', () {
+    FakeVaultFileRepository files() => container.read(vaultFileRepositoryProvider) as FakeVaultFileRepository;
+    FakeBiometricKeyStore keyStore() => container.read(biometricKeyStoreProvider) as FakeBiometricKeyStore;
+
+    test('the biometric unlock is not enabled with a wrong master password', () async {
+      await createVault();
+
+      await expectLater(
+        vaultUseCase().enableBiometricUnlock(masterPassword: 'wrong'),
+        throwsA(isA<InvalidMasterPasswordException>()),
+      );
+
+      expect(await vaultUseCase().canUnlockWithBiometrics(), isFalse);
+      expect(keyStore().storedKey, isNull);
+    });
+
+    test('the file of the vault is not deleted with a wrong master password', () async {
+      await createVault();
+      final file = container.read(vaultSessionProvider).file!;
+
+      await expectLater(
+        vaultUseCase().deleteVault(masterPassword: 'wrong'),
+        throwsA(isA<InvalidMasterPasswordException>()),
+      );
+      expect(status(), VaultStatus.unlocked);
+      expect(files().files, contains(file.path));
+
+      await vaultUseCase().deleteVault(masterPassword: masterPassword);
+      expect(files().files, isNot(contains(file.path)));
+    });
+
+    test('using another file ends the biometric unlock, so the open vault asks its master password', () async {
+      await createVault();
+      await vaultUseCase().enableBiometricUnlock(masterPassword: masterPassword);
+      expect(await vaultUseCase().forgettingVaultEndsBiometricUnlock(), isTrue);
+
+      await expectLater(vaultUseCase().forgetVault(), throwsA(isA<InvalidMasterPasswordException>()));
+      expect(status(), VaultStatus.unlocked);
+      expect(keyStore().storedKey, isNotNull);
+
+      await vaultUseCase().forgetVault(masterPassword: masterPassword);
+      expect(status(), VaultStatus.missing);
+      expect(keyStore().storedKey, isNull);
+    });
+
+    test('from the lock screen, the biometric prompt confirms the end of the biometric unlock', () async {
+      await createVault();
+      await vaultUseCase().enableBiometricUnlock(masterPassword: masterPassword);
+      await vaultUseCase().lock();
+
+      /* Someone else holds the phone: the prompt is not passed, nothing changes */
+      keyStore().cancelsPrompt = true;
+      await expectLater(vaultUseCase().forgetVault(), throwsA(isA<BiometricCancelledException>()));
+      expect(status(), VaultStatus.locked);
+      expect(await vaultUseCase().canUnlockWithBiometrics(), isTrue);
+
+      keyStore().cancelsPrompt = false;
+      await vaultUseCase().forgetVault();
+      expect(status(), VaultStatus.missing);
+    });
+
+    test('without biometric unlock, another file is used from the lock screen without any proof', () async {
+      await createVault();
+      final file = container.read(vaultSessionProvider).file!;
+      await vaultUseCase().lock();
+
+      /* A forgotten master password must not lock the user in this vault: nothing is lost */
+      await vaultUseCase().forgetVault();
+
+      expect(status(), VaultStatus.missing);
+      expect(files().files, contains(file.path));
+    });
+
+    test('a master password change that could not be written keeps the current password', () async {
+      await createVault();
+      final root = entryUseCase().getGroupContent(null).group;
+
+      files().writeFailure = Exception('disk full');
+      await expectLater(
+        vaultUseCase().changeMasterPassword(currentPassword: masterPassword, newPassword: 'new password'),
+        throwsException,
+      );
+
+      /* The next save writes the file with the password the user still knows */
+      files().writeFailure = null;
+      await entryUseCase().createEntry(draft(root.uuid));
+      await vaultUseCase().lock();
+      await expectLater(
+        vaultUseCase().unlock('new password'),
+        throwsA(isA<InvalidMasterPasswordException>()),
+      );
+      await vaultUseCase().unlock(masterPassword);
+      expect(status(), VaultStatus.unlocked);
     });
   });
 
@@ -360,7 +494,7 @@ void main() {
       await createVault();
       final file = container.read(vaultSessionProvider).file!;
 
-      await vaultUseCase().forgetVault(deleteFile: false);
+      await vaultUseCase().forgetVault();
       expect(status(), VaultStatus.missing);
 
       final deviceVaults = await vaultUseCase().listDeviceVaults();

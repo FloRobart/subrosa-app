@@ -1,5 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:subrosa_app/data/repositories/autofill/trusted_browsers_local.dart';
+import 'package:subrosa_app/data/services/autofill/autofill_bridge.dart';
+import 'package:subrosa_app/data/services/autofill/browser_identity_service.dart';
 import 'package:subrosa_app/data/services/vault/vault_session_manager.dart';
 import 'package:subrosa_app/domain/models/autofill/autofill_request.dart';
 import 'package:subrosa_app/domain/models/vault/entry_draft.dart';
@@ -7,10 +10,16 @@ import 'package:subrosa_app/domain/use_cases/autofill/autofill_usecase.dart';
 import 'package:subrosa_app/domain/use_cases/vault/entry_usecase.dart';
 import 'package:subrosa_app/domain/use_cases/vault/vault_usecase.dart';
 
+import '../../helpers/fake_autofill.dart';
 import '../../helpers/test_container.dart';
 
 void main() {
   late ProviderContainer container;
+  late FakeAutofillBridge bridge;
+  late FakeInstalledApplications installedApplications;
+
+  const chromeCertificate = 'certificate-of-the-real-chrome';
+  const otherCertificate = 'certificate-of-another-developer';
 
   /* A browser known by the plugin: the website it shows is what the user sees in the
      address bar, and the plugin marks it as verified */
@@ -41,7 +50,22 @@ void main() {
   );
 
   setUp(() async {
-    container = createTestContainer();
+    bridge = FakeAutofillBridge();
+    installedApplications = FakeInstalledApplications();
+    container = createTestContainer(
+      overrides: [
+        autofillBridgeProvider.overrideWithValue(bridge),
+        browserIdentityServiceProvider.overrideWithValue(
+          BrowserIdentityService(
+            platform: installedApplications,
+            trustedBrowsers: const TrustedBrowsersLocal(),
+            knownCertificates: const {
+              'com.android.chrome': [chromeCertificate],
+            },
+          ),
+        ),
+      ],
+    );
     await container.read(vaultUseCaseProvider).createVault(
           masterPassword: 'correct horse battery staple',
           security: fastSecurity,
@@ -127,6 +151,132 @@ void main() {
       expect(useCase().suggestedTitle(impostorRequest), 'app');
       expect(useCase().suggestedUrl(browserRequest), 'https://login.bank.example.com');
       expect(useCase().suggestedTitle(browserRequest), 'example.com');
+    });
+
+    group('Browser recognised by its signature', () {
+      /* What the plugin sends for an application whose package name is in its list of
+         browsers: the website is marked as verified on the name alone */
+      AutofillRequest requestOfBrowser(String packageName) {
+        return AutofillRequest(
+          appId: packageName,
+          appIdTrusted: true,
+          webDomain: 'bank.example.com',
+          webScheme: 'https',
+          webDomainVerified: true,
+          isWebOrigin: true,
+          appIsBrowser: true,
+        );
+      }
+
+      Future<AutofillRequest> readRequestOf(String packageName) async {
+        bridge.request = requestOfBrowser(packageName);
+        return (await useCase().readRequest())!;
+      }
+
+      test('believes the website shown by a browser whose signature is known', () async {
+        installedApplications.certificates['com.android.chrome'] = {chromeCertificate};
+
+        final request = await readRequestOf('com.android.chrome');
+
+        expect(useCase().isOriginTrusted(request), isTrue);
+        expect(useCase().unrecognisedBrowser(request), isNull);
+        expect(titlesOf(request), ['Banque']);
+      });
+
+      test('does not believe an application that only took the name of a browser', () async {
+        installedApplications.certificates['com.android.chrome'] = {otherCertificate};
+
+        final request = await readRequestOf('com.android.chrome');
+
+        expect(useCase().isOriginTrusted(request), isFalse);
+        expect(useCase().unrecognisedBrowser(request), 'com.android.chrome');
+        expect(titlesOf(request), isEmpty);
+        expect(useCase().suggestedUrl(request), '', reason: 'no account is linked to a browser');
+      });
+
+      test('does not believe a browser whose signature Android does not report', () async {
+        final request = await readRequestOf('com.android.chrome');
+
+        expect(useCase().isOriginTrusted(request), isFalse);
+        expect(await useCase().trustBrowser(request), isFalse);
+      });
+
+      test('believes a browser the user trusted, as long as its signature stays the same', () async {
+        const fennec = 'org.mozilla.fennec_fdroid';
+        installedApplications.certificates[fennec] = {otherCertificate};
+        final unknown = await readRequestOf(fennec);
+        expect(useCase().unrecognisedBrowser(unknown), fennec);
+
+        expect(await useCase().trustBrowser(unknown), isTrue);
+        final trusted = await readRequestOf(fennec);
+        expect(useCase().isOriginTrusted(trusted), isTrue);
+        expect(titlesOf(trusted), ['Banque']);
+
+        /* The browser is uninstalled, and another application takes its name */
+        installedApplications.certificates[fennec] = {'certificate-of-an-impostor'};
+        final impostor = await readRequestOf(fennec);
+        expect(useCase().isOriginTrusted(impostor), isFalse);
+      });
+
+      test('never links an account to the package of a browser', () async {
+        final entries = container.read(entryUseCaseProvider);
+        final root = entries.getGroupContent(null).group.uuid;
+        await entries.createEntry(
+          EntryDraft(
+            title: 'Linked to the browser',
+            username: 'me',
+            password: 'secret',
+            url: 'androidapp://com.android.chrome',
+            notes: '',
+            groupUuid: root,
+          ),
+        );
+        installedApplications.certificates['com.android.chrome'] = {otherCertificate};
+
+        final request = await readRequestOf('com.android.chrome');
+
+        expect(titlesOf(request), isEmpty);
+      });
+    });
+
+    group('Unencrypted page', () {
+      const httpRequest = AutofillRequest(
+        appId: 'com.android.chrome',
+        appIdTrusted: true,
+        webDomain: 'bank.example.com',
+        webScheme: 'http',
+        webDomainVerified: true,
+        isWebOrigin: true,
+      );
+
+      test('asks before sending to an http page a password saved for the https site', () {
+        final bank = useCase().findMatches(httpRequest).single;
+
+        expect(useCase().sendsPasswordInClear(httpRequest, bank), isTrue);
+        expect(useCase().sendsPasswordInClear(browserRequest, bank), isFalse);
+      });
+
+      test('fills without asking an account saved for the http page itself', () async {
+        final entries = container.read(entryUseCaseProvider);
+        final root = entries.getGroupContent(null).group.uuid;
+        final router = await entries.createEntry(
+          EntryDraft(
+            title: 'Routeur',
+            username: 'admin',
+            password: 'secret',
+            url: 'http://bank.example.com',
+            notes: '',
+            groupUuid: root,
+          ),
+        );
+        final summary = entries.getAllEntries().singleWhere((entry) => entry.uuid == router.uuid);
+
+        expect(useCase().sendsPasswordInClear(httpRequest, summary), isFalse);
+      });
+
+      test('saves an account typed in an http page with the scheme of the page', () {
+        expect(useCase().suggestedUrl(httpRequest), 'http://bank.example.com');
+      });
     });
 
     test('never proposes an account whose expiry date is past', () async {

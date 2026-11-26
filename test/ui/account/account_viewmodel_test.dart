@@ -4,6 +4,7 @@ import 'package:subrosa_app/domain/models/sync/remote_vault.dart';
 import 'package:subrosa_app/domain/use_cases/auth/account_deletion/account_deletion_usecase.dart';
 import 'package:subrosa_app/domain/use_cases/auth/login/login_usecase.dart';
 import 'package:subrosa_app/domain/use_cases/sync/sync_usecase.dart';
+import 'package:subrosa_app/domain/use_cases/vault/vault_usecase.dart';
 import 'package:subrosa_app/ui/account/view_models/account_viewmodel.dart';
 
 import '../../helpers/recording_sync_activation.dart';
@@ -59,6 +60,12 @@ class UnusedSyncUseCase implements SyncUseCase {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// These actions of the account screen never touch the vault itself.
+class UnusedVaultUseCase implements VaultUseCase {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 RemoteVault remoteVault(String id) {
   return RemoteVault(
     id: id,
@@ -78,6 +85,7 @@ void main() {
       loginUseCase: UnreachableServerLoginUseCase(),
       accountDeletionUseCase: RecordingAccountDeletionUseCase(),
       syncUseCase: UnusedSyncUseCase(),
+      vaultUseCase: UnusedVaultUseCase(),
       syncActivation: activation,
     );
 
@@ -94,6 +102,7 @@ void main() {
         loginUseCase: UnreachableServerLoginUseCase(),
         accountDeletionUseCase: deletion,
         syncUseCase: UnusedSyncUseCase(),
+        vaultUseCase: UnusedVaultUseCase(),
         syncActivation: activation,
       );
 
@@ -109,6 +118,7 @@ void main() {
         loginUseCase: UnreachableServerLoginUseCase(),
         accountDeletionUseCase: RecordingAccountDeletionUseCase(failure: const AccountDeletionException()),
         syncUseCase: UnusedSyncUseCase(),
+        vaultUseCase: UnusedVaultUseCase(),
         syncActivation: activation,
       );
 
@@ -125,6 +135,7 @@ void main() {
         loginUseCase: UnreachableServerLoginUseCase(),
         accountDeletionUseCase: RecordingAccountDeletionUseCase(),
         syncUseCase: DeletingSyncUseCase(linkedVaultId: 'vault-1'),
+        vaultUseCase: UnusedVaultUseCase(),
         syncActivation: activation,
       );
 
@@ -138,6 +149,7 @@ void main() {
         loginUseCase: UnreachableServerLoginUseCase(),
         accountDeletionUseCase: RecordingAccountDeletionUseCase(),
         syncUseCase: DeletingSyncUseCase(linkedVaultId: 'vault-1'),
+        vaultUseCase: UnusedVaultUseCase(),
         syncActivation: activation,
       );
 

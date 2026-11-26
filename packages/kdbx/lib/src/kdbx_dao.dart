@@ -31,7 +31,25 @@ extension KdbxDao on KdbxFile {
     move(entry, getRecycleBinOrCreate());
   }
 
+  /// SubRosa patch: true when [kdbxObject] can be moved into [toGroup]. A group
+  /// cannot be moved into itself nor into a group it holds: it would be cut
+  /// from the root group, and vanish with its content at the next save.
+  bool canMove(KdbxObject kdbxObject, KdbxGroup toGroup) {
+    if (kdbxObject is! KdbxGroup) {
+      return true;
+    }
+
+    return toGroup != kdbxObject && !toGroup.isInGroup(kdbxObject);
+  }
+
+  /// Throws a [StateError] when the move is not possible, see [canMove].
   void move(KdbxObject kdbxObject, KdbxGroup toGroup) {
+    if (!canMove(kdbxObject, toGroup)) {
+      throw StateError(
+        'A group cannot be moved into itself or into a group it holds.',
+      );
+    }
+
     kdbxObject.times.locationChanged.setToNow();
     if (kdbxObject is KdbxGroup) {
       kdbxObject.parent!.internalRemoveGroup(kdbxObject);

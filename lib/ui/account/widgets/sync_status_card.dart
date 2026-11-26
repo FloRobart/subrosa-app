@@ -125,8 +125,31 @@ class SyncStatusCard extends ConsumerWidget {
       keepRemotePassword: keepRemotePassword,
     );
     if (keepRemotePassword && context.mounted) {
-      showAppSnackBar(context, 'Ce coffre s\'ouvre désormais avec le mot de passe du serveur.');
+      _showKeptPassword(context, ref, remotePassword);
     }
+  }
+
+  /// Tells which master password the vault kept, read from the vault itself: the
+  /// synchronisation may have stopped (server out of reach, conflicts) before the
+  /// password of the server was applied, or after.
+  void _showKeptPassword(BuildContext context, WidgetRef ref, String remotePassword) {
+    final opensWithRemotePassword =
+        ref.read(accountViewModelProvider).vaultOpensWith(remotePassword);
+    if (opensWithRemotePassword == null) {
+      return;
+    }
+
+    if (opensWithRemotePassword) {
+      showAppSnackBar(context, 'Ce coffre s\'ouvre désormais avec le mot de passe du serveur.');
+      return;
+    }
+
+    showAppSnackBar(
+      context,
+      'La synchronisation n\'a pas abouti : ce coffre s\'ouvre toujours avec son mot de '
+      'passe actuel.',
+      isError: true,
+    );
   }
 
   Future<void> _askRemotePassword(BuildContext context, WidgetRef ref) async {

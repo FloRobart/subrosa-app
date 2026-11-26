@@ -88,6 +88,13 @@
                 android:value="ic_subrosa_autofill" />
         </service>
 
+        <!-- Receives the alarms that empty the clipboard and lock the vault when the timers of the
+             process could not (process frozen or killed), see SecurityAlarms.kt.
+             Not exported: no other application can send these alarms. -->
+        <receiver
+            android:name=".SecurityAlarmReceiver"
+            android:exported="false" />
+
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

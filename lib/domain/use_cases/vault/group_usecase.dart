@@ -101,13 +101,24 @@ class GroupUseCase {
       throw StateError('The root folder cannot be deleted.');
     }
 
-    final recycleBin = vault.kdbxFile.recycleBin;
-    if (_isRecycleBinOrInside(group, recycleBin)) {
-      vault.kdbxFile.deletePermanently(group);
-    } else {
-      vault.kdbxFile.move(group, EntryUseCase.recycleBinOf(vault));
-    }
+    _deleteOrRecycle(vault, group);
     await vaultUseCase.save();
+  }
+
+  void _deleteOrRecycle(OpenVault vault, KdbxGroup group) {
+    if (_isRecycleBinOrInside(group, vault.kdbxFile.recycleBin)) {
+      vault.kdbxFile.deletePermanently(group);
+      return;
+    }
+
+    /* A file coming from another KeePass application may keep its recycle bin in any
+       folder. The folder cannot go into a recycle bin it holds: the recycle bin is
+       taken out of it first, to the root folder */
+    final recycleBin = EntryUseCase.recycleBinOf(vault);
+    if (recycleBin.isInGroup(group)) {
+      vault.kdbxFile.move(recycleBin, vault.rootGroup);
+    }
+    vault.kdbxFile.move(group, recycleBin);
   }
 
   /*===========*/

@@ -38,12 +38,14 @@ class FakeBiometricService extends BiometricService {
 }
 
 /// Biometric key kept in memory, without any prompt. Set [invalidated] to simulate a
-/// Keystore key made unusable by a change of the enrolled biometrics.
+/// Keystore key made unusable by a change of the enrolled biometrics, and
+/// [cancelsPrompt] to simulate a user who does not authenticate.
 class FakeBiometricKeyStore extends BiometricKeyStore {
   FakeBiometricKeyStore() : super(biometricService: FakeBiometricService());
 
   Uint8List? storedKey;
   bool invalidated = false;
+  bool cancelsPrompt = false;
 
   @override
   Future<void> storeKey(Uint8List keyHash, {required String reason}) async {
@@ -53,6 +55,10 @@ class FakeBiometricKeyStore extends BiometricKeyStore {
 
   @override
   Future<Uint8List> readKey({required String reason}) async {
+    if (cancelsPrompt) {
+      throw const BiometricCancelledException();
+    }
+
     final key = storedKey;
     if (key == null || invalidated) {
       throw const BiometricKeyInvalidatedException();

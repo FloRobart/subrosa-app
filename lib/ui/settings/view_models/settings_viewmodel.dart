@@ -39,7 +39,10 @@ class SettingsViewModel {
 
   bool get isWindows => Platform.isWindows;
 
-  Future<void> enableBiometrics() => vaultUseCase.enableBiometricUnlock();
+  /// Throws [InvalidMasterPasswordException] when the password is wrong.
+  Future<void> enableBiometrics(String masterPassword) {
+    return vaultUseCase.enableBiometricUnlock(masterPassword: masterPassword);
+  }
 
   /// Throws [InvalidMasterPasswordException] when the password is wrong.
   Future<void> disableBiometrics(String masterPassword) {
@@ -59,11 +62,22 @@ class SettingsViewModel {
     return vaultUseCase.exportVault(masterPassword: masterPassword);
   }
 
+  /// True when [changeFile] needs the master password: it ends the biometric unlock.
+  Future<bool> changeFileNeedsMasterPassword() {
+    return vaultUseCase.forgettingVaultEndsBiometricUnlock();
+  }
+
   /// Keeps the file on the device and goes back to the welcome screen.
-  Future<void> changeFile() => vaultUseCase.forgetVault(deleteFile: false);
+  /// Throws [InvalidMasterPasswordException] when the password was needed and is wrong.
+  Future<void> changeFile({String? masterPassword}) {
+    return vaultUseCase.forgetVault(masterPassword: masterPassword);
+  }
 
   /// Deletes the file from the device and goes back to the welcome screen.
-  Future<void> deleteVault() => vaultUseCase.forgetVault(deleteFile: true);
+  /// Throws [InvalidMasterPasswordException] when the password is wrong.
+  Future<void> deleteVault(String masterPassword) {
+    return vaultUseCase.deleteVault(masterPassword: masterPassword);
+  }
 
   Future<bool> enableAutofill() => autofillUseCase.enable();
 

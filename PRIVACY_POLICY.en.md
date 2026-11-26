@@ -1,6 +1,6 @@
 # SubRosa privacy policy
 
-*Last updated: 25 November 2026 — version 1.1 of this policy.*
+*Last updated: 26 November 2026 — version 1.1 of this policy.*
 *[Version française](PRIVACY_POLICY.md).*
 
 SubRosa is a free and open source password manager (GPL-3.0 licence), compatible with the KeePass format. This policy describes what the application does with the data it handles. It is short because the application does little: **no data is sold, rented or shared** with anyone, and **your master password never leaves your device**.
@@ -55,23 +55,23 @@ Everything below stays on your device and is sent nowhere, except through the op
 The application connects to no server until you create an account. If you do, two servers are involved, always over HTTPS (a published build refuses to start with an unencrypted address). They are operated by the author of the application (`<hosting location to specify>`):
 
 - **FlorAccess** (authentication server, `<production URL of FlorAccess>`) receives your **email address** to send you a login code, then issues a session token. It is the only personal data transmitted. Source code: <https://github.com/FloRobart/FlorAccess_server>.
-- **SubRosa API** (synchronisation server, `<production URL of SubRosa API>`) receives **your vault wrapped in an envelope encrypted on your device**: before sending, the application adds a second layer of encryption around the KeePass file (AES-256-GCM, key derived from your master password), so that the server sees neither the file, nor its header, nor its exact size (rounded up to 64 KiB). For each vault it stores: your FlorAccess user identifier (a number), the file name (by default `subrosa_keepass_<creation date>.kdbx`), the bytes of the envelope, their size and SHA-256 digest, a version number, the creation, update and deletion dates, and the last 10 versions of the file (to go back after an unfortunate synchronisation). The server **knows neither your master password, nor the encryption key, nor the content of the vault**: it cannot read it, and a leak of its database would only expose encrypted envelopes, at least as hard to break as the file itself. Its access log records each request with at most your user identifier, never your email; your IP address is used to limit the request rate. When the synchronisation is on, the application also asks the server for the version of the vault each time it is opened or brought back to the foreground: the server therefore sees when you use the application, never what you do in it. Source code: <https://github.com/FloRobart/subrosa-api> and <https://github.com/FloRobart/subrosa-database>.
+- **SubRosa API** (synchronisation server, `<production URL of SubRosa API>`) receives **your vault wrapped in an envelope encrypted on your device**: before sending, the application adds a second layer of encryption around the KeePass file (AES-256-GCM, key derived from your master password), so that the server sees neither the file, nor its header, nor its exact size (rounded up to 64 KiB). For each vault it stores: your FlorAccess user identifier (a number), the file name (by default `subrosa_keepass_<creation date>.kdbx`), the bytes of the envelope, their size and SHA-256 digest, a version number, and the creation and update dates. It only keeps the last version sent. The server **knows neither your master password, nor the encryption key, nor the content of the vault**: it cannot read it, and a leak of its database would only expose encrypted envelopes, which only your master password opens: choose a strong one. Its access log records each request with at most your user identifier, never your email; your IP address is used to limit the request rate. When the synchronisation is on, the application also asks the server for the version of the vault each time it is opened or brought back to the foreground: the server therefore sees when you use the application, never what you do in it. Source code: <https://github.com/FloRobart/subrosa-api> and <https://github.com/FloRobart/subrosa-database>.
 
 No other destination: the application calls no other service.
 
 # Retention
 
 - **On the device**: until you delete the vault or uninstall the application. The account session lasts until you log out or the token expires.
-- **On the synchronisation server**: a vault is kept until you delete it. A deleted vault is kept for **30 days** (so that it can be restored), then permanently erased together with its previous versions. It is erased earlier, starting with the one deleted first, if you create a new vault while you already have 20 vaults on the server, the deleted ones included.
+- **On the synchronisation server**: a vault is kept until you delete it. A deleted vault is erased **at once and for good**: the server keeps no copy of it, and it cannot be restored.
 - **On FlorAccess**: your email address is kept as long as your account exists.
 
 # Deleting your data
 
-- **Delete the vault from the server**: in the application, *Settings > Account and synchronisation > Vaults on the server*, menu of the vault, *Delete from the server* (the vault must be unlocked). The file on the device is not touched. The permanent erasure on the server happens 30 days later.
+- **Delete the vault from the server**: in the application, *Settings > Account and synchronisation > Vaults on the server*, menu of the vault, *Delete from the server* (the vault must be unlocked). The file on the device is not touched. The erasure on the server is immediate and permanent.
 - **Log out**: *Settings > Account and synchronisation > Log out*. The session token is removed from the device and the synchronisation stops; the vault stays on the device.
 - **Delete the vault from the device**: *Settings > KeePass file > Delete the vault from this device* (irreversible, export a copy first if needed).
 - **Uninstalling the application** removes everything it kept on the device: the vault, the preferences, the biometric key and the tokens. Since the Android backups are disabled, no copy remains in the cloud.
-- **Delete your account**: in the application, *Settings > Account and synchronisation > Delete my account* (the master password of the open vault is asked). All your vaults are first erased from the synchronisation server, **at once and for good**, previous versions and vaults waiting for their deletion included, then your FlorAccess account is deleted. The vaults of the device are not touched. You can also write to the contact address below.
+- **Delete your account**: in the application, *Settings > Account and synchronisation > Delete my account* (the master password of the open vault is asked). All your vaults are first erased from the synchronisation server, **at once and for good**, then your FlorAccess account is deleted. The vaults of the device are not touched. You can also write to the contact address below.
 
 # Android permissions
 

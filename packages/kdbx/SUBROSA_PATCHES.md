@@ -164,6 +164,18 @@ cannot open the databases created by recent versions of KeePassXC and KeePassDX.
       of a file read with an Int64 are rewritten as a UInt64 at its next save.
     - Tests: `test/kdf_parameters_test.dart`.
 
+13. Moves that cut a group from the root (audit finding DATA-2). Upstream `KdbxDao.move`
+    accepted a destination inside the moved group: the group and the destination then
+    pointed at each other, out of reach of the root group. Everything inside vanished at the
+    next save, and walking the parents of an object never ended.
+    - `lib/src/kdbx_dao.dart`: new `canMove`; `move` throws a `StateError` for a group moved
+      into itself or into a group it holds.
+    - `lib/src/kdbx_group.dart` (`_mergeMovedObject`): a move of the other file that would
+      create such a loop is not applied (two groups moved into each other on two devices).
+      Each file keeps its own move: the content is merged, the two trees stay different
+      until the user moves one of the groups again.
+    - Tests: `test/move_into_own_group_test.dart`.
+
 ## Prebuilt native library used by the tests
 
 `libargon2_ffi_plugin.so`, `argon2_ffi_plugin.dll` and `libargon2_ffi.dylib` come from the

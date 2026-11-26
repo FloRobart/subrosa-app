@@ -18,11 +18,18 @@ mixin _$AutofillRequest {
  String? get appId;/// True only when Android itself identified the application. Otherwise [appId] was
 /// chosen by the application being filled, which can claim to be any other one.
  bool get appIdTrusted;/// Domain of the focused field, when the request comes from a website.
- String? get webDomain;/// True when Android verified that the application owns the domain, or when the
+ String? get webDomain;/// Scheme of the page of the focused field, `http` or `https`, when the browser
+/// tells it. A password filled in an `http` page travels in clear on the network.
+ String? get webScheme;/// True when Android verified that the application owns the domain, or when the
 /// application is one of the browsers known by the plugin (by its package name).
 /// The only reason to believe [webDomain]: any application able to open a web link
 /// counts as a "browser" for Android, and can claim any website.
- bool get webDomainVerified; bool get isWebOrigin;/* Values typed by the user, present only for a save request */
+ bool get webDomainVerified; bool get isWebOrigin;/// True when the plugin lists the application as a browser, by its package name or
+/// because it opens any web link.
+ bool get appIsBrowser;/// True when the application has the name of a browser but a signature that SubRosa
+/// does not know and that the user never trusted: [webDomain] is not believed, and
+/// the user may choose to trust this browser.
+ bool get isUnrecognisedBrowser;/* Values typed by the user, present only for a save request */
  String? get saveUsername; String? get savePassword;
 /// Create a copy of AutofillRequest
 /// with the given fields replaced by the non-null parameter values.
@@ -34,16 +41,16 @@ $AutofillRequestCopyWith<AutofillRequest> get copyWith => _$AutofillRequestCopyW
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AutofillRequest&&(identical(other.appId, appId) || other.appId == appId)&&(identical(other.appIdTrusted, appIdTrusted) || other.appIdTrusted == appIdTrusted)&&(identical(other.webDomain, webDomain) || other.webDomain == webDomain)&&(identical(other.webDomainVerified, webDomainVerified) || other.webDomainVerified == webDomainVerified)&&(identical(other.isWebOrigin, isWebOrigin) || other.isWebOrigin == isWebOrigin)&&(identical(other.saveUsername, saveUsername) || other.saveUsername == saveUsername)&&(identical(other.savePassword, savePassword) || other.savePassword == savePassword));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AutofillRequest&&(identical(other.appId, appId) || other.appId == appId)&&(identical(other.appIdTrusted, appIdTrusted) || other.appIdTrusted == appIdTrusted)&&(identical(other.webDomain, webDomain) || other.webDomain == webDomain)&&(identical(other.webScheme, webScheme) || other.webScheme == webScheme)&&(identical(other.webDomainVerified, webDomainVerified) || other.webDomainVerified == webDomainVerified)&&(identical(other.isWebOrigin, isWebOrigin) || other.isWebOrigin == isWebOrigin)&&(identical(other.appIsBrowser, appIsBrowser) || other.appIsBrowser == appIsBrowser)&&(identical(other.isUnrecognisedBrowser, isUnrecognisedBrowser) || other.isUnrecognisedBrowser == isUnrecognisedBrowser)&&(identical(other.saveUsername, saveUsername) || other.saveUsername == saveUsername)&&(identical(other.savePassword, savePassword) || other.savePassword == savePassword));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,appId,appIdTrusted,webDomain,webDomainVerified,isWebOrigin,saveUsername,savePassword);
+int get hashCode => Object.hash(runtimeType,appId,appIdTrusted,webDomain,webScheme,webDomainVerified,isWebOrigin,appIsBrowser,isUnrecognisedBrowser,saveUsername,savePassword);
 
 @override
 String toString() {
-  return 'AutofillRequest(appId: $appId, appIdTrusted: $appIdTrusted, webDomain: $webDomain, webDomainVerified: $webDomainVerified, isWebOrigin: $isWebOrigin, saveUsername: $saveUsername, savePassword: $savePassword)';
+  return 'AutofillRequest(appId: $appId, appIdTrusted: $appIdTrusted, webDomain: $webDomain, webScheme: $webScheme, webDomainVerified: $webDomainVerified, isWebOrigin: $isWebOrigin, appIsBrowser: $appIsBrowser, isUnrecognisedBrowser: $isUnrecognisedBrowser, saveUsername: $saveUsername, savePassword: $savePassword)';
 }
 
 
@@ -54,7 +61,7 @@ abstract mixin class $AutofillRequestCopyWith<$Res>  {
   factory $AutofillRequestCopyWith(AutofillRequest value, $Res Function(AutofillRequest) _then) = _$AutofillRequestCopyWithImpl;
 @useResult
 $Res call({
- String? appId, bool appIdTrusted, String? webDomain, bool webDomainVerified, bool isWebOrigin, String? saveUsername, String? savePassword
+ String? appId, bool appIdTrusted, String? webDomain, String? webScheme, bool webDomainVerified, bool isWebOrigin, bool appIsBrowser, bool isUnrecognisedBrowser, String? saveUsername, String? savePassword
 });
 
 
@@ -71,13 +78,16 @@ class _$AutofillRequestCopyWithImpl<$Res>
 
 /// Create a copy of AutofillRequest
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? appId = freezed,Object? appIdTrusted = null,Object? webDomain = freezed,Object? webDomainVerified = null,Object? isWebOrigin = null,Object? saveUsername = freezed,Object? savePassword = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? appId = freezed,Object? appIdTrusted = null,Object? webDomain = freezed,Object? webScheme = freezed,Object? webDomainVerified = null,Object? isWebOrigin = null,Object? appIsBrowser = null,Object? isUnrecognisedBrowser = null,Object? saveUsername = freezed,Object? savePassword = freezed,}) {
   return _then(_self.copyWith(
 appId: freezed == appId ? _self.appId : appId // ignore: cast_nullable_to_non_nullable
 as String?,appIdTrusted: null == appIdTrusted ? _self.appIdTrusted : appIdTrusted // ignore: cast_nullable_to_non_nullable
 as bool,webDomain: freezed == webDomain ? _self.webDomain : webDomain // ignore: cast_nullable_to_non_nullable
+as String?,webScheme: freezed == webScheme ? _self.webScheme : webScheme // ignore: cast_nullable_to_non_nullable
 as String?,webDomainVerified: null == webDomainVerified ? _self.webDomainVerified : webDomainVerified // ignore: cast_nullable_to_non_nullable
 as bool,isWebOrigin: null == isWebOrigin ? _self.isWebOrigin : isWebOrigin // ignore: cast_nullable_to_non_nullable
+as bool,appIsBrowser: null == appIsBrowser ? _self.appIsBrowser : appIsBrowser // ignore: cast_nullable_to_non_nullable
+as bool,isUnrecognisedBrowser: null == isUnrecognisedBrowser ? _self.isUnrecognisedBrowser : isUnrecognisedBrowser // ignore: cast_nullable_to_non_nullable
 as bool,saveUsername: freezed == saveUsername ? _self.saveUsername : saveUsername // ignore: cast_nullable_to_non_nullable
 as String?,savePassword: freezed == savePassword ? _self.savePassword : savePassword // ignore: cast_nullable_to_non_nullable
 as String?,
@@ -165,10 +175,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? appId,  bool appIdTrusted,  String? webDomain,  bool webDomainVerified,  bool isWebOrigin,  String? saveUsername,  String? savePassword)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? appId,  bool appIdTrusted,  String? webDomain,  String? webScheme,  bool webDomainVerified,  bool isWebOrigin,  bool appIsBrowser,  bool isUnrecognisedBrowser,  String? saveUsername,  String? savePassword)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AutofillRequest() when $default != null:
-return $default(_that.appId,_that.appIdTrusted,_that.webDomain,_that.webDomainVerified,_that.isWebOrigin,_that.saveUsername,_that.savePassword);case _:
+return $default(_that.appId,_that.appIdTrusted,_that.webDomain,_that.webScheme,_that.webDomainVerified,_that.isWebOrigin,_that.appIsBrowser,_that.isUnrecognisedBrowser,_that.saveUsername,_that.savePassword);case _:
   return orElse();
 
 }
@@ -186,10 +196,10 @@ return $default(_that.appId,_that.appIdTrusted,_that.webDomain,_that.webDomainVe
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? appId,  bool appIdTrusted,  String? webDomain,  bool webDomainVerified,  bool isWebOrigin,  String? saveUsername,  String? savePassword)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? appId,  bool appIdTrusted,  String? webDomain,  String? webScheme,  bool webDomainVerified,  bool isWebOrigin,  bool appIsBrowser,  bool isUnrecognisedBrowser,  String? saveUsername,  String? savePassword)  $default,) {final _that = this;
 switch (_that) {
 case _AutofillRequest():
-return $default(_that.appId,_that.appIdTrusted,_that.webDomain,_that.webDomainVerified,_that.isWebOrigin,_that.saveUsername,_that.savePassword);case _:
+return $default(_that.appId,_that.appIdTrusted,_that.webDomain,_that.webScheme,_that.webDomainVerified,_that.isWebOrigin,_that.appIsBrowser,_that.isUnrecognisedBrowser,_that.saveUsername,_that.savePassword);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -206,10 +216,10 @@ return $default(_that.appId,_that.appIdTrusted,_that.webDomain,_that.webDomainVe
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? appId,  bool appIdTrusted,  String? webDomain,  bool webDomainVerified,  bool isWebOrigin,  String? saveUsername,  String? savePassword)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? appId,  bool appIdTrusted,  String? webDomain,  String? webScheme,  bool webDomainVerified,  bool isWebOrigin,  bool appIsBrowser,  bool isUnrecognisedBrowser,  String? saveUsername,  String? savePassword)?  $default,) {final _that = this;
 switch (_that) {
 case _AutofillRequest() when $default != null:
-return $default(_that.appId,_that.appIdTrusted,_that.webDomain,_that.webDomainVerified,_that.isWebOrigin,_that.saveUsername,_that.savePassword);case _:
+return $default(_that.appId,_that.appIdTrusted,_that.webDomain,_that.webScheme,_that.webDomainVerified,_that.isWebOrigin,_that.appIsBrowser,_that.isUnrecognisedBrowser,_that.saveUsername,_that.savePassword);case _:
   return null;
 
 }
@@ -221,7 +231,7 @@ return $default(_that.appId,_that.appIdTrusted,_that.webDomain,_that.webDomainVe
 
 
 class _AutofillRequest implements AutofillRequest {
-  const _AutofillRequest({this.appId, required this.appIdTrusted, this.webDomain, required this.webDomainVerified, required this.isWebOrigin, this.saveUsername, this.savePassword});
+  const _AutofillRequest({this.appId, required this.appIdTrusted, this.webDomain, this.webScheme, required this.webDomainVerified, required this.isWebOrigin, this.appIsBrowser = false, this.isUnrecognisedBrowser = false, this.saveUsername, this.savePassword});
   
 
 /// Package name of the application being filled, when known.
@@ -231,12 +241,22 @@ class _AutofillRequest implements AutofillRequest {
 @override final  bool appIdTrusted;
 /// Domain of the focused field, when the request comes from a website.
 @override final  String? webDomain;
+/// Scheme of the page of the focused field, `http` or `https`, when the browser
+/// tells it. A password filled in an `http` page travels in clear on the network.
+@override final  String? webScheme;
 /// True when Android verified that the application owns the domain, or when the
 /// application is one of the browsers known by the plugin (by its package name).
 /// The only reason to believe [webDomain]: any application able to open a web link
 /// counts as a "browser" for Android, and can claim any website.
 @override final  bool webDomainVerified;
 @override final  bool isWebOrigin;
+/// True when the plugin lists the application as a browser, by its package name or
+/// because it opens any web link.
+@override@JsonKey() final  bool appIsBrowser;
+/// True when the application has the name of a browser but a signature that SubRosa
+/// does not know and that the user never trusted: [webDomain] is not believed, and
+/// the user may choose to trust this browser.
+@override@JsonKey() final  bool isUnrecognisedBrowser;
 /* Values typed by the user, present only for a save request */
 @override final  String? saveUsername;
 @override final  String? savePassword;
@@ -251,16 +271,16 @@ _$AutofillRequestCopyWith<_AutofillRequest> get copyWith => __$AutofillRequestCo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _AutofillRequest&&(identical(other.appId, appId) || other.appId == appId)&&(identical(other.appIdTrusted, appIdTrusted) || other.appIdTrusted == appIdTrusted)&&(identical(other.webDomain, webDomain) || other.webDomain == webDomain)&&(identical(other.webDomainVerified, webDomainVerified) || other.webDomainVerified == webDomainVerified)&&(identical(other.isWebOrigin, isWebOrigin) || other.isWebOrigin == isWebOrigin)&&(identical(other.saveUsername, saveUsername) || other.saveUsername == saveUsername)&&(identical(other.savePassword, savePassword) || other.savePassword == savePassword));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _AutofillRequest&&(identical(other.appId, appId) || other.appId == appId)&&(identical(other.appIdTrusted, appIdTrusted) || other.appIdTrusted == appIdTrusted)&&(identical(other.webDomain, webDomain) || other.webDomain == webDomain)&&(identical(other.webScheme, webScheme) || other.webScheme == webScheme)&&(identical(other.webDomainVerified, webDomainVerified) || other.webDomainVerified == webDomainVerified)&&(identical(other.isWebOrigin, isWebOrigin) || other.isWebOrigin == isWebOrigin)&&(identical(other.appIsBrowser, appIsBrowser) || other.appIsBrowser == appIsBrowser)&&(identical(other.isUnrecognisedBrowser, isUnrecognisedBrowser) || other.isUnrecognisedBrowser == isUnrecognisedBrowser)&&(identical(other.saveUsername, saveUsername) || other.saveUsername == saveUsername)&&(identical(other.savePassword, savePassword) || other.savePassword == savePassword));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,appId,appIdTrusted,webDomain,webDomainVerified,isWebOrigin,saveUsername,savePassword);
+int get hashCode => Object.hash(runtimeType,appId,appIdTrusted,webDomain,webScheme,webDomainVerified,isWebOrigin,appIsBrowser,isUnrecognisedBrowser,saveUsername,savePassword);
 
 @override
 String toString() {
-  return 'AutofillRequest(appId: $appId, appIdTrusted: $appIdTrusted, webDomain: $webDomain, webDomainVerified: $webDomainVerified, isWebOrigin: $isWebOrigin, saveUsername: $saveUsername, savePassword: $savePassword)';
+  return 'AutofillRequest(appId: $appId, appIdTrusted: $appIdTrusted, webDomain: $webDomain, webScheme: $webScheme, webDomainVerified: $webDomainVerified, isWebOrigin: $isWebOrigin, appIsBrowser: $appIsBrowser, isUnrecognisedBrowser: $isUnrecognisedBrowser, saveUsername: $saveUsername, savePassword: $savePassword)';
 }
 
 
@@ -271,7 +291,7 @@ abstract mixin class _$AutofillRequestCopyWith<$Res> implements $AutofillRequest
   factory _$AutofillRequestCopyWith(_AutofillRequest value, $Res Function(_AutofillRequest) _then) = __$AutofillRequestCopyWithImpl;
 @override @useResult
 $Res call({
- String? appId, bool appIdTrusted, String? webDomain, bool webDomainVerified, bool isWebOrigin, String? saveUsername, String? savePassword
+ String? appId, bool appIdTrusted, String? webDomain, String? webScheme, bool webDomainVerified, bool isWebOrigin, bool appIsBrowser, bool isUnrecognisedBrowser, String? saveUsername, String? savePassword
 });
 
 
@@ -288,13 +308,16 @@ class __$AutofillRequestCopyWithImpl<$Res>
 
 /// Create a copy of AutofillRequest
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? appId = freezed,Object? appIdTrusted = null,Object? webDomain = freezed,Object? webDomainVerified = null,Object? isWebOrigin = null,Object? saveUsername = freezed,Object? savePassword = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? appId = freezed,Object? appIdTrusted = null,Object? webDomain = freezed,Object? webScheme = freezed,Object? webDomainVerified = null,Object? isWebOrigin = null,Object? appIsBrowser = null,Object? isUnrecognisedBrowser = null,Object? saveUsername = freezed,Object? savePassword = freezed,}) {
   return _then(_AutofillRequest(
 appId: freezed == appId ? _self.appId : appId // ignore: cast_nullable_to_non_nullable
 as String?,appIdTrusted: null == appIdTrusted ? _self.appIdTrusted : appIdTrusted // ignore: cast_nullable_to_non_nullable
 as bool,webDomain: freezed == webDomain ? _self.webDomain : webDomain // ignore: cast_nullable_to_non_nullable
+as String?,webScheme: freezed == webScheme ? _self.webScheme : webScheme // ignore: cast_nullable_to_non_nullable
 as String?,webDomainVerified: null == webDomainVerified ? _self.webDomainVerified : webDomainVerified // ignore: cast_nullable_to_non_nullable
 as bool,isWebOrigin: null == isWebOrigin ? _self.isWebOrigin : isWebOrigin // ignore: cast_nullable_to_non_nullable
+as bool,appIsBrowser: null == appIsBrowser ? _self.appIsBrowser : appIsBrowser // ignore: cast_nullable_to_non_nullable
+as bool,isUnrecognisedBrowser: null == isUnrecognisedBrowser ? _self.isUnrecognisedBrowser : isUnrecognisedBrowser // ignore: cast_nullable_to_non_nullable
 as bool,saveUsername: freezed == saveUsername ? _self.saveUsername : saveUsername // ignore: cast_nullable_to_non_nullable
 as String?,savePassword: freezed == savePassword ? _self.savePassword : savePassword // ignore: cast_nullable_to_non_nullable
 as String?,

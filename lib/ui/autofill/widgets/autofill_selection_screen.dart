@@ -11,6 +11,7 @@ import 'package:subrosa_app/domain/use_cases/vault/entry_usecase.dart';
 import 'package:subrosa_app/ui/autofill/view_models/autofill_viewmodel.dart';
 import 'package:subrosa_app/ui/autofill/widgets/autofill_save_form.dart';
 import 'package:subrosa_app/ui/autofill/widgets/unverified_origin_warning.dart';
+import 'package:subrosa_app/ui/core/ui/widgets/app_dialogs.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/base_app.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/empty_state.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/loading_widget.dart';
@@ -56,12 +57,56 @@ class _AutofillSelectionScreenState extends ConsumerState<AutofillSelectionScree
   }
 
   /// Fills the form: the plugin finishes the window, the vault is locked all the same.
-  Future<void> _fill(EntrySummary entry) async {
-    await ref.read(autofillUseCaseProvider).fillWith(entry);
+  /// A password saved for an encrypted site is not sent to an unencrypted page without
+  /// the user confirming it.
+  Future<void> _fill(AutofillRequest request, EntrySummary entry) async {
+    final useCase = ref.read(autofillUseCaseProvider);
+    if (useCase.sendsPasswordInClear(request, entry) && !await _confirmFillInClear(request)) {
+      return;
+    }
+
+    await useCase.fillWith(entry);
     if (!mounted) {
       return;
     }
     await closeAutofillWindow(ref);
+  }
+
+  Future<bool> _confirmFillInClear(AutofillRequest request) {
+    return showConfirmationDialog(
+      context,
+      title: 'Page non chiffrée',
+      message: 'La page de ${request.webDomain} est ouverte en http, sans chiffrement : le '
+          'mot de passe y serait envoyé en clair, lisible par quiconque écoute le réseau '
+          '(Wi-Fi public, par exemple). Ce compte a été enregistré pour le site chiffré '
+          '(https). Vérifiez l\'adresse dans le navigateur avant de continuer.',
+      confirmLabel: 'Remplir quand même',
+      isDestructive: true,
+    );
+  }
+
+  /// Shows every account of the vault instead of the ones of the website or of the
+  /// application. When none of them matches, or when the origin could not be verified,
+  /// the user is warned first: an application or a website imitating another one is
+  /// precisely the one that matches nothing, and the account picked there is stolen.
+  Future<void> _setShowAllEntries(bool showAll, {required bool needsWarning}) async {
+    if (showAll && needsWarning && !await _confirmShowAllEntries()) {
+      return;
+    }
+    if (mounted) {
+      setState(() => _showAllEntries = showAll);
+    }
+  }
+
+  Future<bool> _confirmShowAllEntries() {
+    return showConfirmationDialog(
+      context,
+      title: 'Afficher tous les comptes ?',
+      message: 'SubRosa ne propose d\'office que les comptes enregistrés pour ce site ou '
+          'cette application. Avant d\'en choisir un autre, vérifiez que vous êtes bien '
+          'là où vous pensez être : un compte rempli dans une imitation est un compte volé.',
+      confirmLabel: 'Afficher',
+    );
   }
 
   /// Declines to fill: Android gets its answer, then the window closes.
@@ -150,18 +195,20 @@ class _AutofillSelectionScreenState extends ConsumerState<AutofillSelectionScree
     );
   }
 
-  /// The accounts of the website or of the application. When the website announced by
-  /// an application could not be verified, only the accounts of the application itself
-  /// are proposed, and the other accounts stay behind an explicit switch.
+  /// The accounts of the website or of the application, and only them: the other
+  /// accounts stay behind an explicit switch, even when none matches. When the website
+  /// announced by an application could not be verified, only the accounts of the
+  /// application itself are proposed.
   Widget _buildSelection(BuildContext context, AutofillRequest request) {
     final theme = Theme.of(context);
     final useCase = ref.read(autofillUseCaseProvider);
     final matches = useCase.findMatches(request);
     final allEntries = ref.read(entryUseCaseProvider).getAllEntries();
     final unverifiedWebDomain = useCase.unverifiedWebDomain(request);
+    final unrecognisedBrowser = useCase.unrecognisedBrowser(request);
     final isOriginTrusted = unverifiedWebDomain == null;
-    final showEverything = _showAllEntries || (matches.isEmpty && isOriginTrusted);
-    final shownEntries = _filter(showEverything ? allEntries : matches);
+    final needsWarningToShowAll = matches.isEmpty || !isOriginTrusted;
+    final shownEntries = _filter(_showAllEntries ? allEntries : matches);
 
     return BaseApp(
       title: 'Choisir un compte',
@@ -178,7 +225,12 @@ class _AutofillSelectionScreenState extends ConsumerState<AutofillSelectionScree
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text('Pour : ${useCase.originLabel(request)}', style: theme.textTheme.titleSmall),
-                if (unverifiedWebDomain != null)
+                if (unrecognisedBrowser != null)
+                  UnrecognisedBrowserWarning(
+                    browserPackage: unrecognisedBrowser,
+                    onTrust: () => trustBrowserOf(context, ref, request, unrecognisedBrowser),
+                  ),
+                if (unverifiedWebDomain != null && unrecognisedBrowser == null)
                   UnverifiedOriginWarning(claimedWebDomain: unverifiedWebDomain),
                 const SizedBox(height: 8),
                 TextField(
@@ -189,13 +241,12 @@ class _AutofillSelectionScreenState extends ConsumerState<AutofillSelectionScree
                     isDense: true,
                   ),
                 ),
-                if (matches.isNotEmpty || !isOriginTrusted)
-                  SwitchListTile.adaptive(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Afficher tous les comptes'),
-                    value: _showAllEntries,
-                    onChanged: (value) => setState(() => _showAllEntries = value),
-                  ),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Afficher tous les comptes'),
+                  value: _showAllEntries,
+                  onChanged: (value) => _setShowAllEntries(value, needsWarning: needsWarningToShowAll),
+                ),
               ],
             ),
           ),
@@ -203,9 +254,9 @@ class _AutofillSelectionScreenState extends ConsumerState<AutofillSelectionScree
             child: shownEntries.isEmpty
                 ? EmptyState(
                     icon: Icons.search_off,
-                    title: isOriginTrusted
+                    title: _showAllEntries
                         ? 'Aucun compte trouvé'
-                        : 'Aucun compte lié à cette application',
+                        : 'Aucun compte enregistré pour ${useCase.originLabel(request)}',
                   )
                 : ListView.separated(
                     padding: const EdgeInsets.all(12),
@@ -215,8 +266,8 @@ class _AutofillSelectionScreenState extends ConsumerState<AutofillSelectionScree
                       final entry = shownEntries[index];
                       return EntryCard(
                         entry: entry,
-                        onTap: () => _fill(entry),
-                        onCopyPassword: () => _fill(entry),
+                        onTap: () => _fill(request, entry),
+                        onCopyPassword: () => _fill(request, entry),
                       );
                     },
                   ),

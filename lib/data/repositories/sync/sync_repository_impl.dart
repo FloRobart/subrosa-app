@@ -140,8 +140,12 @@ class SyncRepositoryImpl implements SyncRepository {
         return const SyncNotLoggedInException();
       case 404:
         return const SyncRemoteVaultNotFoundException();
+      case 408:
+        return const SyncUploadTooSlowException();
       case 413:
         return const SyncLocalFileTooLargeException();
+      case 507:
+        return const SyncAccountStorageFullException();
       case 429:
       case 503:
         /* Rate limit, too many uploads in progress or authentication server down */

@@ -41,6 +41,16 @@ class _AutofillSaveFormState extends ConsumerState<AutofillSaveForm> {
     _groupUuid = _groupPaths.first.group.uuid;
   }
 
+  /// The request is read again once the user trusted its browser: the website is now
+  /// believed, and names the account when the user typed no name yet.
+  @override
+  void didUpdateWidget(AutofillSaveForm oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_titleController.text.isEmpty) {
+      _titleController.text = ref.read(autofillUseCaseProvider).suggestedTitle(widget.request);
+    }
+  }
+
   @override
   void dispose() {
     _titleController.dispose();
@@ -49,8 +59,8 @@ class _AutofillSaveFormState extends ConsumerState<AutofillSaveForm> {
     super.dispose();
   }
 
-  /// Saves the account, then locks the vault and closes the window: the plugin only
-  /// sends it to the background once the save is complete.
+  /// Saves the account, sends it to the server, then locks the vault and closes the
+  /// window: the plugin only sends it to the background once the save is complete.
   Future<void> _save() async {
     final formState = _formKey.currentState;
     if (formState == null || !formState.validate()) {
@@ -59,6 +69,9 @@ class _AutofillSaveFormState extends ConsumerState<AutofillSaveForm> {
 
     setState(() => _isSubmitting = true);
     final saved = await _saveCredentials();
+    if (saved) {
+      await sendSavedAccount(ref);
+    }
     if (!mounted) {
       return;
     }
@@ -97,6 +110,7 @@ class _AutofillSaveFormState extends ConsumerState<AutofillSaveForm> {
     final theme = Theme.of(context);
     final useCase = ref.read(autofillUseCaseProvider);
     final unverifiedWebDomain = useCase.unverifiedWebDomain(widget.request);
+    final unrecognisedBrowser = useCase.unrecognisedBrowser(widget.request);
 
     return BaseApp(
       title: 'Enregistrer ce compte ?',
@@ -116,7 +130,12 @@ class _AutofillSaveFormState extends ConsumerState<AutofillSaveForm> {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-            if (unverifiedWebDomain != null)
+            if (unrecognisedBrowser != null)
+              UnrecognisedBrowserWarning(
+                browserPackage: unrecognisedBrowser,
+                onTrust: () => trustBrowserOf(context, ref, widget.request, unrecognisedBrowser),
+              ),
+            if (unverifiedWebDomain != null && unrecognisedBrowser == null)
               UnverifiedOriginWarning(claimedWebDomain: unverifiedWebDomain),
             const SizedBox(height: 16),
             LabelField(

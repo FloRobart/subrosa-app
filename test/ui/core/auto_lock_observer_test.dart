@@ -93,6 +93,39 @@ void main() {
     expect(statusOf(container), VaultStatus.unlocked);
   });
 
+  group('Alarm of Android', () {
+    /// Android delivers the alarm of the background lock: the delay elapsed while the
+    /// process was frozen, so the timer of Dart never fired.
+    Future<void> fireBackgroundLockAlarm(WidgetTester tester) async {
+      const codec = StandardMethodCodec();
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'fr.subrosa.app/platform',
+        codec.encodeMethodCall(const MethodCall('lockAfterBackgroundDelay')),
+        (_) {},
+      );
+      await tester.pump();
+    }
+
+    testWidgets('locks the vault left in the background, without waiting for the timer', (tester) async {
+      final container = await pumpUnlockedApp(tester);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+
+      await fireBackgroundLockAlarm(tester);
+
+      expect(statusOf(container), VaultStatus.locked);
+    });
+
+    testWidgets('does nothing once the user is back in the application', (tester) async {
+      final container = await pumpUnlockedApp(tester);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+
+      await fireBackgroundLockAlarm(tester);
+
+      expect(statusOf(container), VaultStatus.unlocked);
+    });
+  });
+
   group('Inactivity', () {
     const inactivity = Duration(seconds: Constantes.defaultLockAfterInactivitySeconds);
     const almostTheDelay = Duration(seconds: Constantes.defaultLockAfterInactivitySeconds - 10);

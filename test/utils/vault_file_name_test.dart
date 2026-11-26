@@ -77,6 +77,17 @@ void main() {
       expect(sanitizeVaultFileName('a\uD800b.kdbx', now: now), 'a_b.kdbx');
     });
 
+    test('drops the characters that draw nothing, which the server refuses', () {
+      /* A Hangul filler, a variation selector and a combining grapheme joiner are letters
+         or accents for Unicode: the allow list alone would keep them */
+      expect(sanitizeVaultFileName('Mon\u3164coffre\uFE0F.kdbx'), 'Moncoffre.kdbx');
+      expect(sanitizeVaultFileName('a\u034Fb.kdbx'), 'ab.kdbx');
+
+      /* A name made of them only has nothing left: it gets a default name */
+      final now = DateTime(2026, 11, 26, 10, 30);
+      expect(sanitizeVaultFileName('\u3164\uFFA0.kdbx', now: now), buildDefaultVaultFileName(now));
+    });
+
     test('never starts with a lone accent nor ends with a dot or a space', () {
       expect(sanitizeVaultFileName('\u0301coffre.kdbx', now: now), 'coffre.kdbx');
       expect(sanitizeVaultFileName('coffre. .kdbx', now: now), 'coffre.kdbx');

@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:subrosa_app/config/constantes.dart';
 import 'package:subrosa_app/domain/use_cases/vault/vault_usecase.dart';
+import 'package:subrosa_app/utils/master_password_validator.dart';
 
 /// Provides an instance of [CreateVaultViewModel].
 final createVaultViewModelProvider = Provider<CreateVaultViewModel>((ref) {
@@ -14,13 +14,7 @@ class CreateVaultViewModel {
   final VaultUseCase vaultUseCase;
 
   /// Error shown under the password field, null when the password is acceptable.
-  String? validatePassword(String? password) {
-    if (password == null || password.length < Constantes.minMasterPasswordLength) {
-      return 'Au moins ${Constantes.minMasterPasswordLength} caractères';
-    }
-
-    return null;
-  }
+  String? validatePassword(String? password) => validateNewMasterPassword(password);
 
   String? validateConfirmation(String password, String? confirmation) {
     if (confirmation != password) {

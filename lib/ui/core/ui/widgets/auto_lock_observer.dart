@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:subrosa_app/config/constantes.dart';
+import 'package:subrosa_app/data/services/security/platform_channel_service.dart';
 import 'package:subrosa_app/data/services/vault/vault_session_manager.dart';
 import 'package:subrosa_app/domain/models/vault/vault_session.dart';
 import 'package:subrosa_app/domain/use_cases/vault/vault_usecase.dart';
@@ -12,9 +13,10 @@ import 'package:subrosa_app/ui/core/settings/app_settings_controller.dart';
 
 /// Locks the vault when the application stays in the background or without any
 /// interaction longer than the delays chosen in the settings. The background lock runs
-/// on a timer while the process lives, so that the decrypted vault does not stay in
-/// memory for hours; when the system froze the process, the elapsed time is checked
-/// again at the return to the foreground.
+/// on a timer while the process runs, so that the decrypted vault does not stay in
+/// memory for hours. Android freezes a process a few seconds after it left the screen:
+/// the timer then stops, so an alarm of Android doubles it, wakes the process and locks
+/// the vault. The elapsed time is checked again at the return to the foreground.
 ///
 /// An interaction is a touch or a click, a scroll, a key of a physical keyboard, or a
 /// change in a form (the soft keyboard of a phone touches nothing of the application).
@@ -34,12 +36,15 @@ class _AutoLockObserverState extends ConsumerState<AutoLockObserver>
   DateTime? _backgroundSince;
   Timer? _backgroundTimer;
   Timer? _inactivityTimer;
+  late final PlatformChannelService _platform;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(_onKeyEvent);
+    _platform = ref.read(platformChannelServiceProvider);
+    _platform.setBackgroundLockHandler(_lockAfterBackgroundAlarm);
     _restartInactivityTimer();
   }
 
@@ -47,6 +52,7 @@ class _AutoLockObserverState extends ConsumerState<AutoLockObserver>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     HardwareKeyboard.instance.removeHandler(_onKeyEvent);
+    _platform.setBackgroundLockHandler(null);
     _inactivityTimer?.cancel();
     _backgroundTimer?.cancel();
     super.dispose();
@@ -111,11 +117,23 @@ class _AutoLockObserverState extends ConsumerState<AutoLockObserver>
     }
 
     _backgroundTimer = Timer(Duration(seconds: delay), _lock);
+    unawaited(_platform.scheduleBackgroundLock(Duration(seconds: delay)));
+  }
+
+  /// The alarm of Android fired: the delay elapsed while the timer could not run. Back
+  /// in the foreground, the user is there and the alarm is outdated.
+  Future<void> _lockAfterBackgroundAlarm() async {
+    if (_backgroundSince == null || !_isUnlocked) {
+      return;
+    }
+
+    await ref.read(vaultUseCaseProvider).lock();
   }
 
   void _onForeground() {
     _backgroundTimer?.cancel();
     _backgroundTimer = null;
+    unawaited(_platform.cancelBackgroundLock());
     final since = _backgroundSince;
     _backgroundSince = null;
     _restartInactivityTimer();

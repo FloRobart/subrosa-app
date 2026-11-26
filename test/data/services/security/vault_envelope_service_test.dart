@@ -24,9 +24,9 @@ void main() {
   group('VaultEnvelopeService', () {
     test('seals a file that only the same credentials open', () async {
       final key = await service.deriveKey(KdbxService.buildCredentials(password));
-      final envelope = service.seal(vaultBytes, key);
+      final envelope = service.seal(vaultBytes, key, vaultVersion: 1);
 
-      expect(service.open(envelope, key), vaultBytes);
+      expect(service.open(envelope, key).vaultBytes, vaultBytes);
 
       final otherKey = await service.deriveKey(
         KdbxService.buildCredentials('another password'),
@@ -37,7 +37,7 @@ void main() {
 
     test('hides the file, its header and its exact size from the server', () async {
       final key = await service.deriveKey(KdbxService.buildCredentials(password));
-      final envelope = service.seal(vaultBytes, key);
+      final envelope = service.seal(vaultBytes, key, vaultVersion: 1);
 
       expect(service.isEnvelope(envelope), isTrue);
       expect(service.isEnvelope(vaultBytes), isFalse);
@@ -53,26 +53,26 @@ void main() {
       /* One padding block for a small file: the server only learns a size bucket */
       final overhead = VaultEnvelopeService.headerLength + Constantes.envelopeTagLength;
       expect(envelope.length, Constantes.envelopePaddingBlockBytes + overhead);
-      final bigger = service.seal(Uint8List(Constantes.envelopePaddingBlockBytes), key);
+      final bigger = service.seal(Uint8List(Constantes.envelopePaddingBlockBytes), key, vaultVersion: 1);
       expect(bigger.length, 2 * Constantes.envelopePaddingBlockBytes + overhead);
     });
 
     test('never produces the same envelope twice', () async {
       final key = await service.deriveKey(KdbxService.buildCredentials(password));
 
-      final first = service.seal(vaultBytes, key);
-      final second = service.seal(vaultBytes, key);
+      final first = service.seal(vaultBytes, key, vaultVersion: 1);
+      final second = service.seal(vaultBytes, key, vaultVersion: 1);
 
       expect(first, isNot(second));
-      expect(service.open(first, key), service.open(second, key));
+      expect(service.open(first, key).vaultBytes, service.open(second, key).vaultBytes);
     });
 
     test('refuses an altered envelope and bytes that are not an envelope', () async {
       final key = await service.deriveKey(KdbxService.buildCredentials(password));
-      final envelope = service.seal(vaultBytes, key);
+      final envelope = service.seal(vaultBytes, key, vaultVersion: 1);
 
-      /* The version byte is part of the authenticated header */
-      final alteredHeader = Uint8List.fromList(envelope)..[4] = 1;
+      /* The salt is part of the authenticated header */
+      final alteredHeader = Uint8List.fromList(envelope);
       alteredHeader[6] ^= 0x01;
       expect(() => service.open(alteredHeader, key), throwsA(isA<VaultEnvelopeKeyException>()));
 
@@ -84,6 +84,27 @@ void main() {
       expect(() => service.saltOf(Uint8List(3)), throwsA(isA<VaultEnvelopeFormatException>()));
       final truncated = envelope.sublist(0, VaultEnvelopeService.headerLength + 5);
       expect(() => service.open(truncated, key), throwsA(isA<VaultEnvelopeFormatException>()));
+    });
+
+    test('seals the version of the remote vault with the file', () async {
+      final key = await service.deriveKey(KdbxService.buildCredentials(password));
+
+      final envelope = service.seal(vaultBytes, key, vaultVersion: 12);
+
+      expect(service.open(envelope, key).vaultVersion, 12);
+      expect(() => service.seal(vaultBytes, key, vaultVersion: 0), throwsArgumentError);
+    });
+
+    test('refuses an envelope of another version of the format', () async {
+      final key = await service.deriveKey(KdbxService.buildCredentials(password));
+      final envelope = service.seal(vaultBytes, key, vaultVersion: 1);
+
+      /* Version 1 sealed no version of the remote vault: it is not read anymore */
+      final previousFormat = Uint8List.fromList(envelope)..[4] = 1;
+      final nextFormat = Uint8List.fromList(envelope)..[4] = Constantes.envelopeVersion + 1;
+
+      expect(() => service.open(previousFormat, key), throwsA(isA<VaultEnvelopeVersionException>()));
+      expect(() => service.saltOf(nextFormat), throwsA(isA<VaultEnvelopeVersionException>()));
     });
 
     test('derives the same key from the same credentials and salt', () async {

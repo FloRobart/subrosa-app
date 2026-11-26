@@ -50,6 +50,8 @@ class _PasswordFieldState extends State<PasswordField> {
       decoration: InputDecoration(
         labelText: widget.label,
         hintText: widget.hintText,
+        /* The refusal of a master password too easy to guess says why, on a few lines */
+        errorMaxLines: 4,
         prefixIcon: const Icon(Icons.lock_outline),
         suffixIcon: Row(
           mainAxisSize: MainAxisSize.min,

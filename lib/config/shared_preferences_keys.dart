@@ -39,4 +39,8 @@ class SharedPreferencesKeys {
   /// The links with the server of the other vaults this device used, set aside while
   /// another file is open (JSON, by uuid of the root folder of each vault).
   static const String syncArchivedLinks = 'sync_archived_links';
+
+  /// The browsers the user chose to trust for the autofill, with the certificates that
+  /// signed them on that day (JSON, by package name).
+  static const String autofillTrustedBrowsers = 'autofill_trusted_browsers';
 }

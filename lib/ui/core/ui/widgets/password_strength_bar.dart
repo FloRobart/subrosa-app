@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:subrosa_app/ui/core/themes/theme.dart';
 import 'package:subrosa_app/utils/password_strength.dart';
 
-/// Shows how strong a password is, as a coloured bar and a word.
+/// Shows how strong a password is, as a coloured bar and a word, with what makes it
+/// easy to guess while it is not strong.
 class PasswordStrengthBar extends StatelessWidget {
   const PasswordStrengthBar({super.key, required this.password});
 
@@ -19,6 +20,17 @@ class PasswordStrengthBar extends StatelessWidget {
       case PasswordStrengthLevel.veryStrong:
         return AppTheme.successColor;
     }
+  }
+
+  String _description(PasswordStrength strength) {
+    final description = 'Mot de passe ${strength.label.toLowerCase()}';
+    final weakness = strength.weaknessLabel;
+    final isStrong = strength.level.index >= PasswordStrengthLevel.strong.index;
+    if (weakness == null || isStrong) {
+      return description;
+    }
+
+    return '$description : il $weakness';
   }
 
   @override
@@ -45,7 +57,7 @@ class PasswordStrengthBar extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          'Mot de passe ${strength.label.toLowerCase()}',
+          _description(strength),
           style: theme.textTheme.bodySmall?.copyWith(color: color),
         ),
       ],

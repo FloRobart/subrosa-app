@@ -6,6 +6,7 @@ import 'package:subrosa_app/data/services/vault/vault_session_manager.dart';
 import 'package:subrosa_app/domain/models/sync/remote_vault.dart';
 import 'package:subrosa_app/domain/models/vault/vault_exceptions.dart';
 import 'package:subrosa_app/domain/models/vault/vault_session.dart';
+import 'package:subrosa_app/domain/use_cases/sync/sync_usecase.dart';
 import 'package:subrosa_app/routing/routes.dart';
 import 'package:subrosa_app/ui/account/view_models/account_viewmodel.dart';
 import 'package:subrosa_app/ui/core/ui/utils/format_date.dart';
@@ -18,14 +19,40 @@ import 'package:subrosa_app/ui/core/ui/widgets/section_title.dart';
 class RemoteVaultsCard extends ConsumerWidget {
   const RemoteVaultsCard({super.key});
 
-  Future<void> _adopt(BuildContext context, WidgetRef ref, RemoteVault vault) async {
-    final confirmed = await showConfirmationDialog(
+  /// Asks to confirm the download of [vault]. When the locked vault of this device
+  /// holds changes it never sent to [vault], the user is warned first: they would stay
+  /// in the previous file, out of the synchronisation.
+  Future<bool> _confirmAdoption(BuildContext context, WidgetRef ref, RemoteVault vault) async {
+    final abandonsChanges =
+        await ref.read(accountViewModelProvider).adoptionWouldAbandonChanges(vault);
+    if (!context.mounted) {
+      return false;
+    }
+
+    if (abandonsChanges) {
+      return showConfirmationDialog(
+        context,
+        title: 'Modifications non envoyées',
+        message: 'Le coffre de cet appareil contient des modifications qui n\'ont pas encore '
+            'été envoyées vers « ${vault.name} ». Déverrouillez-le d\'abord : elles seront '
+            'envoyées toutes seules. Si vous téléchargez maintenant, elles resteront dans '
+            'l\'ancien fichier, qui ne sera plus synchronisé.',
+        confirmLabel: 'Télécharger quand même',
+        isDestructive: true,
+      );
+    }
+
+    return showConfirmationDialog(
       context,
       title: 'Utiliser ce coffre',
       message: '« ${vault.name} » sera téléchargé et deviendra le coffre de cet appareil. '
           'Le fichier actuel, s\'il existe, reste sur l\'appareil.',
       confirmLabel: 'Continuer',
     );
+  }
+
+  Future<void> _adopt(BuildContext context, WidgetRef ref, RemoteVault vault) async {
+    final confirmed = await _confirmAdoption(context, ref, vault);
     if (!confirmed || !context.mounted) {
       return;
     }
@@ -42,10 +69,9 @@ class RemoteVaultsCard extends ConsumerWidget {
     }
 
     try {
-      await ref.read(accountViewModelProvider).adoptRemoteVault(vault, password);
+      final adoption = await ref.read(accountViewModelProvider).adoptRemoteVault(vault, password);
       if (context.mounted) {
-        showAppSnackBar(context, 'Coffre téléchargé.');
-        context.go(AppRoutes.home);
+        _showAdoption(context, adoption);
       }
     } on InvalidMasterPasswordException {
       if (context.mounted) {
@@ -53,9 +79,27 @@ class RemoteVaultsCard extends ConsumerWidget {
       }
     } catch (error) {
       if (context.mounted) {
-        showAppSnackBar(context, 'Le téléchargement a échoué : $error', isError: true);
+        showAppSnackBar(
+          context,
+          'Le téléchargement a échoué. ${SyncUseCase.errorMessageOf(error)}',
+          isError: true,
+        );
       }
     }
+  }
+
+  void _showAdoption(BuildContext context, RemoteVaultAdoption adoption) {
+    if (adoption == RemoteVaultAdoption.linkedToOpenVault) {
+      showAppSnackBar(
+        context,
+        'C\'est le coffre déjà ouvert sur cet appareil : rien n\'est remplacé, il se '
+        'synchronise avec le serveur.',
+      );
+      return;
+    }
+
+    showAppSnackBar(context, 'Coffre téléchargé.');
+    context.go(AppRoutes.home);
   }
 
   Future<void> _delete(BuildContext context, WidgetRef ref, RemoteVault vault) async {
@@ -86,10 +130,12 @@ class RemoteVaultsCard extends ConsumerWidget {
   }
 
   /// Deleting the copy kept on the server waits for the master password: the list is
-  /// also shown on a new device, before any vault is open, to download one.
-  List<PopupMenuEntry<String>> _menuItems({required bool canDelete}) {
+  /// also shown on a new device, before any vault is open, to download one. The vault
+  /// this device already uses, once open, is not proposed for download: it synchronises.
+  List<PopupMenuEntry<String>> _menuItems({required bool canAdopt, required bool canDelete}) {
     return [
-      const PopupMenuItem(value: 'adopt', child: Text('Utiliser sur cet appareil')),
+      if (canAdopt)
+        const PopupMenuItem(value: 'adopt', child: Text('Utiliser sur cet appareil')),
       if (canDelete)
         const PopupMenuItem(value: 'delete', child: Text('Supprimer du serveur')),
     ];
@@ -143,7 +189,10 @@ class RemoteVaultsCard extends ConsumerWidget {
                               }
                               _delete(context, ref, vault);
                             },
-                            itemBuilder: (context) => _menuItems(canDelete: isUnlocked),
+                            itemBuilder: (context) => _menuItems(
+                              canAdopt: !(isUnlocked && vault.id == linkedId),
+                              canDelete: isUnlocked,
+                            ),
                           ),
                         ),
                     ],

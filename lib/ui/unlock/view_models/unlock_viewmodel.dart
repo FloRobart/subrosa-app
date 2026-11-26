@@ -25,8 +25,10 @@ class UnlockViewModel {
   }
 
   /// Forgets the configured file to create or choose another one. The file is kept,
-  /// and a vault of the private storage is listed on the welcome screen.
+  /// and a vault of the private storage is listed on the welcome screen. When the
+  /// biometric unlock is on, the biometric prompt confirms first: it ends with the file.
+  /// Throws [BiometricCancelledException] when the user does not confirm.
   Future<void> useAnotherFile() {
-    return vaultUseCase.forgetVault(deleteFile: false);
+    return vaultUseCase.forgetVault();
   }
 }

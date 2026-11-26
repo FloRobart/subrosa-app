@@ -67,6 +67,26 @@ typedef _SyncRequest = ({String? remotePassword, bool? keepRemotePassword, bool 
 /// An envelope downloaded from the server, with the vault and the version it holds.
 typedef _DownloadedEnvelope = ({String remoteVaultId, int version, Uint8List envelope});
 
+/// A vault of the server downloaded to be used on this device, opened with the password
+/// the user typed. [remote] carries the version the envelope was sealed as.
+typedef _AdoptedVault = ({
+  RemoteVault remote,
+  Uint8List bytes,
+  KdbxFile kdbxFile,
+  Credentials credentials,
+  VaultEnvelopeKey envelopeKey,
+});
+
+/// What getting a vault of the server on this device did.
+enum RemoteVaultAdoption {
+  /// The vault was downloaded and became the file of the device.
+  downloaded,
+
+  /// The vault open on the device is the same one: it was linked to the vault of the
+  /// server, and the synchronisation merges both.
+  linkedToOpenVault,
+}
+
 /// What the merge of the server file decided: the credentials that opened it, the salt
 /// of the key that opened its envelope, and the master password the merged vault keeps.
 typedef _RemoteMerge = ({
@@ -148,6 +168,9 @@ class SyncUseCase {
   /// The newer version found on the server while the vault was locked, merged by the
   /// next synchronisation.
   _DownloadedEnvelope? _envelopeDownloadedBeforeUnlock;
+
+  /// The version the server gives to a vault it creates.
+  static const int _firstRemoteVersion = 1;
 
   /*==========*/
   /* TRIGGERS */
@@ -586,8 +609,9 @@ class SyncUseCase {
   /// First synchronisation: the local file becomes the remote vault.
   Future<SyncOutcome> _createRemoteVault(OpenVault vault) async {
     final revisionBeforeUpload = session.revision;
-    final sealed = await _sealForUpload(vault);
+    final sealed = await _sealForUpload(vault, asVersion: _firstRemoteVersion);
     final remote = await _createWithAvailableName(vault.file.name, sealed.envelope);
+    _refuseUnexpectedVersion(remote, expectedVersion: _firstRemoteVersion);
     await _saveSynchronised(vault, remote, revisionBeforeUpload, sealed.envelopeSalt);
 
     return SyncOutcome.created;
@@ -634,11 +658,38 @@ class SyncUseCase {
     }
 
     final revisionBeforeUpload = session.revision;
-    final sealed = await _sealForUpload(vault);
-    final uploaded = await syncRepository.uploadRemoteVault(remote.id, sealed.envelope, remote.version);
+    final sealed = await _sealForUpload(vault, asVersion: remote.version + 1);
+    final uploaded = await _uploadAsNextVersion(remote, sealed.envelope);
     await _saveSynchronised(vault, uploaded, revisionBeforeUpload, sealed.envelopeSalt);
 
     return SyncOutcome.uploaded;
+  }
+
+  /// Sends [envelope] as the version following [remote]. The answer of the server is
+  /// checked before the device remembers it: it must describe the same vault, at the
+  /// version the envelope was sealed as.
+  Future<RemoteVault> _uploadAsNextVersion(RemoteVault remote, Uint8List envelope) async {
+    final uploaded = await syncRepository.uploadRemoteVault(remote.id, envelope, remote.version);
+    if (uploaded.id != remote.id) {
+      throw const SyncServerException(null, 'le serveur a répondu pour un autre coffre');
+    }
+
+    _refuseUnexpectedVersion(uploaded, expectedVersion: remote.version + 1);
+    return uploaded;
+  }
+
+  /// The server numbers the versions of a vault one by one, and the envelope just sent
+  /// was sealed as [expectedVersion]: any other number in the answer would leave the
+  /// device with a version that no envelope matches.
+  void _refuseUnexpectedVersion(RemoteVault answer, {required int expectedVersion}) {
+    if (answer.version == expectedVersion) {
+      return;
+    }
+
+    throw SyncServerException(
+      null,
+      'le serveur a enregistré la version ${answer.version} au lieu de la version $expectedVersion',
+    );
   }
 
   /// The server changed: its file is merged into the local one. The merged vault goes
@@ -680,7 +731,8 @@ class SyncUseCase {
     final remoteCredentials = usesLocalCredentials
         ? vault.credentials
         : KdbxService.buildCredentials(remotePassword);
-    final (remoteBytes, remoteKey) = await _openEnvelope(vault, remoteEnvelope, remoteCredentials);
+    final (remoteBytes, remoteKey) =
+        await _openEnvelope(vault, remoteEnvelope, remoteCredentials, remote);
     final remoteEnvelopeSalt = remoteKey.saltBase64;
 
     final ({bool adoptsRemotePassword, DateTime? remoteKeyChangedAt}) passwordChoice;
@@ -748,10 +800,10 @@ class SyncUseCase {
     _RemoteMerge merge,
   ) async {
     final revisionBeforeUpload = session.revision;
-    final sealed = await _sealForUpload(vault);
+    final sealed = await _sealForUpload(vault, asVersion: remote.version + 1);
     await _deleteBackupOfOldPassword(vault, merge);
 
-    final uploaded = await syncRepository.uploadRemoteVault(remote.id, sealed.envelope, remote.version);
+    final uploaded = await _uploadAsNextVersion(remote, sealed.envelope);
     await _saveSynchronised(vault, uploaded, revisionBeforeUpload, sealed.envelopeSalt);
 
     return SyncOutcome.merged;
@@ -911,12 +963,16 @@ class SyncUseCase {
   /*==========*/
   /* ENVELOPE */
   /*==========*/
-  /// Saves the open vault and seals the bytes in the envelope sent to the server.
-  Future<_SealedVault> _sealForUpload(OpenVault vault) async {
+  /// Saves the open vault and seals the bytes in the envelope sent to the server, as the
+  /// version [asVersion] of the remote vault: the number the server gives to this upload.
+  Future<_SealedVault> _sealForUpload(OpenVault vault, {required int asVersion}) async {
     final bytes = await _writeVault(vault);
     final key = await _sealingKeyOf(vault);
 
-    return (envelope: envelopeService.seal(bytes, key), envelopeSalt: key.saltBase64);
+    return (
+      envelope: envelopeService.seal(bytes, key, vaultVersion: asVersion),
+      envelopeSalt: key.saltBase64,
+    );
   }
 
   /// The key sealing the envelopes of the open vault. Derived at the first use of the
@@ -944,41 +1000,78 @@ class SyncUseCase {
     return key;
   }
 
-  /// Opens a downloaded envelope with [credentials]: the ones of the vault, or the ones
-  /// built from the remote password asked to the user. Returns the vault file it holds
-  /// and the key that opened it.
+  /// Opens the envelope downloaded for [remote] with [credentials]: the ones of the
+  /// vault, or the ones built from the remote password asked to the user. Returns the
+  /// vault file it holds and the key that opened it.
   ///
   /// The key is never given to the vault here: its salt comes from the server, and a
   /// salt imposed by a malicious server would let it attack every vault with a single
   /// dictionary. The caller adopts the key once the merge succeeded, and a key that did
-  /// not open the envelope is wiped.
+  /// not open the envelope, or opened another version than the announced one, is wiped.
   Future<(Uint8List, VaultEnvelopeKey)> _openEnvelope(
     OpenVault vault,
     Uint8List envelope,
     Credentials credentials,
+    RemoteVault remote,
   ) async {
-    final Uint8List salt;
-    try {
-      salt = envelopeService.saltOf(envelope);
-    } on VaultEnvelopeFormatException catch (error) {
-      throw SyncServerException(null, 'Fichier distant illisible : $error');
-    }
+    final salt = _saltOfRemoteEnvelope(envelope);
 
     _stopIfLocked(vault);
     final key = await _keyForSalt(vault, credentials, salt);
     try {
       _stopIfLocked(vault);
-      return (envelopeService.open(envelope, key), key);
+      final opened = envelopeService.open(envelope, key);
+      _refuseOtherVersion(sealedVersion: opened.vaultVersion, remote: remote);
+
+      return (opened.vaultBytes, key);
     } on VaultEnvelopeKeyException {
       _forgetRemoteKey(vault, key);
       throw const SyncRemotePasswordException();
     } on VaultEnvelopeFormatException catch (error) {
       _forgetRemoteKey(vault, key);
-      throw SyncServerException(null, 'Fichier distant illisible : $error');
-    } on SyncCancelledException {
+      throw _unreadableEnvelopeError(error);
+    } on Object {
       _forgetRemoteKey(vault, key);
       rethrow;
     }
+  }
+
+  /// Reads the salt in the header of an envelope downloaded from the server.
+  Uint8List _saltOfRemoteEnvelope(Uint8List envelope) {
+    try {
+      return envelopeService.saltOf(envelope);
+    } on VaultEnvelopeFormatException catch (error) {
+      throw _unreadableEnvelopeError(error);
+    }
+  }
+
+  /// What the synchronisation reports for bytes of the server it cannot read as an envelope.
+  static Exception _unreadableEnvelopeError(VaultEnvelopeFormatException error) {
+    if (error is VaultEnvelopeVersionException) {
+      return const SyncUnsupportedEnvelopeException();
+    }
+
+    return SyncServerException(null, 'Fichier distant illisible : $error');
+  }
+
+  /// The envelope was sealed as [sealedVersion] by the device that sent it, and only the
+  /// master password can seal one: unlike the number announced by the server, this one
+  /// cannot be forged. An older version than the announced one is a replayed envelope.
+  /// A newer one means that another device sent a version between the two requests:
+  /// the synchronisation starts again from what the server holds now.
+  void _refuseOtherVersion({required int sealedVersion, required RemoteVault remote}) {
+    if (sealedVersion == remote.version) {
+      return;
+    }
+
+    if (sealedVersion > remote.version) {
+      throw SyncConflictException(remote);
+    }
+
+    throw SyncReplayedVersionException(
+      sealedVersion: sealedVersion,
+      announcedVersion: remote.version,
+    );
   }
 
   /// The key of [credentials] for [salt]: the key of the vault when it matches both,
@@ -1035,70 +1128,151 @@ class SyncUseCase {
     return remoteVaults.isNotEmpty;
   }
 
-  /// Downloads a remote vault to use it on this device (new device or lost file).
+  /// Gets a remote vault on this device (new device or lost file): the vault is
+  /// downloaded and becomes the file of the device.
+  ///
+  /// When the vault open on this device is the same one (a copy of the file, or the
+  /// vault already linked), nothing replaces it: it is linked to [remote], and the
+  /// synchronisation that follows merges both. Replacing the file would leave the
+  /// changes of this device behind, out of the synchronisation.
+  ///
   /// Throws [InvalidMasterPasswordException] when [masterPassword] does not open it.
-  Future<void> adoptRemoteVault(RemoteVault remote, String masterPassword) async {
+  Future<RemoteVaultAdoption> adoptRemoteVault(RemoteVault remote, String masterPassword) async {
+    final downloaded = await _downloadAdoptedVault(remote, masterPassword);
+
+    final openVault = session.openVaultOrNull;
+    if (openVault != null && openVault.rootGroup.uuid == downloaded.kdbxFile.body.rootGroup.uuid) {
+      downloaded.kdbxFile.dispose();
+      downloaded.envelopeKey.wipe();
+      await _linkOpenVaultTo(remote, openVault);
+
+      return RemoteVaultAdoption.linkedToOpenVault;
+    }
+
+    await _replaceDeviceVault(downloaded);
+    return RemoteVaultAdoption.downloaded;
+  }
+
+  /// Downloads [remote] and opens it with the password typed by the user.
+  Future<_AdoptedVault> _downloadAdoptedVault(RemoteVault remote, String masterPassword) async {
     final envelope = await syncRepository.downloadRemoteVault(remote.id);
     final credentials = KdbxService.buildCredentials(masterPassword);
-    final (bytes, envelopeKey) = await _openAdoptedEnvelope(envelope, credentials);
+    final (opened, envelopeKey) = await _openAdoptedEnvelope(envelope, credentials);
 
-    final KdbxFile kdbxFile;
     try {
-      kdbxFile = await kdbxService.open(bytes, credentials);
+      _refuseReplayedAdoption(sealedVersion: opened.vaultVersion, remote: remote);
+      final kdbxFile = await kdbxService.open(opened.vaultBytes, credentials);
+
+      return (
+        /* The version sealed in the envelope is the one the device now holds: the list
+           the user chose the vault in may be a few minutes old */
+        remote: remote.copyWith(version: opened.vaultVersion),
+        bytes: opened.vaultBytes,
+        kdbxFile: kdbxFile,
+        credentials: credentials,
+        envelopeKey: envelopeKey,
+      );
     } on KdbxInvalidKeyException {
       envelopeKey.wipe();
       throw const InvalidMasterPasswordException();
+    } on SyncReplayedVersionException {
+      envelopeKey.wipe();
+      rethrow;
     } on Object catch (error) {
       envelopeKey.wipe();
       throw VaultOpenException(error.toString());
     }
+  }
 
+  /// A vault got from the list of the account may have changed since the list was
+  /// loaded: a newer version than the listed one is expected. An older one is a
+  /// replayed envelope.
+  void _refuseReplayedAdoption({required int sealedVersion, required RemoteVault remote}) {
+    if (sealedVersion >= remote.version) {
+      return;
+    }
+
+    throw SyncReplayedVersionException(
+      sealedVersion: sealedVersion,
+      announcedVersion: remote.version,
+    );
+  }
+
+  /// The downloaded vault becomes the file of the device, and follows the server.
+  Future<void> _replaceDeviceVault(_AdoptedVault adopted) async {
     /* A synchronisation of the previous file must not write its link after this one */
     await stopSynchronisation();
     await setAsideCurrentLink();
 
     /* The name chosen on the server is made safe and unique by the repository */
-    final file = await fileRepository.createPrivateFile(remote.name);
-    await fileRepository.writeBytes(file, bytes);
+    final file = await fileRepository.createPrivateFile(adopted.remote.name);
+    await fileRepository.writeBytes(file, adopted.bytes);
     await fileRepository.setConfiguredFile(file);
     await biometricUnlock.disableIfEnabled();
 
     /* The adopted vault follows the server from now on: a link set aside for it is outdated */
-    final adoptedVaultUuid = kdbxFile.body.rootGroup.uuid.uuid;
+    final adoptedVaultUuid = adopted.kdbxFile.body.rootGroup.uuid.uuid;
     await syncRepository.takeArchivedLink(adoptedVaultUuid);
     await _saveSynchronisedMetadata(
-      remote,
+      adopted.remote,
       hasLocalChanges: false,
-      envelopeSalt: envelopeKey.saltBase64,
+      envelopeSalt: adopted.envelopeKey.saltBase64,
       localVaultUuid: adoptedVaultUuid,
     );
 
     await session.setUnlocked(
       OpenVault(
-        kdbxFile: kdbxFile,
-        credentials: credentials,
+        kdbxFile: adopted.kdbxFile,
+        credentials: adopted.credentials,
         file: file,
-        fileDigest: vaultFileDigest(bytes),
-        envelopeKey: envelopeKey,
+        fileDigest: vaultFileDigest(adopted.bytes),
+        envelopeKey: adopted.envelopeKey,
       ),
     );
     await refreshState();
   }
 
+  /// The open vault and [remote] are the same vault: the device follows [remote] from
+  /// now on. Nothing is merged here: the link remembers no version, so the next
+  /// synchronisation merges the file of the server into the open vault, then sends back
+  /// what the server does not have. A vault already linked to [remote] keeps its link.
+  Future<void> _linkOpenVaultTo(RemoteVault remote, OpenVault openVault) async {
+    final metadata = await syncRepository.getMetadata();
+    if (metadata.remoteVaultId == remote.id) {
+      return;
+    }
+
+    await stopSynchronisation();
+    await syncRepository.saveMetadata(
+      SyncMetadata(
+        remoteVaultId: remote.id,
+        hasLocalChanges: true,
+        localVaultUuid: openVault.rootGroup.uuid.uuid,
+      ),
+    );
+    await refreshState();
+  }
+
+  /// True when getting [remoteVaultId] on this device would leave changes behind: the
+  /// vault of the device linked to it holds changes that were never sent, and cannot be
+  /// merged while it is locked. Once unlocked, it synchronises and nothing is left.
+  Future<bool> adoptionWouldAbandonChanges(String remoteVaultId) async {
+    if (session.isUnlocked) {
+      return false;
+    }
+
+    final metadata = await syncRepository.getMetadata();
+    return metadata.remoteVaultId == remoteVaultId && metadata.hasLocalChanges;
+  }
+
   /// Opens the envelope of a vault adopted from the server with the password typed by
   /// the user. Throws [InvalidMasterPasswordException] when it does not open it and
   /// [VaultOpenException] when the bytes are not an envelope.
-  Future<(Uint8List, VaultEnvelopeKey)> _openAdoptedEnvelope(
+  Future<(OpenedVaultEnvelope, VaultEnvelopeKey)> _openAdoptedEnvelope(
     Uint8List envelope,
     Credentials credentials,
   ) async {
-    final Uint8List salt;
-    try {
-      salt = envelopeService.saltOf(envelope);
-    } on VaultEnvelopeFormatException catch (error) {
-      throw VaultOpenException(error.toString());
-    }
-
+    final salt = _saltOfRemoteEnvelope(envelope);
     final key = await envelopeService.deriveKey(credentials, salt: salt);
     try {
       return (envelopeService.open(envelope, key), key);
@@ -1107,7 +1281,7 @@ class SyncUseCase {
       throw const InvalidMasterPasswordException();
     } on VaultEnvelopeFormatException catch (error) {
       key.wipe();
-      throw VaultOpenException(error.toString());
+      throw _unreadableEnvelopeError(error);
     }
   }
 
@@ -1248,11 +1422,12 @@ class SyncUseCase {
            asked for it, the vault asks to log in again */
         await _showRememberedState();
       default:
-        await _reportFailure(SyncStatus.error, _errorMessageOf(error));
+        await _reportFailure(SyncStatus.error, errorMessageOf(error));
     }
   }
 
-  String _errorMessageOf(Object error) {
+  /// What the screens tell the user about a synchronisation stopped by [error].
+  static String errorMessageOf(Object error) {
     return switch (error) {
       SyncUnrelatedVaultException() =>
         'Le fichier du serveur ne vient pas du même coffre que celui de cet appareil.',
@@ -1260,12 +1435,28 @@ class SyncUseCase {
         'Le serveur a renvoyé une version plus ancienne du coffre (version $remoteVersion, '
             'alors que la version $lastVersion avait déjà été synchronisée). Vérifiez le '
             'serveur, puis dissociez et réassociez le coffre.',
+      SyncReplayedVersionException(:final sealedVersion, :final announcedVersion) =>
+        'Le serveur a envoyé la version $sealedVersion du coffre en l\'annonçant comme la '
+            'version $announcedVersion. Rien n\'a été modifié sur cet appareil : vérifiez le '
+            'serveur avant de synchroniser de nouveau.',
+      SyncUnsupportedEnvelopeException() =>
+        'Le coffre du serveur a été envoyé par une autre version de SubRosa, dans un format '
+            'que celle-ci ne lit pas. Mettez SubRosa à jour sur cet appareil. Si le coffre a '
+            'été envoyé par une version plus ancienne, supprimez-le du serveur puis envoyez-le '
+            'de nouveau.',
       SyncRemoteVaultNotFoundException() =>
         'Le coffre relié à cet appareil n\'existe plus sur le serveur : il a sans doute été '
             'supprimé depuis un autre appareil. Dissociez-le, puis envoyez-le de nouveau ou '
             'utilisez un autre coffre du serveur.',
       SyncRemoteFileTooLargeException() => 'Le fichier du serveur dépasse la taille acceptée.',
       SyncLocalFileTooLargeException() => 'Le coffre dépasse la taille acceptée par le serveur.',
+      SyncAccountStorageFullException() =>
+        'Votre compte a atteint l\'espace que le serveur garde pour un compte : supprimez un '
+            'coffre du serveur depuis l\'écran du compte, ou allégez celui-ci (pièces '
+            'jointes) pour le synchroniser.',
+      SyncUploadTooSlowException() =>
+        'La connexion est trop lente : le serveur a interrompu l\'envoi du coffre. Un '
+            'nouvel essai aura lieu à la prochaine modification.',
       SyncVaultLimitException() =>
         'Votre compte a atteint le nombre maximal de coffres du serveur : supprimez-en un '
             'depuis l\'écran du compte pour synchroniser celui-ci.',

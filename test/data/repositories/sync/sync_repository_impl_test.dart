@@ -48,6 +48,29 @@ void main() {
       );
     });
 
+    test('translates the refusals of the server into what the screens explain', () async {
+      DioException refusal(int statusCode) {
+        final request = RequestOptions(path: '/vaults/vault-1/content');
+        return DioException(
+          requestOptions: request,
+          response: Response(requestOptions: request, statusCode: statusCode),
+          type: DioExceptionType.badResponse,
+        );
+      }
+
+      Future<void> expectTranslation<T>(int statusCode) {
+        final repository = repositoryAnswering(() async => throw refusal(statusCode));
+        return expectLater(repository.downloadRemoteVault('vault-1'), throwsA(isA<T>()));
+      }
+
+      await expectTranslation<SyncRemoteVaultNotFoundException>(404);
+      await expectTranslation<SyncUploadTooSlowException>(408);
+      await expectTranslation<SyncLocalFileTooLargeException>(413);
+      await expectTranslation<SyncServerBusyException>(429);
+      await expectTranslation<SyncServerBusyException>(503);
+      await expectTranslation<SyncAccountStorageFullException>(507);
+    });
+
     test('translates a transfer stopped by the API client', () async {
       final repository = repositoryAnswering(
         () async => throw const DownloadTooLargeException(Constantes.maxVaultSizeBytes),

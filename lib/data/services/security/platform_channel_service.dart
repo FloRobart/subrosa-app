@@ -13,9 +13,10 @@ final platformChannelServiceProvider = Provider<PlatformChannelService>((ref) {
 });
 
 /// Native features implemented in the Android project (PlatformChannel.kt): the screen
-/// protection, the clipboard flag that hides copied secrets, and the removal of a copied
-/// secret from the clipboard. The runners of Windows and Linux only implement the copy
-/// to the clipboard (see `secure_clipboard` in `windows/runner` and `linux/runner`).
+/// protection, the clipboard flag that hides copied secrets, the removal of a copied
+/// secret from the clipboard, and the alarm that locks the vault left in the background.
+/// The runners of Windows and Linux only implement the copy to the clipboard (see
+/// `secure_clipboard` in `windows/runner` and `linux/runner`).
 ///
 /// The methods returning a bool tell whether the native side did the work: false on the
 /// other platforms or when the call failed, so that the caller can fall back to Flutter.
@@ -23,6 +24,9 @@ class PlatformChannelService {
   const PlatformChannelService();
 
   static const MethodChannel _channel = MethodChannel('fr.subrosa.app/platform');
+
+  /// Method called by the native side when the alarm of the background lock fires.
+  static const String _backgroundLockMethod = 'lockAfterBackgroundDelay';
 
   bool get _isAndroid => !kIsWeb && Platform.isAndroid;
 
@@ -71,6 +75,64 @@ class PlatformChannelService {
   /// Drops the removal scheduled by [scheduleClipboardClear].
   Future<bool> cancelClipboardClear() {
     return _invokeNatively('cancelClipboardClear', null, isAvailable: _isAndroid);
+  }
+
+  /// The SHA-256 digests, in lowercase hexadecimal, of the certificates that signed the
+  /// application installed as [packageName]. Empty outside of Android, when no such
+  /// application is installed, or when the call failed: nothing is then proven about it.
+  Future<Set<String>> signingCertificatesOf(String packageName) async {
+    if (!_isAndroid) {
+      return {};
+    }
+
+    try {
+      final certificates = await _channel.invokeListMethod<String>(
+        'getSigningCertificates',
+        {'packageName': packageName},
+      );
+      return {...?certificates};
+    } on PlatformException catch (error) {
+      _logger.warning('Native call getSigningCertificates failed: ${error.code}');
+      return {};
+    } on MissingPluginException {
+      _logger.warning('Native call getSigningCertificates not implemented');
+      return {};
+    }
+  }
+
+  /// Asks Android to wake the application after [delay] to lock the vault left in the
+  /// background (see [setBackgroundLockHandler]). A timer of Dart is not enough: Android
+  /// freezes the process a few seconds after it left the screen, and the clock of the
+  /// timer stops while the device sleeps. A new schedule replaces the previous one.
+  Future<bool> scheduleBackgroundLock(Duration delay) {
+    return _invokeNatively(
+      'scheduleBackgroundLock',
+      {'delayMs': delay.inMilliseconds},
+      isAvailable: _isAndroid,
+    );
+  }
+
+  /// Drops the alarm scheduled by [scheduleBackgroundLock].
+  Future<bool> cancelBackgroundLock() {
+    return _invokeNatively('cancelBackgroundLock', null, isAvailable: _isAndroid);
+  }
+
+  /// Sets what locks the vault when the alarm of [scheduleBackgroundLock] fires, null to
+  /// stop listening. Android waits for [lock] to complete before it lets the process be
+  /// frozen again.
+  void setBackgroundLockHandler(Future<void> Function()? lock) {
+    if (lock == null) {
+      _channel.setMethodCallHandler(null);
+      return;
+    }
+
+    _channel.setMethodCallHandler((call) async {
+      if (call.method != _backgroundLockMethod) {
+        throw MissingPluginException('Unknown method ${call.method}');
+      }
+
+      await lock();
+    });
   }
 
   /// Calls a native method. False when the native side is missing or failed: the

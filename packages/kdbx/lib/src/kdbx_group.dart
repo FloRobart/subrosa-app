@@ -177,7 +177,10 @@ class KdbxGroup extends KdbxObject {
     T movedObj,
     T otherObj,
   ) {
-    if (otherObj.wasMovedAfter(movedObj)) {
+    // SubRosa patch: two groups moved into each other in the two files cannot
+    // both be followed. This file keeps its own move, the other file keeps its
+    // one: the groups stay where each file put them, and nothing is lost.
+    if (otherObj.wasMovedAfter(movedObj) && file.canMove(movedObj, this)) {
       // item was moved in the other file, so we have to move it here.
       file.move(movedObj, this);
       mergeContext.trackChange(movedObj, debug: 'moved to another group');

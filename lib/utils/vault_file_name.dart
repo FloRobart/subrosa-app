@@ -15,7 +15,7 @@ String buildDefaultVaultFileName(DateTime createdAt) {
 /// - only the last path segment is kept;
 /// - the base name keeps letters and digits of any script, combining accents, spaces
 ///   and `_ - . ( ) '`: any other character is replaced by `_`, control characters
-///   are dropped;
+///   are dropped, and so are the letters and accents that draw nothing;
 /// - it never starts with a dot, a space or a lone accent, nor ends with a dot or a space;
 /// - a name Windows keeps for its devices (`CON`, `NUL`, `COM1`...) gets a leading `_`;
 /// - the KeePass extension is enforced, in lower case.
@@ -28,7 +28,8 @@ String sanitizeVaultFileName(String fileName, {DateTime? now}) {
   final lastSegment = fileName.replaceAll('\\', '/').split('/').last;
   final safeCharacters = lastSegment
       .replaceAll(_controlCharacters, '')
-      .replaceAll(_unsafeCharacters, '_');
+      .replaceAll(_unsafeCharacters, '_')
+      .replaceAll(_invisibleLetters, '');
 
   /* Trimmed again once shortened: the cut can leave a dot or a space at the end */
   final baseName = _trimmedEdges(_shortened(_trimmedEdges(_withoutExtension(safeCharacters))));
@@ -43,6 +44,12 @@ String sanitizeVaultFileName(String fileName, {DateTime? now}) {
 /* Same allow list as the synchronisation server (vaults.schema.ts) */
 final RegExp _controlCharacters = RegExp(r'[\x00-\x1F\x7F]');
 final RegExp _unsafeCharacters = RegExp(r"[^\p{L}\p{M}\p{N} ._\-()']", unicode: true);
+
+/* Characters that draw nothing although Unicode files them among the letters and the
+   accents, which the allow list above therefore keeps: the fillers of Hangul, the
+   variation selectors... The server refuses them: a name made of them would look empty */
+final RegExp _invisibleLetters =
+    RegExp(r'[\p{Default_Ignorable_Code_Point}\u{16FE4}]', unicode: true);
 final RegExp _leadingUnsafeCharacters = RegExp(r'^[\p{M}. ]+', unicode: true);
 final RegExp _trailingUnsafeCharacters = RegExp(r'[. ]+$');
 final RegExp _windowsReservedName =
