@@ -30,7 +30,10 @@ final autofillStatusProvider = FutureProvider<AutofillServiceStatus>((ref) {
 
 /// Actions of the settings screen that go beyond saving a preference.
 class SettingsViewModel {
-  SettingsViewModel({required this.vaultUseCase, required this.autofillUseCase});
+  SettingsViewModel({
+    required this.vaultUseCase,
+    required this.autofillUseCase,
+  });
 
   final VaultUseCase vaultUseCase;
   final AutofillUseCase autofillUseCase;
@@ -49,7 +52,10 @@ class SettingsViewModel {
     return vaultUseCase.disableBiometricUnlock(masterPassword: masterPassword);
   }
 
-  Future<void> changeMasterPassword(String currentPassword, String newPassword) {
+  Future<void> changeMasterPassword(
+    String currentPassword,
+    String newPassword,
+  ) {
     return vaultUseCase.changeMasterPassword(
       currentPassword: currentPassword,
       newPassword: newPassword,

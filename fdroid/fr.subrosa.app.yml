@@ -1,72 +1,70 @@
 # Metadata of SubRosa for F-Droid, in the format of the fdroiddata repository
-# (https://gitlab.com/fdroid/fdroiddata, file metadata/fr.subrosa.app.yml).
+# (https://gitlab.com/fdroid/fdroiddata, file metadata/fr.subrosa.app.yml), following the
+# model of FloRobart/github-ci (flutter/README.md → F-Droid).
 # This file is NOT read from here: it is copied into a merge request on fdroiddata,
 # see fdroid/README.md and docs/publication/F_DROID.md. `fdroid rewritemeta` strips the comments.
 #
-# TODO(publication): confirm the repository URL (https://github.com/FloRobart/subrosa-app) in
-# WebSite, SourceCode, IssueTracker, Changelog and Repo.
+# F-Droid rebuilds the application from the tag, checks that its build and the APK of the
+# GitHub Release are identical (the signature apart), then publishes the APK of the release,
+# signed with the release key of SubRosa (Binaries and AllowedAPKSigningKeys).
+#
+# TODO(publication), before the merge request:
+#   - commit: the full hash of the commit of the tag v1.0.0 (git rev-parse v1.0.0^{commit});
+#   - AllowedAPKSigningKeys: the SHA-256 of the release certificate, shown in the summary
+#     of the CI run that published v1.0.0 (lowercase, without ":").
 
 Categories:
+  - Password & 2FA
   - Security
 License: GPL-3.0-only
 AuthorName: Floris Robart
 AuthorEmail: florobart.github@gmail.com
 AuthorWebSite: https://florobart.github.io/
-WebSite: https://github.com/FloRobart/subrosa-app
+WebSite: https://subrosa.florobart.fr
 SourceCode: https://github.com/FloRobart/subrosa-app
 IssueTracker: https://github.com/FloRobart/subrosa-app/issues
-Changelog: https://github.com/FloRobart/subrosa-app/blob/HEAD/CHANGELOG.md
+Changelog: https://github.com/FloRobart/subrosa-app/releases
 
 AutoName: SubRosa
-# Summary and Description are overridden by fastlane/metadata/android/en-US/ of the repository
-# (short_description.txt and full_description.txt) when F-Droid finds them.
-Summary: Free KeePass-compatible password manager, no tracking
-Description: |-
-  SubRosa is a simple and secure password manager, compatible with the KeePass
-  format (.kdbx). One master password, accounts, folders, and that is all. The
-  file it produces also opens in KeePassDX, KeePassXC or KeePass.
-
-  * The vault is an encrypted KeePass 4 file (AES-256 or ChaCha20, Argon2id),
-    kept in the private storage of the application and excluded from the
-    Android backups. The master password never leaves the device.
-  * No advertising, no analytics, no crash reporting, no third-party SDK.
-    Without an account, the application connects to no server at all.
-  * Accounts, folders, search, password generator, clipboard cleared
-    automatically, automatic lock, biometric unlock, screen protection.
-  * Autofill of other applications and browsers (Android 10 and later).
-  * Light, dark and custom themes.
-  * Optional account and synchronisation: the server only receives the
-    encrypted file, which it cannot read.
 
 RepoType: git
 Repo: https://github.com/FloRobart/subrosa-app.git
+Binaries: https://github.com/FloRobart/subrosa-app/releases/download/v%v/subrosa-app-v%v.apk
 
 Builds:
-  - versionName: 0.1.0
-    versionCode: 1
-    commit: v0.1.0
-    submodules: false
+  - versionName: 1.0.0
+    versionCode: 1000000
+    commit: <hash complet du commit du tag v1.0.0>
     output: build/app/outputs/flutter-apk/app-release.apk
     srclibs:
-      - flutter@3.44.0
-    # NDK required by the native Argon2 plugin (packages/argon2_ffi): the version Flutter 3.44.0
-    # asks for (flutter.ndkVersion in the Flutter Gradle plugin).
+      - flutter@stable
+    # NDK required by the native Argon2 plugin (packages/argon2_ffi): the version the Flutter
+    # of pubspec.yaml asks for (flutter.ndkVersion, 28.2.13676358 for Flutter 3.44.0), the one
+    # the CI downloads when it builds the APK of the GitHub Release.
     ndk: 28.2.13676358
     prebuild:
-      # The production URLs (public, no secret) become the .env asset of the build
-      - cp .env.release .env
-    # Prebuilt libraries only used by the tests of the vendored kdbx package, never by the
-    # application (see packages/kdbx/SUBROSA_PATCHES.md): removed before the scanner runs.
+      - flutterVersion=$(sed -n -E 's/^ +flutter:[ "]*([0-9]+[.][0-9]+[.][0-9]+).*/\1/p' pubspec.yaml)
+      - '[[ $flutterVersion ]]'
+      - git -C $$flutter$$ checkout -f $flutterVersion
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - $$flutter$$/bin/flutter config --no-analytics
+      - $$flutter$$/bin/flutter pub get --enforce-lockfile
+    # The pub cache, and the prebuilt libraries only used by the tests of the vendored kdbx
+    # package, never by the application (see packages/kdbx/SUBROSA_PATCHES.md): removed
+    # before the scanner runs.
     scandelete:
+      - .pub-cache
       - packages/kdbx/argon2_ffi_plugin.dll
       - packages/kdbx/libargon2_ffi.dylib
       - packages/kdbx/libargon2_ffi_plugin.so
     build:
-      - $$flutter$$/bin/flutter config --no-analytics
-      - $$flutter$$/bin/flutter pub get
+      - export PUB_CACHE=$(pwd)/.pub-cache
       - $$flutter$$/bin/flutter build apk --release
+
+AllowedAPKSigningKeys: <empreinte SHA-256 du certificat, affichée dans le résumé du run>
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9]+\.[0-9]+\.[0-9]+$
-CurrentVersion: 0.1.0
-CurrentVersionCode: 1
+UpdateCheckData: pubspec.yaml|version:\s.+\+(\d+)|.|version:\s(.+)\+
+CurrentVersion: 1.0.0
+CurrentVersionCode: 1000000

@@ -17,7 +17,9 @@ void main() {
     status: SyncStatus.error,
     errorMessage: 'Le serveur a renvoyé une version plus ancienne du coffre.',
   );
-  const remotePasswordRequest = SyncState(status: SyncStatus.needsRemotePassword);
+  const remotePasswordRequest = SyncState(
+    status: SyncStatus.needsRemotePassword,
+  );
   const loginRequest = SyncState(status: SyncStatus.needsLogin);
   const attempt = SyncState(status: SyncStatus.syncing);
 
@@ -39,42 +41,63 @@ void main() {
       return container.listen(syncFailureBannerProvider, (_, _) {});
     }
 
-    test('is what waits for the user, never a status that resolves by itself', () {
-      final container = createContainer();
-      final shown = followBanner(container);
+    test(
+      'is what waits for the user, never a status that resolves by itself',
+      () {
+        final container = createContainer();
+        final shown = followBanner(container);
 
-      for (final status in [SyncStatus.disabled, SyncStatus.idle, SyncStatus.offline, SyncStatus.serverBusy]) {
-        showSyncState(container, SyncState(status: status, errorMessage: 'Message'));
-        expect(shown.read(), isNull, reason: '$status resolves by itself');
-      }
+        for (final status in [
+          SyncStatus.disabled,
+          SyncStatus.idle,
+          SyncStatus.offline,
+          SyncStatus.serverBusy,
+        ]) {
+          showSyncState(
+            container,
+            SyncState(status: status, errorMessage: 'Message'),
+          );
+          expect(shown.read(), isNull, reason: '$status resolves by itself');
+        }
 
-      for (final waiting in [loginRequest, remotePasswordRequest, rollbackError]) {
-        showSyncState(container, waiting);
-        expect(shown.read(), waiting);
-      }
-    });
+        for (final waiting in [
+          loginRequest,
+          remotePasswordRequest,
+          rollbackError,
+        ]) {
+          showSyncState(container, waiting);
+          expect(shown.read(), waiting);
+        }
+      },
+    );
 
-    test('keeps a failure during a new attempt, and drops it once the attempt gets through', () {
-      final container = createContainer();
-      showSyncState(container, rollbackError);
-      final shown = followBanner(container);
+    test(
+      'keeps a failure during a new attempt, and drops it once the attempt gets through',
+      () {
+        final container = createContainer();
+        showSyncState(container, rollbackError);
+        final shown = followBanner(container);
 
-      showSyncState(container, attempt);
-      expect(shown.read(), rollbackError);
+        showSyncState(container, attempt);
+        expect(shown.read(), rollbackError);
 
-      showSyncState(container, const SyncState(status: SyncStatus.idle));
-      expect(shown.read(), isNull);
-    });
+        showSyncState(container, const SyncState(status: SyncStatus.idle));
+        expect(shown.read(), isNull);
+      },
+    );
 
-    test('drops a request to log in once an attempt starts: the account is logged in', () {
-      final container = createContainer();
-      final shown = followBanner(container);
-      showSyncState(container, loginRequest);
+    test(
+      'drops a request to log in once an attempt starts: the account is logged in',
+      () {
+        final container = createContainer();
+        final shown = followBanner(container);
+        showSyncState(container, loginRequest);
 
-      showSyncState(container, attempt);
+        showSyncState(container, attempt);
 
-      expect(shown.read(), isNull);
-    });
+        expect(shown.read(), isNull);
+      },
+    );
 
     test('shows nothing during an attempt that follows no failure', () {
       final container = createContainer();
@@ -101,7 +124,8 @@ void main() {
           ),
           GoRoute(
             path: AppRoutes.account,
-            builder: (_, _) => const Scaffold(body: Text('Compte et synchronisation')),
+            builder: (_, _) =>
+                const Scaffold(body: Text('Compte et synchronisation')),
           ),
           GoRoute(
             path: AppRoutes.login,
@@ -121,44 +145,55 @@ void main() {
       return (container, router);
     }
 
-    testWidgets('shows nothing while the synchronisation does not wait for the user', (tester) async {
-      final (container, _) = await pumpBanner(tester);
+    testWidgets(
+      'shows nothing while the synchronisation does not wait for the user',
+      (tester) async {
+        final (container, _) = await pumpBanner(tester);
 
-      showSyncState(container, const SyncState(status: SyncStatus.offline));
-      await tester.pump();
+        showSyncState(container, const SyncState(status: SyncStatus.offline));
+        await tester.pump();
 
-      expect(find.byType(FilledButton), findsNothing);
-    });
+        expect(find.byType(FilledButton), findsNothing);
+      },
+    );
 
-    testWidgets('asks for the master password of the remote file', (tester) async {
+    testWidgets('asks for the master password of the remote file', (
+      tester,
+    ) async {
       final (container, _) = await pumpBanner(tester);
 
       showSyncState(container, remotePasswordRequest);
       await tester.pump();
 
       expect(find.text('Synchronisation en attente'), findsOneWidget);
-      expect(find.textContaining('autre mot de passe principal'), findsOneWidget);
+      expect(
+        find.textContaining('autre mot de passe principal'),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('shows the error, leads to the account screen, and is gone once solved there', (tester) async {
-      final (container, router) = await pumpBanner(tester);
-      showSyncState(container, rollbackError);
-      await tester.pump();
-      expect(find.text('Synchronisation arrêtée'), findsOneWidget);
-      expect(find.text(rollbackError.errorMessage!), findsOneWidget);
+    testWidgets(
+      'shows the error, leads to the account screen, and is gone once solved there',
+      (tester) async {
+        final (container, router) = await pumpBanner(tester);
+        showSyncState(container, rollbackError);
+        await tester.pump();
+        expect(find.text('Synchronisation arrêtée'), findsOneWidget);
+        expect(find.text(rollbackError.errorMessage!), findsOneWidget);
 
-      await tester.tap(find.text('Résoudre'));
-      await tester.pumpAndSettle();
-      expect(find.text('Compte et synchronisation'), findsOneWidget);
+        await tester.tap(find.text('Résoudre'));
+        await tester.pumpAndSettle();
+        expect(find.text('Compte et synchronisation'), findsOneWidget);
 
-      /* The user solves it on the account screen, which covers the banner meanwhile */
-      showSyncState(container, attempt);
-      showSyncState(container, const SyncState(status: SyncStatus.idle));
-      router.pop();
-      await tester.pumpAndSettle();
+        /* The user solves it on the account screen, which covers the banner meanwhile */
+        showSyncState(container, attempt);
+        showSyncState(container, const SyncState(status: SyncStatus.idle));
+        router.pop();
+        await tester.pumpAndSettle();
 
-      expect(find.text('Synchronisation arrêtée'), findsNothing);
-    });
+        expect(find.text('Synchronisation arrêtée'), findsNothing);
+      },
+    );
 
     testWidgets('asks to log in again, and leads to the login', (tester) async {
       final (container, _) = await pumpBanner(tester);
@@ -172,20 +207,28 @@ void main() {
       expect(find.text('Connexion'), findsOneWidget);
     });
 
-    testWidgets('staying logged out pauses the synchronisation until the next login', (tester) async {
-      final activation = RecordingSyncActivation();
-      final (container, _) = await pumpBanner(
-        tester,
-        overrides: [syncActivationProvider.overrideWithValue(activation)],
-      );
-      showSyncState(container, loginRequest);
-      await tester.pump();
+    testWidgets(
+      'staying logged out pauses the synchronisation until the next login',
+      (tester) async {
+        final activation = RecordingSyncActivation();
+        final (container, _) = await pumpBanner(
+          tester,
+          overrides: [syncActivationProvider.overrideWithValue(activation)],
+        );
+        showSyncState(container, loginRequest);
+        await tester.pump();
 
-      await tester.tap(find.text('Rester déconnecté'));
-      await tester.pump();
+        await tester.tap(find.text('Rester déconnecté'));
+        await tester.pump();
 
-      expect(activation.calls, ['pauseUntilNextLogin']);
-      expect(find.text('La synchronisation reprendra à votre prochaine connexion.'), findsOneWidget);
-    });
+        expect(activation.calls, ['pauseUntilNextLogin']);
+        expect(
+          find.text(
+            'La synchronisation reprendra à votre prochaine connexion.',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
   });
 }

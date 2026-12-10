@@ -41,15 +41,16 @@ void main() {
   const masterPassword = 'correct horse battery staple';
 
   /// An unlocked vault with the synchronisation observer around the screens.
-  Future<(ProviderContainer, RecordingSyncUseCase)> pumpObservedVault(WidgetTester tester) async {
+  Future<(ProviderContainer, RecordingSyncUseCase)> pumpObservedVault(
+    WidgetTester tester,
+  ) async {
     final recorder = RecordingSyncUseCase();
     final container = createTestContainer(
       overrides: [syncUseCaseProvider.overrideWithValue(recorder)],
     );
-    await container.read(vaultUseCaseProvider).createVault(
-          masterPassword: masterPassword,
-          security: fastSecurity,
-        );
+    await container
+        .read(vaultUseCaseProvider)
+        .createVault(masterPassword: masterPassword, security: fastSecurity);
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
@@ -67,51 +68,74 @@ void main() {
     }
   }
 
-  testWidgets('synchronises an open vault, checks the server once it locks, synchronises at the unlock', (tester) async {
+  testWidgets(
+    'synchronises an open vault, checks the server once it locks, synchronises at the unlock',
+    (tester) async {
+      final (container, recorder) = await pumpObservedVault(tester);
+      expect(recorder.calls, ['synchronize']);
+
+      await container.read(vaultUseCaseProvider).lock();
+      await tester.pump();
+      expect(recorder.calls, ['synchronize', 'check']);
+
+      await container.read(vaultUseCaseProvider).unlock(masterPassword);
+      await tester.pump();
+      expect(recorder.calls, ['synchronize', 'check', 'synchronize']);
+    },
+  );
+
+  testWidgets(
+    'asks again at the return to the foreground, not when a window gets the focus back',
+    (tester) async {
+      final (_, recorder) = await pumpObservedVault(tester);
+      recorder.calls.clear();
+
+      /* A computer window loses the focus, then gets it back: the user never left */
+      sendLifecycle(tester, [
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]);
+      await tester.pump();
+      expect(recorder.calls, isEmpty);
+
+      /* A phone leaves the application, then comes back to it */
+      sendLifecycle(tester, [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]);
+      await tester.pump();
+      expect(recorder.calls, ['synchronize']);
+    },
+  );
+
+  testWidgets('checks a vault locked in the background once the user is back', (
+    tester,
+  ) async {
     final (container, recorder) = await pumpObservedVault(tester);
-    expect(recorder.calls, ['synchronize']);
-
-    await container.read(vaultUseCaseProvider).lock();
-    await tester.pump();
-    expect(recorder.calls, ['synchronize', 'check']);
-
-    await container.read(vaultUseCaseProvider).unlock(masterPassword);
-    await tester.pump();
-    expect(recorder.calls, ['synchronize', 'check', 'synchronize']);
-  });
-
-  testWidgets('asks again at the return to the foreground, not when a window gets the focus back', (tester) async {
-    final (_, recorder) = await pumpObservedVault(tester);
     recorder.calls.clear();
 
-    /* A computer window loses the focus, then gets it back: the user never left */
-    sendLifecycle(tester, [AppLifecycleState.inactive, AppLifecycleState.resumed]);
-    await tester.pump();
-    expect(recorder.calls, isEmpty);
-
-    /* A phone leaves the application, then comes back to it */
     sendLifecycle(tester, [
       AppLifecycleState.inactive,
       AppLifecycleState.hidden,
       AppLifecycleState.paused,
+    ]);
+    await container.read(vaultUseCaseProvider).lock();
+    await tester.pump();
+    expect(
+      recorder.calls,
+      isEmpty,
+      reason: 'nothing is asked from the background',
+    );
+
+    sendLifecycle(tester, [
       AppLifecycleState.hidden,
       AppLifecycleState.inactive,
       AppLifecycleState.resumed,
     ]);
-    await tester.pump();
-    expect(recorder.calls, ['synchronize']);
-  });
-
-  testWidgets('checks a vault locked in the background once the user is back', (tester) async {
-    final (container, recorder) = await pumpObservedVault(tester);
-    recorder.calls.clear();
-
-    sendLifecycle(tester, [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]);
-    await container.read(vaultUseCaseProvider).lock();
-    await tester.pump();
-    expect(recorder.calls, isEmpty, reason: 'nothing is asked from the background');
-
-    sendLifecycle(tester, [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]);
     await tester.pump();
     expect(recorder.calls, ['check']);
   });

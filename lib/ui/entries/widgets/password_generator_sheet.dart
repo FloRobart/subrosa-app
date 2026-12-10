@@ -20,10 +20,12 @@ class PasswordGeneratorSheet extends ConsumerStatefulWidget {
   const PasswordGeneratorSheet({super.key});
 
   @override
-  ConsumerState<PasswordGeneratorSheet> createState() => _PasswordGeneratorSheetState();
+  ConsumerState<PasswordGeneratorSheet> createState() =>
+      _PasswordGeneratorSheetState();
 }
 
-class _PasswordGeneratorSheetState extends ConsumerState<PasswordGeneratorSheet> {
+class _PasswordGeneratorSheetState
+    extends ConsumerState<PasswordGeneratorSheet> {
   late final PasswordGeneratorViewModel _viewModel;
 
   @override
@@ -61,7 +63,10 @@ class _PasswordGeneratorSheetState extends ConsumerState<PasswordGeneratorSheet>
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Générer un mot de passe', style: theme.textTheme.titleLarge),
+                Text(
+                  'Générer un mot de passe',
+                  style: theme.textTheme.titleLarge,
+                ),
 
                 const SizedBox(height: 16),
 
@@ -78,7 +83,9 @@ class _PasswordGeneratorSheetState extends ConsumerState<PasswordGeneratorSheet>
                       Expanded(
                         child: Text(
                           _viewModel.generatedPassword,
-                          style: theme.textTheme.titleMedium?.copyWith(fontFamily: 'monospace'),
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontFamily: 'monospace',
+                          ),
                         ),
                       ),
                       IconButton(
@@ -105,7 +112,8 @@ class _PasswordGeneratorSheetState extends ConsumerState<PasswordGeneratorSheet>
                         value: options.length.toDouble(),
                         min: Constantes.minGeneratedPasswordLength.toDouble(),
                         max: Constantes.maxGeneratedPasswordLength.toDouble(),
-                        divisions: Constantes.maxGeneratedPasswordLength -
+                        divisions:
+                            Constantes.maxGeneratedPasswordLength -
                             Constantes.minGeneratedPasswordLength,
                         label: '${options.length}',
                         onChanged: (value) => _viewModel.updateOptions(
@@ -121,35 +129,40 @@ class _PasswordGeneratorSheetState extends ConsumerState<PasswordGeneratorSheet>
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Majuscules (A-Z)'),
                   value: options.useUppercase,
-                  onChanged: (value) =>
-                      _viewModel.updateOptions(options.copyWith(useUppercase: value)),
+                  onChanged: (value) => _viewModel.updateOptions(
+                    options.copyWith(useUppercase: value),
+                  ),
                 ),
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Minuscules (a-z)'),
                   value: options.useLowercase,
-                  onChanged: (value) =>
-                      _viewModel.updateOptions(options.copyWith(useLowercase: value)),
+                  onChanged: (value) => _viewModel.updateOptions(
+                    options.copyWith(useLowercase: value),
+                  ),
                 ),
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Chiffres (0-9)'),
                   value: options.useDigits,
-                  onChanged: (value) =>
-                      _viewModel.updateOptions(options.copyWith(useDigits: value)),
+                  onChanged: (value) => _viewModel.updateOptions(
+                    options.copyWith(useDigits: value),
+                  ),
                 ),
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Symboles (!@#…)'),
                   value: options.useSymbols,
-                  onChanged: (value) =>
-                      _viewModel.updateOptions(options.copyWith(useSymbols: value)),
+                  onChanged: (value) => _viewModel.updateOptions(
+                    options.copyWith(useSymbols: value),
+                  ),
                 ),
 
                 const SizedBox(height: 12),
 
                 ElevatedButton.icon(
-                  onPressed: () => Navigator.of(context).pop(_viewModel.generatedPassword),
+                  onPressed: () =>
+                      Navigator.of(context).pop(_viewModel.generatedPassword),
                   icon: const Icon(Icons.check),
                   label: const Text('Utiliser ce mot de passe'),
                 ),

@@ -88,7 +88,11 @@ class _CopyableFieldState extends ConsumerState<CopyableField> {
             IconButton(
               tooltip: isHidden ? 'Afficher' : 'Masquer',
               onPressed: () => setState(() => _revealed = !_revealed),
-              icon: Icon(isHidden ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+              icon: Icon(
+                isHidden
+                    ? Icons.visibility_outlined
+                    : Icons.visibility_off_outlined,
+              ),
             ),
           IconButton(
             tooltip: 'Copier',

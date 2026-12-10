@@ -13,16 +13,29 @@ class SyncRepositoryLocal {
   Future<SyncMetadata> getMetadata() async {
     final sharedPreferences = await SharedPreferences.getInstance();
     await sharedPreferences.reload();
-    final lastSyncAt = sharedPreferences.getString(SharedPreferencesKeys.syncLastAt);
+    final lastSyncAt = sharedPreferences.getString(
+      SharedPreferencesKeys.syncLastAt,
+    );
 
     return SyncMetadata(
-      remoteVaultId: sharedPreferences.getString(SharedPreferencesKeys.syncVaultId),
-      lastVersion: sharedPreferences.getInt(SharedPreferencesKeys.syncLastVersion),
+      remoteVaultId: sharedPreferences.getString(
+        SharedPreferencesKeys.syncVaultId,
+      ),
+      lastVersion: sharedPreferences.getInt(
+        SharedPreferencesKeys.syncLastVersion,
+      ),
       lastSyncAt: lastSyncAt == null ? null : DateTime.tryParse(lastSyncAt),
       hasLocalChanges:
-          sharedPreferences.getBool(SharedPreferencesKeys.syncHasLocalChanges) ?? false,
-      envelopeSalt: sharedPreferences.getString(SharedPreferencesKeys.syncEnvelopeSalt),
-      localVaultUuid: sharedPreferences.getString(SharedPreferencesKeys.syncLocalVaultUuid),
+          sharedPreferences.getBool(
+            SharedPreferencesKeys.syncHasLocalChanges,
+          ) ??
+          false,
+      envelopeSalt: sharedPreferences.getString(
+        SharedPreferencesKeys.syncEnvelopeSalt,
+      ),
+      localVaultUuid: sharedPreferences.getString(
+        SharedPreferencesKeys.syncLocalVaultUuid,
+      ),
     );
   }
 
@@ -69,7 +82,10 @@ class SyncRepositoryLocal {
 
   Future<void> markLocalChanges() async {
     final sharedPreferences = await SharedPreferences.getInstance();
-    await sharedPreferences.setBool(SharedPreferencesKeys.syncHasLocalChanges, true);
+    await sharedPreferences.setBool(
+      SharedPreferencesKeys.syncHasLocalChanges,
+      true,
+    );
   }
 
   Future<void> _setOrRemoveString(

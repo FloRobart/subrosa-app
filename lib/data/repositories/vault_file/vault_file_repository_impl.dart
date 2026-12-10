@@ -65,7 +65,11 @@ class VaultFileRepositoryImpl implements VaultFileRepository {
 
     final pickedPath = picked.path;
     if (!_mustImportPickedFiles && pickedPath != null) {
-      return VaultFileInfo(path: pickedPath, name: picked.name, isExternal: true);
+      return VaultFileInfo(
+        path: pickedPath,
+        name: picked.name,
+        isExternal: true,
+      );
     }
 
     try {
@@ -82,7 +86,11 @@ class VaultFileRepositoryImpl implements VaultFileRepository {
   }
 
   @override
-  Future<void> writeBytes(VaultFileInfo file, Uint8List bytes, {String? expectedDigest}) {
+  Future<void> writeBytes(
+    VaultFileInfo file,
+    Uint8List bytes, {
+    String? expectedDigest,
+  }) {
     return local.writeBytes(file, bytes, expectedDigest: expectedDigest);
   }
 

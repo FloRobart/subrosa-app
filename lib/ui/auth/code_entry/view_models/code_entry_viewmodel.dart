@@ -13,7 +13,10 @@ final codeEntryViewModelProvider = Provider<CodeEntryViewModel>((ref) {
 
 /// Logic of the code entry screen.
 class CodeEntryViewModel {
-  CodeEntryViewModel({required this.codeEntryUseCase, required this.syncActivation});
+  CodeEntryViewModel({
+    required this.codeEntryUseCase,
+    required this.syncActivation,
+  });
 
   final CodeEntryUseCase codeEntryUseCase;
   final SyncActivation syncActivation;
@@ -43,5 +46,6 @@ class CodeEntryViewModel {
   /// Turns the synchronisation on once logged in, when the login was started from its
   /// proposal. Throws the exceptions of the synchronisation when the server cannot list
   /// the vaults of the account.
-  Future<SyncProposalAnswer> acceptSyncProposal() => syncActivation.acceptProposal();
+  Future<SyncProposalAnswer> acceptSyncProposal() =>
+      syncActivation.acceptProposal();
 }

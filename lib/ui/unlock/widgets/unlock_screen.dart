@@ -38,7 +38,9 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
 
   /// Offers the biometrics right away when they are enabled.
   Future<void> _prepareBiometrics() async {
-    final available = await ref.read(unlockViewModelProvider).canUnlockWithBiometrics();
+    final available = await ref
+        .read(unlockViewModelProvider)
+        .canUnlockWithBiometrics();
     if (!mounted) {
       return;
     }
@@ -59,7 +61,9 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
   }
 
   Future<void> _unlockWithBiometrics() async {
-    await _runUnlock(() => ref.read(unlockViewModelProvider).unlockWithBiometrics());
+    await _runUnlock(
+      () => ref.read(unlockViewModelProvider).unlockWithBiometrics(),
+    );
   }
 
   Future<void> _runUnlock(Future<void> Function() unlock) async {
@@ -107,7 +111,9 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
     try {
       await ref.read(unlockViewModelProvider).useAnotherFile();
     } on BiometricCancelledException {
-      _showError('Confirmez avec la biométrie pour utiliser un autre fichier : elle sera désactivée pour ce coffre.');
+      _showError(
+        'Confirmez avec la biométrie pour utiliser un autre fichier : elle sera désactivée pour ce coffre.',
+      );
     }
   }
 

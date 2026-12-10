@@ -29,8 +29,10 @@ void main() {
     await logInAndEnableSync(deviceB);
   });
 
-  EntryUseCase entries(ProviderContainer device) => device.read(entryUseCaseProvider);
-  SyncUseCase sync(ProviderContainer device) => device.read(syncUseCaseProvider);
+  EntryUseCase entries(ProviderContainer device) =>
+      device.read(entryUseCaseProvider);
+  SyncUseCase sync(ProviderContainer device) =>
+      device.read(syncUseCaseProvider);
 
   /// Runs [action] at [offset] from now, so that the modification dates are ordered.
   Future<T> at<T>(Duration offset, Future<T> Function() action) {
@@ -38,7 +40,11 @@ void main() {
     return withClock(Clock.fixed(instant), action);
   }
 
-  EntryDraft draft(String groupUuid, {String title = 'Site', String password = 'initial'}) {
+  EntryDraft draft(
+    String groupUuid, {
+    String title = 'Site',
+    String password = 'initial',
+  }) {
     return EntryDraft(
       title: title,
       username: 'user',
@@ -52,12 +58,14 @@ void main() {
   /// Device A creates the vault with one account and shares it with device B.
   /// Returns the uuid of the root folder and of the account.
   Future<({String root, String site})> shareVaultWithOneAccount() async {
-    await deviceA.read(vaultUseCaseProvider).createVault(
-          masterPassword: masterPassword,
-          security: fastSecurity,
-        );
+    await deviceA
+        .read(vaultUseCaseProvider)
+        .createVault(masterPassword: masterPassword, security: fastSecurity);
     final root = entries(deviceA).getGroupContent(null).group.uuid;
-    final site = await at(const Duration(hours: 1), () => entries(deviceA).createEntry(draft(root)));
+    final site = await at(
+      const Duration(hours: 1),
+      () => entries(deviceA).createEntry(draft(root)),
+    );
     expect(await sync(deviceA).synchronize(), SyncOutcome.created);
 
     final remote = (await sync(deviceB).listRemoteVaults()).single;
@@ -77,7 +85,10 @@ void main() {
     final vault = await shareVaultWithOneAccount();
 
     /* A deletes the account for good and sends the vault: version 2 */
-    await at(const Duration(hours: 2), () => deletePermanently(deviceA, vault.site));
+    await at(
+      const Duration(hours: 2),
+      () => deletePermanently(deviceA, vault.site),
+    );
     expect(entries(deviceA).getEntryDetails(vault.site), isNull);
     expect(await sync(deviceA).synchronize(), SyncOutcome.uploaded);
     expect(server.vaults.values.single.version, 2);
@@ -88,12 +99,16 @@ void main() {
 
     /* B adds another account and sends its vault: A receives it, the account stays deleted */
     await at(const Duration(hours: 3), () {
-      return entries(deviceB).createEntry(draft(vault.root, title: 'Other', password: 'other'));
+      return entries(
+        deviceB,
+      ).createEntry(draft(vault.root, title: 'Other', password: 'other'));
     });
     expect(await sync(deviceB).synchronize(), SyncOutcome.uploaded);
     expect(await sync(deviceA).synchronize(), SyncOutcome.downloaded);
     expect(entries(deviceA).getEntryDetails(vault.site), isNull);
-    expect(entries(deviceA).getAllEntries().map((entry) => entry.title), ['Other']);
+    expect(entries(deviceA).getAllEntries().map((entry) => entry.title), [
+      'Other',
+    ]);
 
     /* Nothing is left to exchange, and the account is gone everywhere */
     expect(await sync(deviceB).synchronize(), SyncOutcome.upToDate);
@@ -101,42 +116,68 @@ void main() {
     expect(entries(deviceB).getEntryDetails(vault.site), isNull);
   });
 
-  test('an account deleted for good on A stays deleted when B sends its vault first', () async {
-    final vault = await shareVaultWithOneAccount();
+  test(
+    'an account deleted for good on A stays deleted when B sends its vault first',
+    () async {
+      final vault = await shareVaultWithOneAccount();
 
-    /* B adds another account and sends the vault first: version 2 */
-    await at(const Duration(hours: 2), () {
-      return entries(deviceB).createEntry(draft(vault.root, title: 'Other', password: 'other'));
-    });
-    expect(await sync(deviceB).synchronize(), SyncOutcome.uploaded);
+      /* B adds another account and sends the vault first: version 2 */
+      await at(const Duration(hours: 2), () {
+        return entries(
+          deviceB,
+        ).createEntry(draft(vault.root, title: 'Other', password: 'other'));
+      });
+      expect(await sync(deviceB).synchronize(), SyncOutcome.uploaded);
 
-    /* A deletes the account for good, then merges B's vault which still has it */
-    await at(const Duration(hours: 3), () => deletePermanently(deviceA, vault.site));
-    expect(await sync(deviceA).synchronize(), SyncOutcome.merged);
-    expect(entries(deviceA).getEntryDetails(vault.site), isNull);
-    expect(entries(deviceA).getAllEntries().map((entry) => entry.title), ['Other']);
+      /* A deletes the account for good, then merges B's vault which still has it */
+      await at(
+        const Duration(hours: 3),
+        () => deletePermanently(deviceA, vault.site),
+      );
+      expect(await sync(deviceA).synchronize(), SyncOutcome.merged);
+      expect(entries(deviceA).getEntryDetails(vault.site), isNull);
+      expect(entries(deviceA).getAllEntries().map((entry) => entry.title), [
+        'Other',
+      ]);
 
-    /* B receives the deletion */
-    expect(await sync(deviceB).synchronize(), SyncOutcome.downloaded);
-    expect(entries(deviceB).getEntryDetails(vault.site), isNull);
-    expect(entries(deviceB).getAllEntries().map((entry) => entry.title), ['Other']);
-  });
+      /* B receives the deletion */
+      expect(await sync(deviceB).synchronize(), SyncOutcome.downloaded);
+      expect(entries(deviceB).getEntryDetails(vault.site), isNull);
+      expect(entries(deviceB).getAllEntries().map((entry) => entry.title), [
+        'Other',
+      ]);
+    },
+  );
 
-  test('an account modified on B after its deletion on A comes back on both devices', () async {
-    final vault = await shareVaultWithOneAccount();
+  test(
+    'an account modified on B after its deletion on A comes back on both devices',
+    () async {
+      final vault = await shareVaultWithOneAccount();
 
-    /* A deletes the account for good and sends the vault */
-    await at(const Duration(hours: 2), () => deletePermanently(deviceA, vault.site));
-    expect(await sync(deviceA).synchronize(), SyncOutcome.uploaded);
+      /* A deletes the account for good and sends the vault */
+      await at(
+        const Duration(hours: 2),
+        () => deletePermanently(deviceA, vault.site),
+      );
+      expect(await sync(deviceA).synchronize(), SyncOutcome.uploaded);
 
-    /* B changes the password later, without knowing: the change wins over the deletion */
-    await at(const Duration(hours: 3), () {
-      return entries(deviceB).updateEntry(vault.site, draft(vault.root, password: 'changed on B'));
-    });
-    expect(await sync(deviceB).synchronize(), SyncOutcome.merged);
-    expect(entries(deviceB).getEntryDetails(vault.site)!.password, 'changed on B');
+      /* B changes the password later, without knowing: the change wins over the deletion */
+      await at(const Duration(hours: 3), () {
+        return entries(
+          deviceB,
+        ).updateEntry(vault.site, draft(vault.root, password: 'changed on B'));
+      });
+      expect(await sync(deviceB).synchronize(), SyncOutcome.merged);
+      expect(
+        entries(deviceB).getEntryDetails(vault.site)!.password,
+        'changed on B',
+      );
 
-    expect(await sync(deviceA).synchronize(), SyncOutcome.downloaded);
-    expect(entries(deviceA).getEntryDetails(vault.site)!.password, 'changed on B');
-  });
+      expect(await sync(deviceA).synchronize(), SyncOutcome.downloaded);
+      expect(
+        entries(deviceA).getEntryDetails(vault.site)!.password,
+        'changed on B',
+      );
+    },
+  );
 }

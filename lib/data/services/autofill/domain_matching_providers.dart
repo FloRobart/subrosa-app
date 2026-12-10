@@ -7,7 +7,9 @@ import 'package:subrosa_app/utils/public_suffix_list.dart';
 /// Provides the public suffix list of the application. The list is parsed once at
 /// startup from the bundled asset and injected with [loadBundledPublicSuffixList].
 final publicSuffixListProvider = Provider<PublicSuffixList>((ref) {
-  throw StateError('The public suffix list is loaded at startup, see loadBundledPublicSuffixList.');
+  throw StateError(
+    'The public suffix list is loaded at startup, see loadBundledPublicSuffixList.',
+  );
 });
 
 /// Provides the [DomainMatcher] of the application.

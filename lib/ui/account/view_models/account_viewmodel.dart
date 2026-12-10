@@ -18,7 +18,9 @@ final accountViewModelProvider = Provider<AccountViewModel>((ref) {
 });
 
 /// Provides the vaults of the user on the server.
-final remoteVaultsProvider = FutureProvider.autoDispose<List<RemoteVault>>((ref) {
+final remoteVaultsProvider = FutureProvider.autoDispose<List<RemoteVault>>((
+  ref,
+) {
   return ref.read(syncUseCaseProvider).listRemoteVaults();
 });
 
@@ -57,9 +59,13 @@ class AccountViewModel {
     await syncActivation.setEnabled(false);
   }
 
-  Future<void> setSyncEnabled(bool enabled) => syncActivation.setEnabled(enabled);
+  Future<void> setSyncEnabled(bool enabled) =>
+      syncActivation.setEnabled(enabled);
 
-  Future<SyncOutcome> synchronize({String? remotePassword, bool? keepRemotePassword}) {
+  Future<SyncOutcome> synchronize({
+    String? remotePassword,
+    bool? keepRemotePassword,
+  }) {
     return syncUseCase.synchronize(
       remotePassword: remotePassword,
       keepRemotePassword: keepRemotePassword,
@@ -69,7 +75,8 @@ class AccountViewModel {
   /// Whether the vault now opens with [password], null while it is locked. Asked after a
   /// synchronisation that had to choose between two master passwords: only the vault
   /// itself tells which one it kept, whatever stopped the synchronisation on the way.
-  bool? vaultOpensWith(String password) => vaultUseCase.isMasterPassword(password);
+  bool? vaultOpensWith(String password) =>
+      vaultUseCase.isMasterPassword(password);
 
   /// The user chose to send the vault of this device as a new vault of the account,
   /// next to the ones the account already keeps.
@@ -82,7 +89,10 @@ class AccountViewModel {
   /// Gets a vault of the server on this device, and keeps it synchronised: the user got
   /// it from the account to share it with the other devices. The synchronisation turned
   /// on merges it with the open vault when both are the same vault.
-  Future<RemoteVaultAdoption> adoptRemoteVault(RemoteVault vault, String masterPassword) async {
+  Future<RemoteVaultAdoption> adoptRemoteVault(
+    RemoteVault vault,
+    String masterPassword,
+  ) async {
     final adoption = await syncUseCase.adoptRemoteVault(vault, masterPassword);
     await syncActivation.setEnabled(true);
 

@@ -4,36 +4,23 @@ Liste de contrôle pour la Play Console (<https://play.google.com/console>). Les
 
 # Avant de commencer
 
-- [ ] La politique de confidentialité est **hébergée à une URL publique** (`PRIVACY_POLICY.md` : GitHub Pages, ou le fichier brut du dépôt) et cette URL est dans `lib/config/legal_links.dart` (`LegalLinks.privacyPolicyUrl`). Google Play la demande et refuse une application de cette catégorie sans elle.
-- [ ] `.env.release` contient les URL de production (`https://` obligatoire : une version release refuse de démarrer sinon).
-- [ ] Le keystore existe et `android/key.properties` est rempli ([`SIGNATURE_ANDROID.md`](SIGNATURE_ANDROID.md)).
-- [ ] `pubspec.yaml` porte la bonne version (`0.1.0+1` : `versionName` 0.1.0, `versionCode` 1 ; le `versionCode` doit augmenter à chaque envoi).
-- [ ] `CHANGELOG.md` et `fastlane/metadata/android/*/changelogs/<versionCode>.txt` sont à jour.
+- [ ] La politique de confidentialité est **publiée** sur le site de SubRosa (<https://subrosa.florobart.fr/confidentialite/>, le contenu de `PRIVACY_POLICY.md`) : c'est l'URL de `lib/config/legal_links.dart` (`LegalLinks.privacyPolicyUrl`). Google Play la demande et refuse une application de cette catégorie sans elle.
+- [ ] La clé de release existe et ses quatre secrets `ANDROID_*` sont dans le dépôt GitHub ([`SIGNATURE_ANDROID.md`](SIGNATURE_ANDROID.md)).
 - [ ] Au moins deux captures d'écran par langue dans `fastlane/metadata/android/*/images/phoneScreenshots/` (voir le README de ce dossier).
 
-# Compiler l'App Bundle
+La version, le `versionCode` et les adresses des serveurs de production ne demandent rien : la CI écrit la version dans `pubspec.yaml` (`1.0.0+1000000`, le `versionCode` valant `X × 1 000 000 + Y × 1 000 + Z`), et une release construite sans `--dart-define` vise les serveurs de production de `lib/config/app_config.dart`, en `https`.
 
-Google Play n'accepte que le format AAB :
+# L'App Bundle
 
-```bash
-cp .env.release .env
-```
+Google Play n'accepte que le format AAB. Avec les secrets de signature, la CI ([FloRobart/github-ci](https://github.com/FloRobart/github-ci/blob/main/flutter/README.md#google-play)) attache à chaque GitHub Release `subrosa-app-vX.Y.Z.apk` et `subrosa-app-vX.Y.Z.aab`, signés avec la clé de release. Vérifier que l'APK fonctionne sur un appareil avant d'envoyer le bundle : biométrie, remplissage automatique, import et export de fichier, synchronisation.
 
-```bash
-flutter build appbundle --release
-```
+La **première version** est envoyée à la main, avec l'AAB attaché à la GitHub Release de la version finale `v1.0.0` (pas une release candidate : elle a le même `versionCode` que sa version finale, que la CI ne pourrait plus envoyer). Les versions suivantes sont envoyées par la CI, une fois le secret `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` créé : voir la marche à suivre de github-ci (compte de service Google Cloud invité dans la Play Console). Un compte développeur personnel récent doit d'abord passer par un test fermé : régler alors l'option `google-play-track: alpha` de la CI le temps d'avoir accès à la production.
 
-Le fichier est dans `build/app/outputs/bundle/release/app-release.aab`. Vérifier que l'APK release fonctionne sur un appareil avant d'envoyer le bundle (`flutter build apk --release`, puis installer `build/app/outputs/flutter-apk/app-release.apk`) : biométrie, remplissage automatique, import et export de fichier, synchronisation.
+# Signature : importer la clé de release
 
-# Signature : Google Play App Signing et clé d'upload
+Par défaut, la Play Console fait signer l'application par une clé que Google génère lui-même (*Play App Signing*). Les utilisateurs ne pourraient alors pas passer de Google Play à F-Droid ou à la GitHub Release, ni l'inverse, sans désinstaller l'application, et donc sans perdre leur coffre local.
 
-Pour une nouvelle application, la Play Console impose la **signature par Google Play** (*Play App Signing*) :
-
-- Google génère et conserve la **clé de signature de l'application**, celle qui signe les APK livrés aux utilisateurs.
-- La clé locale de `android/key.properties` devient la **clé d'upload** : elle signe l'AAB envoyé à la console, Google vérifie cette signature puis re-signe avec la clé de l'application. Si la clé d'upload est perdue ou compromise, Google peut en enregistrer une nouvelle sur demande (*Configuration > Intégrité de l'application > Demander la réinitialisation de la clé d'upload*).
-- À la première publication, choisir « Laisser Google générer la clé de signature de l'application » ; la clé d'upload est enregistrée automatiquement au premier envoi d'un AAB signé.
-
-Conséquence pour F-Droid : les APK de Google Play et ceux de F-Droid sont signés par deux clés différentes ; un utilisateur ne peut pas passer de l'un à l'autre sans désinstaller. C'est normal et attendu, le dire dans la description si besoin.
+Pour garder une seule signature partout, **à la création de l'application** : *Play App Signing* → utiliser une autre clé → exporter et importer une clé depuis un Java KeyStore, avec l'outil PEPK fourni par la Play Console, et y donner la clé de release de [`SIGNATURE_ANDROID.md`](SIGNATURE_ANDROID.md). Ce choix est définitif.
 
 # Fiche Play Store
 
@@ -112,9 +99,9 @@ Non concernée. Un gestionnaire de mots de passe n'entre pas dans les catégorie
 # Mise en production
 
 1. Créer la version dans *Production* (ou d'abord *Tests internes*, conseillé pour vérifier l'installation depuis le Play Store).
-2. Envoyer `app-release.aab`.
-3. Coller les notes de version (`fastlane/metadata/android/fr-FR/changelogs/1.txt`, max 500 caractères).
+2. Envoyer `subrosa-app-v1.0.0.aab`, attaché à la GitHub Release `v1.0.0`.
+3. Coller les notes de version (`fastlane/metadata/android/fr-FR/changelogs/1000000.txt`, max 500 caractères).
 4. Vérifier que la fiche, la classification, l'audience, la sécurité des données et la politique de confidentialité sont toutes « terminées » dans le tableau de bord.
 5. Envoyer en révision. La première revue d'un gestionnaire de mots de passe peut prendre plusieurs jours.
 
-Après publication, taguer le commit (`git tag v0.1.0 && git push origin v0.1.0`) : c'est le même tag qui sert à F-Droid ([`F_DROID.md`](F_DROID.md)).
+Rien à taguer : la CI a créé le tag `v1.0.0` et sa GitHub Release, le même tag que F-Droid reconstruit ([`F_DROID.md`](F_DROID.md)).

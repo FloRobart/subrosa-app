@@ -47,6 +47,7 @@ Android est la cible principale, Linux et Windows sont également supportés.
 - [x] Copie du mot de passe effacée automatiquement du presse-papiers
 - [x] Verrouillage automatique (arrière-plan, inactivité) et déverrouillage biométrique
 - [x] Thèmes clair / sombre / système, et thèmes personnalisés au format JSON
+- [x] Icônes des sites à la place de la première lettre des comptes (optionnel, désactivé par défaut)
 - [x] Options avancées de KeePass (fonction de dérivation de clé, chiffrement)
 - [x] Export d'une copie du fichier, changement du mot de passe principal
 - [x] Remplissage automatique des autres applications et navigateurs (Android 10+), avec comparaison des sites par la Public Suffix List
@@ -71,6 +72,7 @@ Android est la cible principale, Linux et Windows sont également supportés.
 - **Écrans internes** : l'activité principale, exportée parce qu'elle est le lanceur, ignore tout ce qu'une autre application peut mettre dans l'intent qui la lance (lien profond, route initiale, mode d'arrière-plan, moteur en cache), et l'écran de choix du remplissage automatique ne s'ouvre que dans la fenêtre du remplissage.
 - **Journaux** : une version release n'écrit rien dans le journal système (les journaux de l'application ne sont actifs qu'en debug). Ceux du plugin de remplissage automatique, qui nommeraient chaque application et chaque site où un formulaire est ouvert, sont coupés dans tous les cas (`android/app/src/main/resources/tinylog.properties`).
 - **Confidentialité** : aucune mesure d'audience, aucune publicité, aucun rapport de plantage, aucun SDK tiers. La [politique de confidentialité](PRIVACY_POLICY.md) ([english](PRIVACY_POLICY.en.md)) décrit ce qui est traité, où, combien de temps et comment le supprimer ; elle est accessible depuis « Paramètres > À propos », avec la version, la licence, le code source et le texte de la licence.
+- **Icônes des sites** : désactivées par défaut ; l'application les propose une fois en haut du coffre, puis dans « Paramètres > Icônes des sites ». Le site d'un compte vient de son adresse, sinon de son titre quand c'est un nom de domaine, sinon de son application Android (`com.github.android` donne `github.com`). L'icône est demandée directement au site, sans serveur intermédiaire : sa page d'accueil (balises `<link rel="icon">` et `apple-touch-icon`, `lib/utils/html_icon_links.dart`), puis `/favicon.ico`. Les requêtes passent par un client HTTP distinct de celui du compte (aucun jeton, aucun cookie), en HTTPS seulement, avec une identité de navigateur générique qui ne nomme pas l'application. Les redirections sont suivies à la main, vers des sites publics en HTTPS seulement ; une adresse IP, `localhost` ou un nom de réseau privé (`.local`, `.lan`, `.home.arpa`…) n'est jamais contacté. Chaque réponse est plafonnée (512 Kio, 15 secondes), quatre images au plus sont essayées par site et quatre sites au plus sont interrogés en même temps. L'image est décodée par le moteur de Flutter, qui refuse ce qui n'est pas une image ; sa taille est lue avant le décodage (16 à 4096 pixels, proportions d'une icône). L'application ne garde et n'affiche qu'une copie réencodée en PNG de 128 pixels. Le cache (`lib/data/repositories/website_icons/`) est chiffré en AES-256-GCM avec une clé aléatoire du stockage sécurisé. Le nom de chaque fichier est un HMAC du site, et le nom est authentifié avec le contenu. Sans stockage sécurisé, rien n'est écrit. Une icône est redemandée après 60 jours, un site sans icône après 14 jours, un site injoignable après un jour. Désactiver l'option efface le cache et sa clé. Rien n'est jamais écrit dans le coffre.
 - **Remplissage automatique** : le site annoncé par une application n'est cru que si Android a vérifié que l'application possède ce site, ou si l'application est un navigateur reconnu à sa signature ; savoir ouvrir un lien web ne suffit pas, porter le nom de paquet d'un navigateur non plus. Les signatures connues sont celles de la liste que Google publie pour les gestionnaires de mots de passe (`lib/config/known_browser_certificates.dart`) ; un autre navigateur, par exemple une version de F-Droid, est signalé, et l'utilisateur peut choisir de lui faire confiance : sa signature est alors retenue. Un compte n'est jamais lié au paquet d'un navigateur. Quand aucun compte ne correspond, aucun n'est proposé d'office : la liste complète ne s'ouvre qu'après un avertissement, car une imitation est justement ce qui ne correspond à rien. Un mot de passe enregistré pour un site `https` n'est rempli dans une page `http` qu'après confirmation. Sinon, seuls les comptes liés à l'application elle-même (`androidapp://`) sont proposés, et seulement si Android a lui-même identifié l'application. Un compte n'est jamais proposé parce que le nom de l'application ressemble à son site. Deux sites sont considérés identiques quand ils partagent le même domaine enregistrable selon la Public Suffix List (`assets/public_suffix_list.dat`) : `alice.github.io` et `bob.github.io` sont deux sites différents.
 
 # Technologies utilisées
@@ -96,9 +98,12 @@ Même stack technique qu'[Econoris](https://github.com/FloRobart/econoris-app) :
 
 L'application charge la configuration dans cet ordre de priorité :
 
-1. Fichier `.env` embarqué comme asset et chargé par `flutter_dotenv` (le fichier doit exister au moment de la compilation : copiez `.env.example` vers `.env`, il est ignoré par git)
-2. Valeurs de compilation via `--dart-define` (`--dart-define-from-file=.env`)
-3. Valeurs de fallback dans le code (`lib/config/app_config.dart`)
+1. Valeurs de compilation via `--dart-define` (`--dart-define-from-file=.env`)
+2. Valeurs de fallback dans le code (`lib/config/app_config.dart`) : celles de la **production**
+
+La release Android est construite sans `--dart-define`, par la CI comme par F-Droid, qui la recompile depuis le code source. Les valeurs de fallback sont donc celles de la production : `https://api.floraccess.florobart.fr` pour l'authentification et `https://api.subrosa.florobart.fr` pour la synchronisation. Aucun fichier `.env` n'est embarqué dans l'application.
+
+Pour viser les services locaux, copiez `.env.example` vers `.env` (ignoré par git) et passez-le à la compilation avec `--dart-define-from-file=.env`.
 
 Une version release refuse de démarrer si `AUTH_URL` ou `SYNC_URL` n'est pas une URL `https`.
 
@@ -145,19 +150,33 @@ cd packages/kdbx && dart pub get && dart test
 
 ## Compiler
 
+Sans option, un build vise les serveurs de production, comme l'APK publié :
+
 ```bash
-flutter build apk --dart-define-from-file=.env
+flutter build apk --release
 ```
 
 ```bash
-flutter build linux --dart-define-from-file=.env
+flutter build linux --release
 ```
 
 ```bash
-flutter build windows --dart-define-from-file=.env
+flutter build windows --release
 ```
 
-Les icônes sont générées à partir de `assets/icons/` avec `scripts/generate_icons_from_assets.sh`.
+Pour viser les services locaux (en debug ou en profile : une version release refuse les URL `http` de `.env.example`) :
+
+```bash
+flutter build apk --debug --dart-define-from-file=.env
+```
+
+Sans `android/key.properties`, l'APK release est signé avec la clé de debug : il s'installe sur un téléphone, mais aucun store ne l'accepte. Les versions publiées sont signées par la CI (voir [Publication](#publication)).
+
+Toutes les icônes viennent du dessin `branding/subrosa-logo.jpg`. `scripts/generate_icons_from_assets.sh` lance d'abord `scripts/generate_brand_icons.py`, qui écrit `assets/icons/`, l'icône Windows, l'icône du remplissage automatique et les images de la fiche F-Droid. Il lance ensuite `flutter_launcher_icons` pour les icônes Android, classiques, adaptatives et monochromes (icônes à thème d'Android 13+). Pour mettre aussi à jour le site vitrine et l'API :
+
+```bash
+python3 scripts/generate_brand_icons.py --vitrine ../subrosa-vitrine --api ../subrosa-api
+```
 
 # Linux et Windows
 
@@ -180,8 +199,10 @@ sudo apt install clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev
 ```
 
 ```bash
-flutter build linux --release --dart-define-from-file=.env
+flutter build linux --release
 ```
+
+Sans option, le build vise les serveurs de production (voir [Configuration des environnements](#configuration-des-environnements)).
 
 Le bundle est créé dans `build/linux/x64/release/bundle/` : l'exécutable `subrosa_app`, ses données dans `data/` et ses bibliothèques dans `lib/` (dont `libargon2_ffi_plugin.so`, l'Argon2 natif). Le dossier se copie tel quel ; l'exécutable ne doit pas être déplacé hors du bundle.
 
@@ -199,8 +220,10 @@ Les fichiers de l'application sont dans `~/.local/share/fr.subrosa.subrosa_app/`
 Prérequis : Visual Studio 2022 avec la charge de travail « Desktop development with C++ » (elle fournit MSVC, CMake et Ninja ; `flutter doctor` doit la voir).
 
 ```bash
-flutter build windows --release --dart-define-from-file=.env
+flutter build windows --release
 ```
+
+Sans option, le build vise les serveurs de production (voir [Configuration des environnements](#configuration-des-environnements)).
 
 Le programme est créé dans `build\windows\x64\runner\Release\` : `subrosa_app.exe`, `flutter_windows.dll`, les DLL des plugins (dont `argon2_ffi_plugin.dll`) et le dossier `data\`. Le dossier entier doit être copié ; les machines sans Visual Studio ont besoin du « Microsoft Visual C++ Redistributable » 2015-2022.
 
@@ -217,8 +240,8 @@ lib/
 ├── config/            ← configuration, constantes, clés de stockage
 ├── data/
 │   ├── models/        ← DTO de l'API et conversions kdbx <-> domaine
-│   ├── repositories/  ← fichier du coffre, préférences, thèmes, auth, synchronisation
-│   └── services/      ← kdbx (Argon2 en isolate), session du coffre, sécurité, API, autofill
+│   ├── repositories/  ← fichier du coffre, préférences, thèmes, auth, synchronisation, icônes des sites
+│   └── services/      ← kdbx (Argon2 en isolate), session du coffre, sécurité, API, autofill, icônes des sites
 ├── domain/
 │   ├── models/        ← modèles immuables (freezed)
 │   └── use_cases/     ← coffre, comptes, dossiers, paramètres, thèmes, auth, sync, autofill
@@ -273,31 +296,31 @@ Par prudence, SubRosa signale les sites qu'Android n'a pas pu vérifier, et les 
 
 # Publication
 
-SubRosa est publiée sur Google Play et sur F-Droid à partir du même dépôt. Tout ce qui sert à la publication est versionné :
+SubRosa est publiée comme Econoris, par la CI commune [FloRobart/github-ci](https://github.com/FloRobart/github-ci) (`.github/workflows/ci.yml`) : git flow, qualité (`dart format`, `flutter analyze`, `flutter test`, build Android de contrôle) à chaque pull request, puis release à chaque merge sur `main`.
 
-- `PRIVACY_POLICY.md` et `PRIVACY_POLICY.en.md` : la politique de confidentialité, à héberger à une URL publique (GitHub Pages ou le fichier brut du dépôt) et à renseigner dans `lib/config/legal_links.dart`.
-- `fastlane/metadata/android/` : les textes de la fiche (`fr-FR`, `en-US`), l'icône, la bannière et les notes de version (`changelogs/<versionCode>.txt`), lus par F-Droid et acceptés par la Play Console. Les captures d'écran sont à ajouter dans `images/phoneScreenshots/` (voir son README).
-- `.env.release` : les URL publiques de production, commitées pour que F-Droid puisse reproduire le build (`cp .env.release .env` avant `flutter build`). Une version release refuse une URL qui n'est pas en `https`.
-- `android/key.properties` (jamais commité, modèle dans `android/key.properties.example`) : la clé qui signe la version release. Sans ce fichier, le build release n'est pas signé, ce qui est ce que F-Droid attend. Voir `docs/publication/SIGNATURE_ANDROID.md`.
-- `fdroid/fr.subrosa.app.yml` : la recette de compilation pour F-Droid, à soumettre au dépôt fdroiddata. Voir `fdroid/README.md` et `docs/publication/F_DROID.md`.
-- `docs/publication/PLAY_STORE.md` : la liste de contrôle de la Play Console (formulaire de sécurité des données, classification, signature par Google Play).
+- **Version** : la CI calcule la version depuis les commits (Conventional Commits) et l'écrit dans `pubspec.yaml`, avec le `versionCode` Android en build number : `version: 1.0.0+1000000`, le `versionCode` valant `X × 1 000 000 + Y × 1 000 + Z`. La première version est `1.0.0`.
+- **GitHub Release** : la CI crée le tag `vX.Y.Z` et la release, avec ses notes, et y attache `subrosa-app-vX.Y.Z.apk` (et `subrosa-app-vX.Y.Z.aab`), signés avec la clé de release. Le bouton **Run workflow** publie une release candidate (`v1.0.0-rc.1`), en pre-release.
+- **F-Droid** : F-Droid reconstruit chaque tag et publie l'APK de la GitHub Release, signé avec la même clé. La CI vérifie avant chaque publication que F-Droid reconstruira un APK identique.
+- **Google Play** : l'AAB est envoyé par la CI une fois l'application créée dans la Play Console et le secret `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` ajouté.
+
+L'APK est construit sans `--dart-define`, dans l'image et le dossier de build de F-Droid : les adresses des serveurs de production sont les valeurs par défaut de `lib/config/app_config.dart`.
+
+Secrets du dépôt GitHub (Settings → Secrets and variables → Actions) :
+
+| Secret | Rôle |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | Clé de release : voir `docs/publication/SIGNATURE_ANDROID.md`. Sans eux, l'APK de la release est signé avec la clé de debug. |
+| `F_DROID_ENABLE` | `true` : clé de release obligatoire et contrôle de reproductibilité pour F-Droid. Voir `docs/publication/F_DROID.md`. |
+| `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | Facultatif : envoi de l'AAB sur Google Play. Voir `docs/publication/PLAY_STORE.md`. |
+
+Ce qui sert à la publication est versionné :
+
+- `PRIVACY_POLICY.md` et `PRIVACY_POLICY.en.md` : la politique de confidentialité, publiée sur le site de SubRosa (<https://subrosa.florobart.fr/confidentialite/>, l'adresse de `lib/config/legal_links.dart`).
+- `fastlane/metadata/android/` : les textes de la fiche (`fr-FR`, `en-US`), l'icône, la bannière, les captures d'écran et les notes de version (`changelogs/<versionCode>.txt`, par exemple `1000000.txt` pour `1.0.0`), lus par F-Droid et acceptés par la Play Console.
+- `android/key.properties.example` : le modèle de `android/key.properties`, pour signer un build sur son poste. La CI écrit ce fichier elle-même, à partir des secrets.
+- `fdroid/fr.subrosa.app.yml` : la recette de F-Droid, à soumettre une fois au dépôt fdroiddata. Voir `fdroid/README.md` et `docs/publication/F_DROID.md`.
+- `docs/publication/PLAY_STORE.md` : la liste de contrôle de la Play Console (formulaire de sécurité des données, classification, signature).
 - `CHANGELOG.md` : l'historique des versions, au format Keep a Changelog.
-
-Publier une version :
-
-```bash
-cp .env.release .env
-```
-
-```bash
-flutter build appbundle --release
-```
-
-```bash
-flutter build apk --release
-```
-
-Puis créer le tag `v<version>` (`v0.1.0` pour `version: 0.1.0+1` dans `pubspec.yaml`) : c'est lui que F-Droid compile. Chaque version publiée doit porter un `versionCode` (le nombre après le `+`) strictement supérieur au précédent.
 
 # Auteur
 

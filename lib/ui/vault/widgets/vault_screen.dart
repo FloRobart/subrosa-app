@@ -13,6 +13,7 @@ import 'package:subrosa_app/ui/vault/view_models/vault_viewmodel.dart';
 import 'package:subrosa_app/ui/vault/widgets/sync_failure_banner.dart';
 import 'package:subrosa_app/ui/vault/widgets/sync_proposal_card.dart';
 import 'package:subrosa_app/ui/vault/widgets/vault_body.dart';
+import 'package:subrosa_app/ui/vault/widgets/website_icons_proposal_card.dart';
 
 /// Main screen: the accounts and folders of the vault.
 class VaultScreen extends ConsumerWidget {
@@ -59,7 +60,8 @@ class VaultScreen extends ConsumerWidget {
   }
 
   /// The root folder shows, above its content, what the synchronisation waits for from
-  /// the user, and the proposal of the synchronisation until the user answers it.
+  /// the user, then the proposals of the synchronisation and of the icons of the
+  /// websites until the user answers them, one at a time.
   Widget _buildBody(GroupContent content, {required bool isRoot}) {
     if (!isRoot) {
       return VaultBody(content: content);
@@ -69,6 +71,7 @@ class VaultScreen extends ConsumerWidget {
       children: [
         const SyncFailureBanner(),
         const SyncProposalCard(),
+        const WebsiteIconsProposalCard(),
         Expanded(child: VaultBody(content: content)),
       ],
     );
@@ -101,7 +104,9 @@ class VaultScreen extends ConsumerWidget {
           icon: const Icon(Icons.settings_outlined),
         ),
       ],
-      body: content == null ? const LoadingWidget() : _buildBody(content, isRoot: isRoot),
+      body: content == null
+          ? const LoadingWidget()
+          : _buildBody(content, isRoot: isRoot),
       floatingActionButton: content == null || content.group.isRecycleBin
           ? null
           : FloatingActionButton(

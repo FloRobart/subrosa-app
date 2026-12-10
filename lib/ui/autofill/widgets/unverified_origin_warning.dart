@@ -28,7 +28,10 @@ class UnrecognisedBrowserWarning extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.warning_amber_outlined, color: AppTheme.warningColor),
+              const Icon(
+                Icons.warning_amber_outlined,
+                color: AppTheme.warningColor,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -70,7 +73,10 @@ class UnverifiedOriginWarning extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.warning_amber_outlined, color: AppTheme.warningColor),
+          const Icon(
+            Icons.warning_amber_outlined,
+            color: AppTheme.warningColor,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(

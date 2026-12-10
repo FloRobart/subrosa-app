@@ -27,7 +27,11 @@ class SyncRepositoryRemote {
   }
 
   /// Throws [VaultVersionConflictException] when the server holds another version.
-  Future<VaultDto> uploadContent(String id, Uint8List bytes, int expectedVersion) async {
+  Future<VaultDto> uploadContent(
+    String id,
+    Uint8List bytes,
+    int expectedVersion,
+  ) async {
     return VaultDto.fromJson(
       await vaultApiClient.uploadContent(id, bytes, expectedVersion),
     );

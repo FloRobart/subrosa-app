@@ -67,7 +67,10 @@ void main() {
     });
 
     test('answers false instead of raising when the plugin throws', () async {
-      final service = BiometricService(_MissingLocalAuthentication(), platformSupported: true);
+      final service = BiometricService(
+        _MissingLocalAuthentication(),
+        platformSupported: true,
+      );
 
       expect(await service.isAvailable(), isFalse);
       expect(await service.authenticate('Déverrouiller'), isFalse);

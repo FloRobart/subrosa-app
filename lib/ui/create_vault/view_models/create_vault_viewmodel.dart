@@ -14,7 +14,8 @@ class CreateVaultViewModel {
   final VaultUseCase vaultUseCase;
 
   /// Error shown under the password field, null when the password is acceptable.
-  String? validatePassword(String? password) => validateNewMasterPassword(password);
+  String? validatePassword(String? password) =>
+      validateNewMasterPassword(password);
 
   String? validateConfirmation(String password, String? confirmation) {
     if (confirmation != password) {

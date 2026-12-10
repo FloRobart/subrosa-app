@@ -113,7 +113,9 @@ class ThemeRepositoryLocal {
   ThemeDefinition parseTheme(String content) {
     final ThemeDefinition theme;
     try {
-      theme = ThemeDefinition.fromJson(jsonDecode(content) as Map<String, dynamic>);
+      theme = ThemeDefinition.fromJson(
+        jsonDecode(content) as Map<String, dynamic>,
+      );
     } on Object catch (error) {
       throw FormatException('Thème illisible : $error');
     }
@@ -132,7 +134,9 @@ class ThemeRepositoryLocal {
       );
     }
     if (!_brightnessValues.contains(theme.brightness)) {
-      throw const FormatException('"brightness" doit valoir "light" ou "dark".');
+      throw const FormatException(
+        '"brightness" doit valoir "light" ou "dark".',
+      );
     }
 
     final colors = {
@@ -146,7 +150,9 @@ class ThemeRepositoryLocal {
     for (final color in colors.entries) {
       final value = color.value;
       if (value != null && parseHexColorValue(value) == null) {
-        throw FormatException('La couleur "${color.key}" doit être au format #RRGGBB.');
+        throw FormatException(
+          'La couleur "${color.key}" doit être au format #RRGGBB.',
+        );
       }
     }
   }

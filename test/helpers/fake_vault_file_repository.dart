@@ -41,20 +41,29 @@ class FakeVaultFileRepository implements VaultFileRepository {
   Future<VaultFileInfo> createPrivateFile(String fileName) async {
     final safeName = sanitizeVaultFileName(fileName);
 
-    return VaultFileInfo(path: '$_privateFolder$safeName', name: safeName, isExternal: false);
+    return VaultFileInfo(
+      path: '$_privateFolder$safeName',
+      name: safeName,
+      isExternal: false,
+    );
   }
 
   @override
   Future<List<VaultFileInfo>> listPrivateFiles() async {
-    final paths = files.keys
-        .where((path) => path.startsWith(_privateFolder))
-        .where((path) => path.endsWith(Constantes.vaultFileExtension))
-        .toList()
-      ..sort();
+    final paths =
+        files.keys
+            .where((path) => path.startsWith(_privateFolder))
+            .where((path) => path.endsWith(Constantes.vaultFileExtension))
+            .toList()
+          ..sort();
 
     return [
       for (final path in paths)
-        VaultFileInfo(path: path, name: path.substring(_privateFolder.length), isExternal: false),
+        VaultFileInfo(
+          path: path,
+          name: path.substring(_privateFolder.length),
+          isExternal: false,
+        ),
     ];
   }
 
@@ -72,14 +81,20 @@ class FakeVaultFileRepository implements VaultFileRepository {
   }
 
   @override
-  Future<void> writeBytes(VaultFileInfo file, Uint8List bytes, {String? expectedDigest}) async {
+  Future<void> writeBytes(
+    VaultFileInfo file,
+    Uint8List bytes, {
+    String? expectedDigest,
+  }) async {
     final failure = writeFailure;
     if (failure != null) {
       throw failure;
     }
 
     final previous = files[file.path];
-    if (previous != null && expectedDigest != null && vaultFileDigest(previous) != expectedDigest) {
+    if (previous != null &&
+        expectedDigest != null &&
+        vaultFileDigest(previous) != expectedDigest) {
       throw VaultFileChangedException(file.path);
     }
 
@@ -98,5 +113,6 @@ class FakeVaultFileRepository implements VaultFileRepository {
   Future<bool> exportBytes(String fileName, Uint8List bytes) async => true;
 
   /// Where the previous version of [file] is kept.
-  String backupPathOf(VaultFileInfo file) => '${file.path}${Constantes.vaultBackupExtension}';
+  String backupPathOf(VaultFileInfo file) =>
+      '${file.path}${Constantes.vaultBackupExtension}';
 }

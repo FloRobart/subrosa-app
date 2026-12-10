@@ -29,7 +29,9 @@ class GroupAction {
     }
 
     await _run(
-      () => ref.read(groupUseCaseProvider).createGroup(parentUuid: parentUuid, name: name),
+      () => ref
+          .read(groupUseCaseProvider)
+          .createGroup(parentUuid: parentUuid, name: name),
       successMessage: 'Dossier créé.',
     );
   }
@@ -82,7 +84,10 @@ class GroupAction {
     return '« ${group.name} » et tout son contenu seront déplacés dans la corbeille.';
   }
 
-  Future<void> _run(Future<void> Function() action, {required String successMessage}) async {
+  Future<void> _run(
+    Future<void> Function() action, {
+    required String successMessage,
+  }) async {
     try {
       await action();
       if (context.mounted) {

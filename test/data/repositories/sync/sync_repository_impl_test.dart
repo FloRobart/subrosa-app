@@ -13,7 +13,7 @@ import 'package:subrosa_app/domain/models/sync/sync_exceptions.dart';
 /// A server answering a download with whatever the test decides.
 class FakeSyncRepositoryRemote extends SyncRepositoryRemote {
   FakeSyncRepositoryRemote(this.download)
-      : super(vaultApiClient: VaultApiClient(apiClient: ApiClient(Dio())));
+    : super(vaultApiClient: VaultApiClient(apiClient: ApiClient(Dio())));
 
   final Future<Uint8List> Function() download;
 
@@ -22,7 +22,9 @@ class FakeSyncRepositoryRemote extends SyncRepositoryRemote {
 }
 
 void main() {
-  SyncRepositoryImpl repositoryAnswering(Future<Uint8List> Function() download) {
+  SyncRepositoryImpl repositoryAnswering(
+    Future<Uint8List> Function() download,
+  ) {
     return SyncRepositoryImpl(
       remote: FakeSyncRepositoryRemote(download),
       local: const SyncRepositoryLocal(),
@@ -48,32 +50,41 @@ void main() {
       );
     });
 
-    test('translates the refusals of the server into what the screens explain', () async {
-      DioException refusal(int statusCode) {
-        final request = RequestOptions(path: '/vaults/vault-1/content');
-        return DioException(
-          requestOptions: request,
-          response: Response(requestOptions: request, statusCode: statusCode),
-          type: DioExceptionType.badResponse,
-        );
-      }
+    test(
+      'translates the refusals of the server into what the screens explain',
+      () async {
+        DioException refusal(int statusCode) {
+          final request = RequestOptions(path: '/vaults/vault-1/content');
+          return DioException(
+            requestOptions: request,
+            response: Response(requestOptions: request, statusCode: statusCode),
+            type: DioExceptionType.badResponse,
+          );
+        }
 
-      Future<void> expectTranslation<T>(int statusCode) {
-        final repository = repositoryAnswering(() async => throw refusal(statusCode));
-        return expectLater(repository.downloadRemoteVault('vault-1'), throwsA(isA<T>()));
-      }
+        Future<void> expectTranslation<T>(int statusCode) {
+          final repository = repositoryAnswering(
+            () async => throw refusal(statusCode),
+          );
+          return expectLater(
+            repository.downloadRemoteVault('vault-1'),
+            throwsA(isA<T>()),
+          );
+        }
 
-      await expectTranslation<SyncRemoteVaultNotFoundException>(404);
-      await expectTranslation<SyncUploadTooSlowException>(408);
-      await expectTranslation<SyncLocalFileTooLargeException>(413);
-      await expectTranslation<SyncServerBusyException>(429);
-      await expectTranslation<SyncServerBusyException>(503);
-      await expectTranslation<SyncAccountStorageFullException>(507);
-    });
+        await expectTranslation<SyncRemoteVaultNotFoundException>(404);
+        await expectTranslation<SyncUploadTooSlowException>(408);
+        await expectTranslation<SyncLocalFileTooLargeException>(413);
+        await expectTranslation<SyncServerBusyException>(429);
+        await expectTranslation<SyncServerBusyException>(503);
+        await expectTranslation<SyncAccountStorageFullException>(507);
+      },
+    );
 
     test('translates a transfer stopped by the API client', () async {
       final repository = repositoryAnswering(
-        () async => throw const DownloadTooLargeException(Constantes.maxVaultSizeBytes),
+        () async =>
+            throw const DownloadTooLargeException(Constantes.maxVaultSizeBytes),
       );
 
       await expectLater(

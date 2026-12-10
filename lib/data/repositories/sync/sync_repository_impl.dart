@@ -30,7 +30,8 @@ class SyncRepositoryImpl implements SyncRepository {
   Future<SyncMetadata> getMetadata() => local.getMetadata();
 
   @override
-  Future<void> saveMetadata(SyncMetadata metadata) => local.saveMetadata(metadata);
+  Future<void> saveMetadata(SyncMetadata metadata) =>
+      local.saveMetadata(metadata);
 
   @override
   Future<void> saveMetadataKeepingLocalChanges(SyncMetadata metadata) {
@@ -44,10 +45,12 @@ class SyncRepositoryImpl implements SyncRepository {
   Future<void> archiveLink(SyncMetadata link) => linkArchive.archive(link);
 
   @override
-  Future<SyncMetadata?> takeArchivedLink(String localVaultUuid) => linkArchive.take(localVaultUuid);
+  Future<SyncMetadata?> takeArchivedLink(String localVaultUuid) =>
+      linkArchive.take(localVaultUuid);
 
   @override
-  Future<void> forgetArchivedLinksTo(String remoteVaultId) => linkArchive.forgetLinksTo(remoteVaultId);
+  Future<void> forgetArchivedLinksTo(String remoteVaultId) =>
+      linkArchive.forgetLinksTo(remoteVaultId);
 
   @override
   Future<void> forgetArchivedLinks() => linkArchive.forgetAll();
@@ -70,7 +73,9 @@ class SyncRepositoryImpl implements SyncRepository {
     return _guard(() async {
       final bytes = await remote.downloadContent(id);
       if (bytes.length > Constantes.maxVaultSizeBytes) {
-        throw const SyncRemoteFileTooLargeException(Constantes.maxVaultSizeBytes);
+        throw const SyncRemoteFileTooLargeException(
+          Constantes.maxVaultSizeBytes,
+        );
       }
 
       return bytes;
@@ -151,7 +156,10 @@ class SyncRepositoryImpl implements SyncRepository {
         /* Rate limit, too many uploads in progress or authentication server down */
         return SyncServerBusyException(_retryAfterOf(error.response));
       default:
-        return SyncServerException(statusCode, error.message ?? 'Unknown error');
+        return SyncServerException(
+          statusCode,
+          error.message ?? 'Unknown error',
+        );
     }
   }
 

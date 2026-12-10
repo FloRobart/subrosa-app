@@ -14,36 +14,89 @@ const double _guessesPerLookAlike = 2;
 
 /// Letters without their accent: `é` is typed as easily as `e` on a French keyboard.
 const Map<String, String> _unaccentedLetters = {
-  'à': 'a', 'â': 'a', 'ä': 'a', 'é': 'e', 'è': 'e', 'ê': 'e', 'ë': 'e',
-  'î': 'i', 'ï': 'i', 'ô': 'o', 'ö': 'o', 'ù': 'u', 'û': 'u', 'ü': 'u',
-  'ç': 'c', 'ñ': 'n',
+  'à': 'a',
+  'â': 'a',
+  'ä': 'a',
+  'é': 'e',
+  'è': 'e',
+  'ê': 'e',
+  'ë': 'e',
+  'î': 'i',
+  'ï': 'i',
+  'ô': 'o',
+  'ö': 'o',
+  'ù': 'u',
+  'û': 'u',
+  'ü': 'u',
+  'ç': 'c',
+  'ñ': 'n',
 };
 
 /// The two usual ways of reading look-alike characters as letters: `1` is an `i` in
 /// the first one and an `l` in the second one.
 const List<Map<String, String>> _lookAlikeReadings = [
   {
-    '4': 'a', '@': 'a', '8': 'b', '(': 'c', '3': 'e', '6': 'g', '9': 'g',
-    '1': 'i', '!': 'i', '0': 'o', '5': 's', r'$': 's', '7': 't', '+': 't', '2': 'z',
+    '4': 'a',
+    '@': 'a',
+    '8': 'b',
+    '(': 'c',
+    '3': 'e',
+    '6': 'g',
+    '9': 'g',
+    '1': 'i',
+    '!': 'i',
+    '0': 'o',
+    '5': 's',
+    r'$': 's',
+    '7': 't',
+    '+': 't',
+    '2': 'z',
   },
   {
-    '4': 'a', '@': 'a', '8': 'b', '(': 'c', '3': 'e', '6': 'g', '9': 'g',
-    '1': 'l', '!': 'l', '|': 'l', '0': 'o', '5': 's', r'$': 's', '7': 't', '+': 't', '2': 'z',
+    '4': 'a',
+    '@': 'a',
+    '8': 'b',
+    '(': 'c',
+    '3': 'e',
+    '6': 'g',
+    '9': 'g',
+    '1': 'l',
+    '!': 'l',
+    '|': 'l',
+    '0': 'o',
+    '5': 's',
+    r'$': 's',
+    '7': 't',
+    '+': 't',
+    '2': 'z',
   },
 ];
 
 /// The words of every list with their rank: the number of guesses to reach them.
-final Map<String, int> _rankOfWords = _buildRanks([commonPasswords, commonWords, commonNames]);
+final Map<String, int> _rankOfWords = _buildRanks([
+  commonPasswords,
+  commonWords,
+  commonNames,
+]);
 
-final int _maxWordLength = _rankOfWords.keys.map((word) => word.length).reduce(max);
+final int _maxWordLength = _rankOfWords.keys
+    .map((word) => word.length)
+    .reduce(max);
 
 Map<String, int> _buildRanks(List<String> wordLists) {
   final ranks = <String, int>{};
   for (final wordList in wordLists) {
-    final words = wordList.split(RegExp(r'\s+')).where((word) => word.isNotEmpty).toList();
+    final words = wordList
+        .split(RegExp(r'\s+'))
+        .where((word) => word.isNotEmpty)
+        .toList();
     for (var index = 0; index < words.length; index++) {
       final rank = index + 1;
-      ranks.update(words[index], (known) => min(known, rank), ifAbsent: () => rank);
+      ranks.update(
+        words[index],
+        (known) => min(known, rank),
+        ifAbsent: () => rank,
+      );
     }
   }
 
@@ -62,7 +115,9 @@ List<PasswordPattern> findCommonWordPatterns(String password) {
   for (final lookAlikes in _lookAlikeReadings) {
     final reading = _readLookAlikes(folded, lookAlikes);
     if (reading != folded) {
-      patterns.addAll(_wordsOf(password, folded, reading: reading, isReversed: false));
+      patterns.addAll(
+        _wordsOf(password, folded, reading: reading, isReversed: false),
+      );
     }
   }
 
@@ -88,14 +143,25 @@ List<PasswordPattern> _wordsOf(
         continue;
       }
 
-      final lookAlikeCount = readsLookAlikes ? _differences(folded, reading, start, end) : 0;
+      final lookAlikeCount = readsLookAlikes
+          ? _differences(folded, reading, start, end)
+          : 0;
       if (readsLookAlikes && lookAlikeCount == 0) {
         continue;
       }
 
       final from = isReversed ? reading.length - end : start;
 
-      patterns.add(_wordPattern(password, from, end - start, rank, lookAlikeCount, isReversed));
+      patterns.add(
+        _wordPattern(
+          password,
+          from,
+          end - start,
+          rank,
+          lookAlikeCount,
+          isReversed,
+        ),
+      );
     }
   }
 
@@ -111,7 +177,8 @@ PasswordPattern _wordPattern(
   bool isReversed,
 ) {
   final token = password.substring(start, start + length);
-  final guesses = rank *
+  final guesses =
+      rank *
       capitalLetterVariations(token) *
       pow(_guessesPerLookAlike, lookAlikeCount) *
       (isReversed ? _reversedWordGuesses : 1);
@@ -132,14 +199,19 @@ String _fold(String password) {
     final character = String.fromCharCode(codeUnit);
     final lowered = character.toLowerCase();
     final sameLength = lowered.length == character.length;
-    folded.write(_unaccentedLetters[lowered] ?? (sameLength ? lowered : character));
+    folded.write(
+      _unaccentedLetters[lowered] ?? (sameLength ? lowered : character),
+    );
   }
 
   return folded.toString();
 }
 
 String _readLookAlikes(String folded, Map<String, String> lookAlikes) {
-  return folded.split('').map((character) => lookAlikes[character] ?? character).join();
+  return folded
+      .split('')
+      .map((character) => lookAlikes[character] ?? character)
+      .join();
 }
 
 String _reverse(String text) => text.split('').reversed.join();

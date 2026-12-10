@@ -18,11 +18,7 @@ class AboutSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return const Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _AdvancedSettingsCard(),
-        SizedBox(height: 12),
-        _AboutCard(),
-      ],
+      children: [_AdvancedSettingsCard(), SizedBox(height: 12), _AboutCard()],
     );
   }
 }
@@ -67,10 +63,20 @@ class _AdvancedSettingsCard extends StatelessWidget {
 class _AboutCard extends ConsumerWidget {
   const _AboutCard();
 
-  Future<void> _openLink(BuildContext context, WidgetRef ref, String url) async {
-    final opened = await ref.read(externalLinkOpenerProvider).open(Uri.parse(url));
+  Future<void> _openLink(
+    BuildContext context,
+    WidgetRef ref,
+    String url,
+  ) async {
+    final opened = await ref
+        .read(externalLinkOpenerProvider)
+        .open(Uri.parse(url));
     if (!opened && context.mounted) {
-      showAppSnackBar(context, 'Aucune application ne peut ouvrir ce lien.', isError: true);
+      showAppSnackBar(
+        context,
+        'Aucune application ne peut ouvrir ce lien.',
+        isError: true,
+      );
     }
   }
 
@@ -83,7 +89,10 @@ class _AboutCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SectionTitle(icon: Icons.info_outline, title: 'À propos'),
-          Text('Version ${AppConfig.appVersion}', style: theme.textTheme.titleSmall),
+          Text(
+            'Version ${AppConfig.appVersion}',
+            style: theme.textTheme.titleSmall,
+          ),
           Text(
             'Logiciel libre, sous licence ${LegalLinks.licenseName}.',
             style: theme.textTheme.bodySmall?.copyWith(

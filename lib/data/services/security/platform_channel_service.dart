@@ -23,7 +23,9 @@ final platformChannelServiceProvider = Provider<PlatformChannelService>((ref) {
 class PlatformChannelService {
   const PlatformChannelService();
 
-  static const MethodChannel _channel = MethodChannel('fr.subrosa.app/platform');
+  static const MethodChannel _channel = MethodChannel(
+    'fr.subrosa.app/platform',
+  );
 
   /// Method called by the native side when the alarm of the background lock fires.
   static const String _backgroundLockMethod = 'lockAfterBackgroundDelay';
@@ -35,7 +37,9 @@ class PlatformChannelService {
 
   /// Forbids screenshots and hides the content in the recent applications.
   Future<void> setSecureScreen(bool enabled) async {
-    await _invokeNatively('setSecureScreen', {'enabled': enabled}, isAvailable: _isAndroid);
+    await _invokeNatively('setSecureScreen', {
+      'enabled': enabled,
+    }, isAvailable: _isAndroid);
   }
 
   /// Copies a text. A sensitive text is flagged so that it stays out of the histories:
@@ -43,11 +47,10 @@ class PlatformChannelService {
   /// history (Win+V) and the cloud clipboard, on Linux the clipboard managers that honour
   /// the password manager hint, like Klipper of KDE.
   Future<void> copyToClipboard(String text, {required bool isSensitive}) async {
-    final copiedNatively = await _invokeNatively(
-      'copyToClipboard',
-      {'text': text, 'isSensitive': isSensitive},
-      isAvailable: _copiesNatively,
-    );
+    final copiedNatively = await _invokeNatively('copyToClipboard', {
+      'text': text,
+      'isSensitive': isSensitive,
+    }, isAvailable: _copiesNatively);
     if (copiedNatively) {
       return;
     }
@@ -65,16 +68,18 @@ class PlatformChannelService {
   /// between. Scheduled natively so that it survives the Flutter engine and never needs
   /// to read the clipboard from Dart. A new schedule replaces the previous one.
   Future<bool> scheduleClipboardClear(Duration delay) {
-    return _invokeNatively(
-      'scheduleClipboardClear',
-      {'delayMs': delay.inMilliseconds},
-      isAvailable: _isAndroid,
-    );
+    return _invokeNatively('scheduleClipboardClear', {
+      'delayMs': delay.inMilliseconds,
+    }, isAvailable: _isAndroid);
   }
 
   /// Drops the removal scheduled by [scheduleClipboardClear].
   Future<bool> cancelClipboardClear() {
-    return _invokeNatively('cancelClipboardClear', null, isAvailable: _isAndroid);
+    return _invokeNatively(
+      'cancelClipboardClear',
+      null,
+      isAvailable: _isAndroid,
+    );
   }
 
   /// The SHA-256 digests, in lowercase hexadecimal, of the certificates that signed the
@@ -92,7 +97,9 @@ class PlatformChannelService {
       );
       return {...?certificates};
     } on PlatformException catch (error) {
-      _logger.warning('Native call getSigningCertificates failed: ${error.code}');
+      _logger.warning(
+        'Native call getSigningCertificates failed: ${error.code}',
+      );
       return {};
     } on MissingPluginException {
       _logger.warning('Native call getSigningCertificates not implemented');
@@ -105,16 +112,18 @@ class PlatformChannelService {
   /// freezes the process a few seconds after it left the screen, and the clock of the
   /// timer stops while the device sleeps. A new schedule replaces the previous one.
   Future<bool> scheduleBackgroundLock(Duration delay) {
-    return _invokeNatively(
-      'scheduleBackgroundLock',
-      {'delayMs': delay.inMilliseconds},
-      isAvailable: _isAndroid,
-    );
+    return _invokeNatively('scheduleBackgroundLock', {
+      'delayMs': delay.inMilliseconds,
+    }, isAvailable: _isAndroid);
   }
 
   /// Drops the alarm scheduled by [scheduleBackgroundLock].
   Future<bool> cancelBackgroundLock() {
-    return _invokeNatively('cancelBackgroundLock', null, isAvailable: _isAndroid);
+    return _invokeNatively(
+      'cancelBackgroundLock',
+      null,
+      isAvailable: _isAndroid,
+    );
   }
 
   /// Sets what locks the vault when the alarm of [scheduleBackgroundLock] fires, null to

@@ -52,7 +52,9 @@ class VaultFileWriter {
       try {
         return await _writeUnlessChanged(vault);
       } on VaultFileChangedException {
-        _logger.info('The vault file changed on the disk, merging it (attempt $attempt)');
+        _logger.info(
+          'The vault file changed on the disk, merging it (attempt $attempt)',
+        );
         await _mergeFileIntoVault(vault);
       }
     }
@@ -64,7 +66,11 @@ class VaultFileWriter {
   /// save of the session always compares the file with the bytes written here.
   Future<Uint8List> _writeUnlessChanged(OpenVault vault) {
     return kdbxService.saveTo(vault.kdbxFile, (bytes) async {
-      await fileRepository.writeBytes(vault.file, bytes, expectedDigest: vault.fileDigest);
+      await fileRepository.writeBytes(
+        vault.file,
+        bytes,
+        expectedDigest: vault.fileDigest,
+      );
       vault.fileDigest = vaultFileDigest(bytes);
     });
   }
@@ -89,7 +95,10 @@ class VaultFileWriter {
     session.markModified();
   }
 
-  Future<KdbxFile> _openWithVaultCredentials(Uint8List bytes, OpenVault vault) async {
+  Future<KdbxFile> _openWithVaultCredentials(
+    Uint8List bytes,
+    OpenVault vault,
+  ) async {
     try {
       return await kdbxService.open(bytes, vault.credentials);
     } on KdbxInvalidKeyException {

@@ -13,4 +13,8 @@ class SecureStorageKeys {
 
   /// Token of a pending login code, deleted once the code is confirmed or abandoned.
   static const String loginToken = 'login_token';
+
+  /// Random key of the cache of the icons of the websites: it encrypts the icons and
+  /// hides the names of the websites in the names of the cache files.
+  static const String websiteIconsCacheKey = 'website_icons_cache_key';
 }

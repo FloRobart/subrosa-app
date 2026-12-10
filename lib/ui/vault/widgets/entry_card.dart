@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:subrosa_app/domain/models/vault/entry_summary.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/card_container.dart';
+import 'package:subrosa_app/ui/vault/widgets/entry_avatar.dart';
 import 'package:subrosa_app/utils/domain_matcher.dart';
 
-/// An account in a list: title, user name and a quick copy of the password.
+/// An account in a list: avatar, title, user name and a quick copy of the password.
 class EntryCard extends StatelessWidget {
   const EntryCard({
     super.key,
@@ -36,13 +37,7 @@ class EntryCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Row(
         children: [
-          CircleAvatar(
-            backgroundColor: theme.colorScheme.primaryContainer,
-            foregroundColor: theme.colorScheme.onPrimaryContainer,
-            child: Text(
-              entry.title.isEmpty ? '?' : entry.title.characters.first.toUpperCase(),
-            ),
-          ),
+          EntryAvatar(entry: entry),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

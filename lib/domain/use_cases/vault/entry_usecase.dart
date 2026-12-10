@@ -37,10 +37,11 @@ class EntryUseCase {
     final group = vault.findGroup(groupUuid);
     final recycleBinUuid = vault.kdbxFile.recycleBin?.uuid;
 
-    final groups = group.groups
-        .map((child) => child.toSummary(recycleBinUuid: recycleBinUuid))
-        .toList()
-      ..sort(_compareGroups);
+    final groups =
+        group.groups
+            .map((child) => child.toSummary(recycleBinUuid: recycleBinUuid))
+            .toList()
+          ..sort(_compareGroups);
     final entries = group.entries.map((entry) => entry.toSummary()).toList()
       ..sort(_compareEntries);
 

@@ -1,11 +1,10 @@
 # Environment files
 .env*
 !.env.example
-# Public production URLs of the F-Droid build (no secret inside, see docs/publication/F_DROID.md)
-!.env.release
 .prompt*
 
-# Android release key: never committed (see docs/publication/SIGNATURE_ANDROID.md)
+# Android release key: never committed (see docs/publication/SIGNATURE_ANDROID.md). The CI
+# writes both android/key.properties and android/app/release-keystore.jks before its build.
 android/key.properties
 *.jks
 *.keystore

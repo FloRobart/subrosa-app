@@ -50,7 +50,8 @@ double capitalLetterVariations(String token) {
   }
 
   final startsUpper = _isUpperCase(token.codeUnitAt(0)) && upperCount == 1;
-  final endsUpper = _isUpperCase(token.codeUnitAt(token.length - 1)) && upperCount == 1;
+  final endsUpper =
+      _isUpperCase(token.codeUnitAt(token.length - 1)) && upperCount == 1;
   if (startsUpper || endsUpper || lowerCount == 0) {
     return 2;
   }

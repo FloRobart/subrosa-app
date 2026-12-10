@@ -13,7 +13,9 @@ import 'package:subrosa_app/ui/core/ui/widgets/app_dialogs.dart';
 /// Provides what Android asked when it opened the application, null outside of autofill.
 /// Disposed with the screen that reads it, and invalidated whenever the screen starts or
 /// comes back to the foreground: a request of a previous launch is never reused.
-final autofillRequestProvider = FutureProvider.autoDispose<AutofillRequest?>((ref) {
+final autofillRequestProvider = FutureProvider.autoDispose<AutofillRequest?>((
+  ref,
+) {
   return ref.read(autofillUseCaseProvider).readRequest();
 });
 
@@ -28,7 +30,8 @@ Future<void> trustBrowserOf(
   final confirmed = await showConfirmationDialog(
     context,
     title: 'Faire confiance à ce navigateur ?',
-    message: 'SubRosa retiendra la signature de « $browserPackage » et croira désormais '
+    message:
+        'SubRosa retiendra la signature de « $browserPackage » et croira désormais '
         'les sites qu\'il affiche. Ne continuez que si vous avez installé ce navigateur '
         'vous-même, depuis une source sûre (F-Droid, Google Play, site de son éditeur).',
     confirmLabel: 'Faire confiance',
@@ -42,7 +45,11 @@ Future<void> trustBrowserOf(
     return;
   }
   if (!trusted) {
-    showAppSnackBar(context, 'Android n\'a pas donné la signature de ce navigateur.', isError: true);
+    showAppSnackBar(
+      context,
+      'Android n\'a pas donné la signature de ce navigateur.',
+      isError: true,
+    );
     return;
   }
 
@@ -72,7 +79,8 @@ Future<void> sendSavedAccount(WidgetRef ref) {
 /// no-op for Android. Everything is read from [ref] before the first await: locking the
 /// vault makes the router replace the screen, after which [ref] can no longer be used.
 Future<void> closeAutofillWindow(WidgetRef ref) async {
-  final isUnlocked = ref.read(vaultSessionProvider).status == VaultStatus.unlocked;
+  final isUnlocked =
+      ref.read(vaultSessionProvider).status == VaultStatus.unlocked;
   final vaultUseCase = ref.read(vaultUseCaseProvider);
 
   if (isUnlocked) {

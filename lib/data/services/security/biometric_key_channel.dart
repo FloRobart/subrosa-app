@@ -14,7 +14,11 @@ class BiometricPromptTexts {
   final String negativeButton;
 
   Map<String, String> toArguments() {
-    return {'title': title, 'subtitle': subtitle, 'negativeButton': negativeButton};
+    return {
+      'title': title,
+      'subtitle': subtitle,
+      'negativeButton': negativeButton,
+    };
   }
 }
 
@@ -27,7 +31,9 @@ class BiometricPromptTexts {
 class BiometricKeyChannel {
   const BiometricKeyChannel();
 
-  static const MethodChannel _channel = MethodChannel('fr.subrosa.app/biometric_key');
+  static const MethodChannel _channel = MethodChannel(
+    'fr.subrosa.app/biometric_key',
+  );
 
   /* Error codes sent by the native side */
   static const String _cancelledCode = 'cancelled';
@@ -39,7 +45,10 @@ class BiometricKeyChannel {
   /// [BiometricUnavailableException] when the device has no strong biometrics.
   Future<void> storeKey(Uint8List key, BiometricPromptTexts texts) async {
     try {
-      await _channel.invokeMethod<void>('storeKey', {'key': key, ...texts.toArguments()});
+      await _channel.invokeMethod<void>('storeKey', {
+        'key': key,
+        ...texts.toArguments(),
+      });
     } on PlatformException catch (error) {
       throw _storeErrorOf(error);
     }
@@ -51,7 +60,10 @@ class BiometricKeyChannel {
   Future<Uint8List> readKey(BiometricPromptTexts texts) async {
     final Uint8List? key;
     try {
-      key = await _channel.invokeMethod<Uint8List>('readKey', texts.toArguments());
+      key = await _channel.invokeMethod<Uint8List>(
+        'readKey',
+        texts.toArguments(),
+      );
     } on PlatformException catch (error) {
       throw _readErrorOf(error);
     }
@@ -83,7 +95,8 @@ class BiometricKeyChannel {
   /// the biometric unlock. Any other error (cancellation, delay, lockout, sensor busy)
   /// leaves the key in place for the next unlock: the master password stays available.
   static Exception _readErrorOf(PlatformException error) {
-    final keyIsUnusable = error.code == _invalidatedCode || error.code == _unavailableCode;
+    final keyIsUnusable =
+        error.code == _invalidatedCode || error.code == _unavailableCode;
     if (keyIsUnusable) {
       return const BiometricKeyInvalidatedException();
     }

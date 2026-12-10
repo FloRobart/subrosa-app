@@ -44,15 +44,21 @@ void main() {
       expect(entry.getString(KdbxKeyCommon.PASSWORD), isA<ProtectedValue>());
     });
 
-    test('keeps a standard field protected when another client protected it', () {
-      entry.setString(KdbxKeyCommon.USER_NAME, ProtectedValue.fromString('secret user'));
+    test(
+      'keeps a standard field protected when another client protected it',
+      () {
+        entry.setString(
+          KdbxKeyCommon.USER_NAME,
+          ProtectedValue.fromString('secret user'),
+        );
 
-      entry.applyDraft(draft());
+        entry.applyDraft(draft());
 
-      expect(entry.getString(KdbxKeyCommon.USER_NAME), isA<ProtectedValue>());
-      expect(entry.getString(KdbxKeyCommon.TITLE), isA<PlainValue>());
-      expect(entry.toDetails().username, 'john');
-    });
+        expect(entry.getString(KdbxKeyCommon.USER_NAME), isA<ProtectedValue>());
+        expect(entry.getString(KdbxKeyCommon.TITLE), isA<PlainValue>());
+        expect(entry.toDetails().username, 'john');
+      },
+    );
 
     test('exposes the expiry date only when the account expires', () {
       entry.applyDraft(draft());
@@ -71,17 +77,23 @@ void main() {
 
     test('adds, protects and removes the custom fields', () {
       entry.applyDraft(
-        draft(customFields: const [
-          EntryField(name: 'PIN', value: '1234', isProtected: true),
-          EntryField(name: 'Agency', value: 'Paris', isProtected: false),
-        ]),
+        draft(
+          customFields: const [
+            EntryField(name: 'PIN', value: '1234', isProtected: true),
+            EntryField(name: 'Agency', value: 'Paris', isProtected: false),
+          ],
+        ),
       );
       expect(entry.toDetails().customFields.length, 2);
       expect(entry.getString(KdbxKey('PIN')), isA<ProtectedValue>());
       expect(entry.getString(KdbxKey('Agency')), isA<PlainValue>());
 
       entry.applyDraft(
-        draft(customFields: const [EntryField(name: 'PIN', value: '5678', isProtected: true)]),
+        draft(
+          customFields: const [
+            EntryField(name: 'PIN', value: '5678', isProtected: true),
+          ],
+        ),
       );
       final fields = entry.toDetails().customFields;
       expect(fields.single.name, 'PIN');
@@ -92,10 +104,16 @@ void main() {
       entry.applyDraft(draft());
       expect(entry.toSummary().androidPackage, isNull);
 
-      entry.setString(KdbxKeyCommon.URL, PlainValue('androidapp://com.example.bank'));
+      entry.setString(
+        KdbxKeyCommon.URL,
+        PlainValue('androidapp://com.example.bank'),
+      );
       expect(entry.toSummary().androidPackage, 'com.example.bank');
 
-      entry.setString(KdbxKeyCommon.URL, PlainValue('https://bank.example.com'));
+      entry.setString(
+        KdbxKeyCommon.URL,
+        PlainValue('https://bank.example.com'),
+      );
       entry.setString(KdbxKey('AndroidApp'), PlainValue('com.example.other'));
       expect(entry.toSummary().androidPackage, 'com.example.other');
     });

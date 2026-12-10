@@ -3,7 +3,7 @@ SubRosa is a simple and secure password manager, compatible with the KeePass for
 Your passwords stay with you
 • The vault is an encrypted KeePass 4 file (AES-256 or ChaCha20, key derived with Argon2id), kept in the private storage of the application and excluded from the Android backups.
 • The master password never leaves the device and is never stored.
-• No advertising, no analytics, no crash reporting, no third-party SDK. Without an account, the application connects to no server at all.
+• No advertising, no analytics, no crash reporting, no third-party SDK. Without an account, the application connects to no server at all (except the websites of your accounts if you turn their icons on).
 • Free software (GPL-3.0): the source code is public and can be audited.
 
 Features
@@ -14,6 +14,7 @@ Features
 • Automatic lock in the background and after inactivity; unlock with fingerprint or face.
 • Screen protection: screenshots forbidden and application hidden in the recent applications.
 • Autofill of other applications and browsers (Android 10 and later), with verification of the requested website.
+• Website icons instead of the first letter (optional, off by default): each icon is asked to the website itself, without any other server, then kept encrypted on the device.
 • Light, dark and system themes, and custom themes in JSON.
 • Export a copy of the file, change the master password, advanced KeePass options.
 
@@ -21,6 +22,6 @@ Optional synchronisation
 With a FlorAccess account (login with a code received by email), the encrypted file is copied to a synchronisation server so that you find it on your other devices. The server only receives the encrypted file: it knows neither the master password nor the content of the vault. Changes made from several devices are merged account by account, without ever overwriting a more recent password.
 
 Permissions
-• Internet: only for the account and the synchronisation, both optional.
+• Internet: only for the account, the synchronisation and the website icons, all optional.
 • Biometrics: optional biometric unlock.
 • No storage permission: import and export go through the system file picker.

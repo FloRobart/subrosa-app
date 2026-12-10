@@ -47,7 +47,9 @@ extension KdbxEntryMapper on KdbxEntry {
       return fromUrl;
     }
 
-    final fromField = fieldText(KdbxKey(Constantes.androidAppCustomFieldName)).trim();
+    final fromField = fieldText(
+      KdbxKey(Constantes.androidAppCustomFieldName),
+    ).trim();
     if (fromField.isEmpty) {
       return null;
     }
@@ -118,6 +120,9 @@ extension KdbxEntryMapper on KdbxEntry {
 
   void _setStandardField(KdbxKey key, String text) {
     final wasProtected = getString(key) is ProtectedValue;
-    setString(key, wasProtected ? ProtectedValue.fromString(text) : PlainValue(text));
+    setString(
+      key,
+      wasProtected ? ProtectedValue.fromString(text) : PlainValue(text),
+    );
   }
 }

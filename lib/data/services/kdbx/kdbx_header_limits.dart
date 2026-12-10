@@ -25,7 +25,8 @@ class KdbxUnsafeHeaderException implements KdbxException {
 class KdbxHeaderLimits {
   KdbxHeaderLimits._();
 
-  static const int _maxMemoryBytes = Constantes.maxKdfMemoryMebibytes * 1024 * 1024;
+  static const int _maxMemoryBytes =
+      Constantes.maxKdfMemoryMebibytes * 1024 * 1024;
 
   /// The smallest memory Argon2 accepts: 8 KiB.
   static const int _minMemoryBytes = 8 * 1024;
@@ -75,13 +76,33 @@ class KdbxHeaderLimits {
     final iterations = KdfField.iterations.read(parameters) ?? 0;
     final parallelism = KdfField.parallelism.read(parameters) ?? 0;
 
-    _requireWithin('Argon2 memory (bytes)', memoryBytes, _minMemoryBytes, _maxMemoryBytes);
-    _requireWithin('Argon2 iterations', iterations, 1, Constantes.maxKdfIterations);
-    _requireWithin('Argon2 parallelism', parallelism, 1, Constantes.maxKdfParallelism);
+    _requireWithin(
+      'Argon2 memory (bytes)',
+      memoryBytes,
+      _minMemoryBytes,
+      _maxMemoryBytes,
+    );
+    _requireWithin(
+      'Argon2 iterations',
+      iterations,
+      1,
+      Constantes.maxKdfIterations,
+    );
+    _requireWithin(
+      'Argon2 parallelism',
+      parallelism,
+      1,
+      Constantes.maxKdfParallelism,
+    );
   }
 
   /// Throws [KdbxUnsafeHeaderException] when [value] is outside [minimum]..[maximum].
-  static void _requireWithin(String parameterName, int value, int minimum, int maximum) {
+  static void _requireWithin(
+    String parameterName,
+    int value,
+    int minimum,
+    int maximum,
+  ) {
     if (value >= minimum && value <= maximum) {
       return;
     }

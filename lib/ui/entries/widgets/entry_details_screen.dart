@@ -24,14 +24,23 @@ class EntryDetailsScreen extends ConsumerWidget {
   Future<void> _openUrl(BuildContext context, String url) async {
     final withScheme = url.contains('://') ? url : 'https://$url';
     final uri = Uri.tryParse(withScheme);
-    final opened = uri != null &&
+    final opened =
+        uri != null &&
         await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!opened && context.mounted) {
-      showAppSnackBar(context, 'Impossible d\'ouvrir cette adresse.', isError: true);
+      showAppSnackBar(
+        context,
+        'Impossible d\'ouvrir cette adresse.',
+        isError: true,
+      );
     }
   }
 
-  Future<void> _delete(BuildContext context, WidgetRef ref, EntryDetails entry) async {
+  Future<void> _delete(
+    BuildContext context,
+    WidgetRef ref,
+    EntryDetails entry,
+  ) async {
     final isInRecycleBin = ref
         .read(groupUseCaseProvider)
         .getGroupPaths()
@@ -46,7 +55,10 @@ class EntryDetailsScreen extends ConsumerWidget {
       iconIndex: entry.iconIndex,
     );
 
-    final deleted = await EntryAction(ref, context).delete(summary, isInRecycleBin: isInRecycleBin);
+    final deleted = await EntryAction(
+      ref,
+      context,
+    ).delete(summary, isInRecycleBin: isInRecycleBin);
     if (deleted && context.mounted) {
       context.pop();
     }
@@ -59,7 +71,10 @@ class EntryDetailsScreen extends ConsumerWidget {
     if (entry == null) {
       return const BaseApp(
         title: 'Compte',
-        body: EmptyState(icon: Icons.error_outline, title: 'Ce compte n\'existe plus'),
+        body: EmptyState(
+          icon: Icons.error_outline,
+          title: 'Ce compte n\'existe plus',
+        ),
       );
     }
 

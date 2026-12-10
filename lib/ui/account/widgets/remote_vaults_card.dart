@@ -22,9 +22,14 @@ class RemoteVaultsCard extends ConsumerWidget {
   /// Asks to confirm the download of [vault]. When the locked vault of this device
   /// holds changes it never sent to [vault], the user is warned first: they would stay
   /// in the previous file, out of the synchronisation.
-  Future<bool> _confirmAdoption(BuildContext context, WidgetRef ref, RemoteVault vault) async {
-    final abandonsChanges =
-        await ref.read(accountViewModelProvider).adoptionWouldAbandonChanges(vault);
+  Future<bool> _confirmAdoption(
+    BuildContext context,
+    WidgetRef ref,
+    RemoteVault vault,
+  ) async {
+    final abandonsChanges = await ref
+        .read(accountViewModelProvider)
+        .adoptionWouldAbandonChanges(vault);
     if (!context.mounted) {
       return false;
     }
@@ -33,7 +38,8 @@ class RemoteVaultsCard extends ConsumerWidget {
       return showConfirmationDialog(
         context,
         title: 'Modifications non envoyées',
-        message: 'Le coffre de cet appareil contient des modifications qui n\'ont pas encore '
+        message:
+            'Le coffre de cet appareil contient des modifications qui n\'ont pas encore '
             'été envoyées vers « ${vault.name} ». Déverrouillez-le d\'abord : elles seront '
             'envoyées toutes seules. Si vous téléchargez maintenant, elles resteront dans '
             'l\'ancien fichier, qui ne sera plus synchronisé.',
@@ -45,13 +51,18 @@ class RemoteVaultsCard extends ConsumerWidget {
     return showConfirmationDialog(
       context,
       title: 'Utiliser ce coffre',
-      message: '« ${vault.name} » sera téléchargé et deviendra le coffre de cet appareil. '
+      message:
+          '« ${vault.name} » sera téléchargé et deviendra le coffre de cet appareil. '
           'Le fichier actuel, s\'il existe, reste sur l\'appareil.',
       confirmLabel: 'Continuer',
     );
   }
 
-  Future<void> _adopt(BuildContext context, WidgetRef ref, RemoteVault vault) async {
+  Future<void> _adopt(
+    BuildContext context,
+    WidgetRef ref,
+    RemoteVault vault,
+  ) async {
     final confirmed = await _confirmAdoption(context, ref, vault);
     if (!confirmed || !context.mounted) {
       return;
@@ -69,7 +80,9 @@ class RemoteVaultsCard extends ConsumerWidget {
     }
 
     try {
-      final adoption = await ref.read(accountViewModelProvider).adoptRemoteVault(vault, password);
+      final adoption = await ref
+          .read(accountViewModelProvider)
+          .adoptRemoteVault(vault, password);
       if (context.mounted) {
         _showAdoption(context, adoption);
       }
@@ -102,11 +115,16 @@ class RemoteVaultsCard extends ConsumerWidget {
     context.go(AppRoutes.home);
   }
 
-  Future<void> _delete(BuildContext context, WidgetRef ref, RemoteVault vault) async {
+  Future<void> _delete(
+    BuildContext context,
+    WidgetRef ref,
+    RemoteVault vault,
+  ) async {
     final confirmed = await showConfirmationDialog(
       context,
       title: 'Supprimer du serveur',
-      message: '« ${vault.name} » sera supprimé du serveur. Les fichiers des appareils ne '
+      message:
+          '« ${vault.name} » sera supprimé du serveur. Les fichiers des appareils ne '
           'sont pas touchés. Si c\'est le coffre de cet appareil, sa synchronisation est '
           'désactivée.',
       confirmLabel: 'Supprimer',
@@ -117,10 +135,15 @@ class RemoteVaultsCard extends ConsumerWidget {
     }
 
     try {
-      final syncTurnedOff = await ref.read(accountViewModelProvider).deleteRemoteVault(vault);
+      final syncTurnedOff = await ref
+          .read(accountViewModelProvider)
+          .deleteRemoteVault(vault);
       ref.invalidate(remoteVaultsProvider);
       if (syncTurnedOff && context.mounted) {
-        showAppSnackBar(context, 'Copie du serveur supprimée : la synchronisation de ce coffre est désactivée.');
+        showAppSnackBar(
+          context,
+          'Copie du serveur supprimée : la synchronisation de ce coffre est désactivée.',
+        );
       }
     } catch (error) {
       if (context.mounted) {
@@ -132,12 +155,21 @@ class RemoteVaultsCard extends ConsumerWidget {
   /// Deleting the copy kept on the server waits for the master password: the list is
   /// also shown on a new device, before any vault is open, to download one. The vault
   /// this device already uses, once open, is not proposed for download: it synchronises.
-  List<PopupMenuEntry<String>> _menuItems({required bool canAdopt, required bool canDelete}) {
+  List<PopupMenuEntry<String>> _menuItems({
+    required bool canAdopt,
+    required bool canDelete,
+  }) {
     return [
       if (canAdopt)
-        const PopupMenuItem(value: 'adopt', child: Text('Utiliser sur cet appareil')),
+        const PopupMenuItem(
+          value: 'adopt',
+          child: Text('Utiliser sur cet appareil'),
+        ),
       if (canDelete)
-        const PopupMenuItem(value: 'delete', child: Text('Supprimer du serveur')),
+        const PopupMenuItem(
+          value: 'delete',
+          child: Text('Supprimer du serveur'),
+        ),
     ];
   }
 
@@ -146,7 +178,8 @@ class RemoteVaultsCard extends ConsumerWidget {
     final theme = Theme.of(context);
     final vaults = ref.watch(remoteVaultsProvider);
     final linkedId = ref.watch(syncStateProvider).remoteVaultId;
-    final isUnlocked = ref.watch(vaultSessionProvider).status == VaultStatus.unlocked;
+    final isUnlocked =
+        ref.watch(vaultSessionProvider).status == VaultStatus.unlocked;
 
     return CardContainer(
       child: Column(
@@ -155,7 +188,10 @@ class RemoteVaultsCard extends ConsumerWidget {
           Row(
             children: [
               const Expanded(
-                child: SectionTitle(icon: Icons.cloud_outlined, title: 'Coffres sur le serveur'),
+                child: SectionTitle(
+                  icon: Icons.cloud_outlined,
+                  title: 'Coffres sur le serveur',
+                ),
               ),
               IconButton(
                 tooltip: 'Actualiser',
@@ -173,10 +209,15 @@ class RemoteVaultsCard extends ConsumerWidget {
                         ListTile(
                           contentPadding: EdgeInsets.zero,
                           leading: Icon(
-                            vault.id == linkedId ? Icons.link : Icons.cloud_outlined,
+                            vault.id == linkedId
+                                ? Icons.link
+                                : Icons.cloud_outlined,
                             color: theme.colorScheme.primary,
                           ),
-                          title: Text(vault.name, overflow: TextOverflow.ellipsis),
+                          title: Text(
+                            vault.name,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                           subtitle: Text(
                             'Version ${vault.version}, modifié le ${formatDate(vault.updatedAt)}'
                             '${vault.id == linkedId ? ' (cet appareil)' : ''}',

@@ -16,7 +16,11 @@ class AutofillSection extends ConsumerWidget {
       await ref.read(settingsViewModelProvider).enableAutofill();
     } catch (error) {
       if (context.mounted) {
-        showAppSnackBar(context, 'Impossible d\'ouvrir les réglages Android.', isError: true);
+        showAppSnackBar(
+          context,
+          'Impossible d\'ouvrir les réglages Android.',
+          isError: true,
+        );
       }
     }
     ref.invalidate(autofillStatusProvider);
@@ -30,7 +34,9 @@ class AutofillSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final status = ref.watch(autofillStatusProvider).value ?? AutofillServiceStatus.unsupported;
+    final status =
+        ref.watch(autofillStatusProvider).value ??
+        AutofillServiceStatus.unsupported;
     if (status == AutofillServiceStatus.unsupported) {
       return const SizedBox.shrink();
     }
@@ -41,7 +47,10 @@ class AutofillSection extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SectionTitle(icon: Icons.auto_fix_high_outlined, title: 'Remplissage automatique'),
+          const SectionTitle(
+            icon: Icons.auto_fix_high_outlined,
+            title: 'Remplissage automatique',
+          ),
 
           Text(
             'Remplit vos identifiants dans les autres applications et navigateurs.',
@@ -54,7 +63,9 @@ class AutofillSection extends ConsumerWidget {
             children: [
               Icon(
                 isEnabled ? Icons.check_circle_outline : Icons.cancel_outlined,
-                color: isEnabled ? AppTheme.successColor : AppTheme.warningColor,
+                color: isEnabled
+                    ? AppTheme.successColor
+                    : AppTheme.warningColor,
               ),
               const SizedBox(width: 8),
               Text(isEnabled ? 'Activé' : 'Désactivé'),

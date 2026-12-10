@@ -18,17 +18,20 @@ class FakeCodeEntryUseCase implements CodeEntryUseCase {
 }
 
 void main() {
-  test('a confirmed code resumes the synchronisation paused while logged out', () async {
-    final activation = RecordingSyncActivation();
-    final viewModel = CodeEntryViewModel(
-      codeEntryUseCase: FakeCodeEntryUseCase(acceptsCode: true),
-      syncActivation: activation,
-    );
+  test(
+    'a confirmed code resumes the synchronisation paused while logged out',
+    () async {
+      final activation = RecordingSyncActivation();
+      final viewModel = CodeEntryViewModel(
+        codeEntryUseCase: FakeCodeEntryUseCase(acceptsCode: true),
+        syncActivation: activation,
+      );
 
-    expect(await viewModel.verifyCode('123456'), isTrue);
+      expect(await viewModel.verifyCode('123456'), isTrue);
 
-    expect(activation.calls, ['resumeAfterLogin']);
-  });
+      expect(activation.calls, ['resumeAfterLogin']);
+    },
+  );
 
   test('a wrong code resumes nothing', () async {
     final activation = RecordingSyncActivation();

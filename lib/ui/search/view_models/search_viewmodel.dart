@@ -6,11 +6,12 @@ import 'package:subrosa_app/domain/use_cases/vault/entry_usecase.dart';
 
 /// Provides the accounts matching a search, refreshed after each change of the vault.
 /// Disposed with the search screen: nothing read from the vault outlives the screens.
-final searchResultsProvider = Provider.autoDispose.family<List<EntrySummary>, String>((ref, query) {
-  final session = ref.watch(vaultSessionProvider);
-  if (session.status != VaultStatus.unlocked) {
-    return [];
-  }
+final searchResultsProvider = Provider.autoDispose
+    .family<List<EntrySummary>, String>((ref, query) {
+      final session = ref.watch(vaultSessionProvider);
+      if (session.status != VaultStatus.unlocked) {
+        return [];
+      }
 
-  return ref.read(entryUseCaseProvider).searchEntries(query);
-});
+      return ref.read(entryUseCaseProvider).searchEntries(query);
+    });

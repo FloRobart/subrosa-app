@@ -84,7 +84,10 @@ com.es
     });
 
     test('private suffixes separate the sites hosted on a platform', () {
-      expect(list.registrableDomain('victim.herokuapp.com'), 'victim.herokuapp.com');
+      expect(
+        list.registrableDomain('victim.herokuapp.com'),
+        'victim.herokuapp.com',
+      );
       expect(list.registrableDomain('alice.github.io'), 'alice.github.io');
     });
 
@@ -96,7 +99,10 @@ com.es
 
     test('wildcard and exception rules of the real list', () {
       expect(list.registrableDomain('city.kawasaki.jp'), 'city.kawasaki.jp');
-      expect(list.registrableDomain('foo.bar.kawasaki.jp'), 'foo.bar.kawasaki.jp');
+      expect(
+        list.registrableDomain('foo.bar.kawasaki.jp'),
+        'foo.bar.kawasaki.jp',
+      );
       expect(list.registrableDomain('www.ck'), 'www.ck');
     });
   });

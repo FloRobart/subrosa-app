@@ -18,36 +18,47 @@ class SyncFailureBanner extends ConsumerWidget {
   static ({String title, String message}) _describe(SyncState failure) {
     return switch (failure.status) {
       SyncStatus.needsLogin => (
-          title: 'Reconnexion nécessaire',
-          message: 'Votre session a expiré ou a été fermée depuis un autre appareil : '
-              'vos modifications ne sont plus synchronisées. Reconnectez-vous pour reprendre.',
-        ),
+        title: 'Reconnexion nécessaire',
+        message:
+            'Votre session a expiré ou a été fermée depuis un autre appareil : '
+            'vos modifications ne sont plus synchronisées. Reconnectez-vous pour reprendre.',
+      ),
       SyncStatus.needsRemotePassword => (
-          title: 'Synchronisation en attente',
-          message: 'Le coffre du serveur a un autre mot de passe principal, sans doute changé '
-              'sur un autre appareil. Saisissez-le pour reprendre la synchronisation.',
-        ),
+        title: 'Synchronisation en attente',
+        message:
+            'Le coffre du serveur a un autre mot de passe principal, sans doute changé '
+            'sur un autre appareil. Saisissez-le pour reprendre la synchronisation.',
+      ),
       SyncStatus.needsVaultChoice => (
-          title: 'Synchronisation en attente',
-          message: 'Votre compte a déjà des coffres sur le serveur, mais aucun n\'est relié à '
-              'celui-ci. Choisissez de l\'envoyer comme nouveau coffre, ou d\'utiliser un coffre '
-              'du serveur sur cet appareil.',
-        ),
+        title: 'Synchronisation en attente',
+        message:
+            'Votre compte a déjà des coffres sur le serveur, mais aucun n\'est relié à '
+            'celui-ci. Choisissez de l\'envoyer comme nouveau coffre, ou d\'utiliser un coffre '
+            'du serveur sur cet appareil.',
+      ),
       _ => (
-          title: 'Synchronisation arrêtée',
-          message: failure.errorMessage ?? 'Une erreur empêche la synchronisation.',
-        ),
+        title: 'Synchronisation arrêtée',
+        message:
+            failure.errorMessage ?? 'Une erreur empêche la synchronisation.',
+      ),
     };
   }
 
   Future<void> _stayLoggedOut(BuildContext context, WidgetRef ref) async {
     await ref.read(syncFailureBannerProvider.notifier).stayLoggedOut();
     if (context.mounted) {
-      showAppSnackBar(context, 'La synchronisation reprendra à votre prochaine connexion.');
+      showAppSnackBar(
+        context,
+        'La synchronisation reprendra à votre prochaine connexion.',
+      );
     }
   }
 
-  List<Widget> _buildActions(BuildContext context, WidgetRef ref, SyncState failure) {
+  List<Widget> _buildActions(
+    BuildContext context,
+    WidgetRef ref,
+    SyncState failure,
+  ) {
     if (failure.status != SyncStatus.needsLogin) {
       return [
         FilledButton(

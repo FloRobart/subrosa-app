@@ -14,14 +14,18 @@ final themeUseCaseProvider = Provider<ThemeUseCase>((ref) {
 
 /// Themes available to the user and the ones they chose.
 class ThemeUseCase {
-  ThemeUseCase({required this.themeRepository, required this.settingsRepository});
+  ThemeUseCase({
+    required this.themeRepository,
+    required this.settingsRepository,
+  });
 
   final ThemeRepository themeRepository;
   final SettingsRepository settingsRepository;
 
   Future<List<ThemeDefinition>> getThemes() => themeRepository.getThemes();
 
-  Future<ThemeSelection> getSelection() => settingsRepository.getThemeSelection();
+  Future<ThemeSelection> getSelection() =>
+      settingsRepository.getThemeSelection();
 
   Future<void> saveSelection(ThemeSelection selection) =>
       settingsRepository.saveThemeSelection(selection);

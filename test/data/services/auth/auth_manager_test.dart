@@ -48,27 +48,41 @@ void main() {
   }
 
   group('AuthManager', () {
-    test('is authenticated at startup with a valid JWT in the secure storage', () async {
-      final storage = _SwitchableSecureStorageService();
-      storage.values[SecureStorageKeys.jwtToken] = buildFakeJwt(email: 'me@example.com');
-      final container = containerWith(storage);
+    test(
+      'is authenticated at startup with a valid JWT in the secure storage',
+      () async {
+        final storage = _SwitchableSecureStorageService();
+        storage.values[SecureStorageKeys.jwtToken] = buildFakeJwt(
+          email: 'me@example.com',
+        );
+        final container = containerWith(storage);
 
-      expect(container.read(authNotifierProvider), AuthStatus.unknown);
-      await pumpEventQueue();
+        expect(container.read(authNotifierProvider), AuthStatus.unknown);
+        await pumpEventQueue();
 
-      expect(container.read(authNotifierProvider), AuthStatus.authenticated);
-      expect(container.read(authNotifierProvider.notifier).getEmail, 'me@example.com');
-    });
+        expect(container.read(authNotifierProvider), AuthStatus.authenticated);
+        expect(
+          container.read(authNotifierProvider.notifier).getEmail,
+          'me@example.com',
+        );
+      },
+    );
 
-    test('starts logged out when the secure storage cannot be reached', () async {
-      final storage = _SwitchableSecureStorageService()..available = false;
-      final container = containerWith(storage);
+    test(
+      'starts logged out when the secure storage cannot be reached',
+      () async {
+        final storage = _SwitchableSecureStorageService()..available = false;
+        final container = containerWith(storage);
 
-      expect(container.read(authNotifierProvider), AuthStatus.unknown);
-      await pumpEventQueue();
+        expect(container.read(authNotifierProvider), AuthStatus.unknown);
+        await pumpEventQueue();
 
-      expect(container.read(authNotifierProvider), AuthStatus.unauthenticated);
-    });
+        expect(
+          container.read(authNotifierProvider),
+          AuthStatus.unauthenticated,
+        );
+      },
+    );
 
     test('refuses a login whose JWT cannot be kept', () async {
       final storage = _SwitchableSecureStorageService()..available = false;
@@ -76,23 +90,33 @@ void main() {
       await pumpEventQueue();
 
       await expectLater(
-        container.read(authNotifierProvider.notifier).setAuthenticated(buildFakeJwt()),
+        container
+            .read(authNotifierProvider.notifier)
+            .setAuthenticated(buildFakeJwt()),
         throwsA(isA<SecureStorageUnavailableException>()),
       );
       expect(container.read(authNotifierProvider), AuthStatus.unauthenticated);
     });
 
-    test('logs out even when the secure storage cannot be reached any more', () async {
-      final storage = _SwitchableSecureStorageService();
-      final container = containerWith(storage);
-      await container.read(authNotifierProvider.notifier).setAuthenticated(buildFakeJwt());
-      expect(container.read(authNotifierProvider), AuthStatus.authenticated);
+    test(
+      'logs out even when the secure storage cannot be reached any more',
+      () async {
+        final storage = _SwitchableSecureStorageService();
+        final container = containerWith(storage);
+        await container
+            .read(authNotifierProvider.notifier)
+            .setAuthenticated(buildFakeJwt());
+        expect(container.read(authNotifierProvider), AuthStatus.authenticated);
 
-      storage.available = false;
-      await container.read(authNotifierProvider.notifier).logout();
+        storage.available = false;
+        await container.read(authNotifierProvider.notifier).logout();
 
-      expect(container.read(authNotifierProvider), AuthStatus.unauthenticated);
-      expect(container.read(authNotifierProvider.notifier).getJwt, isNull);
-    });
+        expect(
+          container.read(authNotifierProvider),
+          AuthStatus.unauthenticated,
+        );
+        expect(container.read(authNotifierProvider.notifier).getJwt, isNull);
+      },
+    );
   });
 }

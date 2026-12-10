@@ -24,10 +24,12 @@ class AutofillSelectionScreen extends ConsumerStatefulWidget {
   const AutofillSelectionScreen({super.key});
 
   @override
-  ConsumerState<AutofillSelectionScreen> createState() => _AutofillSelectionScreenState();
+  ConsumerState<AutofillSelectionScreen> createState() =>
+      _AutofillSelectionScreenState();
 }
 
-class _AutofillSelectionScreenState extends ConsumerState<AutofillSelectionScreen>
+class _AutofillSelectionScreenState
+    extends ConsumerState<AutofillSelectionScreen>
     with WidgetsBindingObserver {
   bool _showAllEntries = false;
   String _query = '';
@@ -61,7 +63,8 @@ class _AutofillSelectionScreenState extends ConsumerState<AutofillSelectionScree
   /// the user confirming it.
   Future<void> _fill(AutofillRequest request, EntrySummary entry) async {
     final useCase = ref.read(autofillUseCaseProvider);
-    if (useCase.sendsPasswordInClear(request, entry) && !await _confirmFillInClear(request)) {
+    if (useCase.sendsPasswordInClear(request, entry) &&
+        !await _confirmFillInClear(request)) {
       return;
     }
 
@@ -76,7 +79,8 @@ class _AutofillSelectionScreenState extends ConsumerState<AutofillSelectionScree
     return showConfirmationDialog(
       context,
       title: 'Page non chiffrée',
-      message: 'La page de ${request.webDomain} est ouverte en http, sans chiffrement : le '
+      message:
+          'La page de ${request.webDomain} est ouverte en http, sans chiffrement : le '
           'mot de passe y serait envoyé en clair, lisible par quiconque écoute le réseau '
           '(Wi-Fi public, par exemple). Ce compte a été enregistré pour le site chiffré '
           '(https). Vérifiez l\'adresse dans le navigateur avant de continuer.',
@@ -89,7 +93,10 @@ class _AutofillSelectionScreenState extends ConsumerState<AutofillSelectionScree
   /// application. When none of them matches, or when the origin could not be verified,
   /// the user is warned first: an application or a website imitating another one is
   /// precisely the one that matches nothing, and the account picked there is stolen.
-  Future<void> _setShowAllEntries(bool showAll, {required bool needsWarning}) async {
+  Future<void> _setShowAllEntries(
+    bool showAll, {
+    required bool needsWarning,
+  }) async {
     if (showAll && needsWarning && !await _confirmShowAllEntries()) {
       return;
     }
@@ -102,7 +109,8 @@ class _AutofillSelectionScreenState extends ConsumerState<AutofillSelectionScree
     return showConfirmationDialog(
       context,
       title: 'Afficher tous les comptes ?',
-      message: 'SubRosa ne propose d\'office que les comptes enregistrés pour ce site ou '
+      message:
+          'SubRosa ne propose d\'office que les comptes enregistrés pour ce site ou '
           'cette application. Avant d\'en choisir un autre, vérifiez que vous êtes bien '
           'là où vous pensez être : un compte rempli dans une imitation est un compte volé.',
       confirmLabel: 'Afficher',
@@ -134,7 +142,8 @@ class _AutofillSelectionScreenState extends ConsumerState<AutofillSelectionScree
     await _cancel();
   }
 
-  bool _isSaveRequest(AutofillRequest? request) => request?.savePassword != null;
+  bool _isSaveRequest(AutofillRequest? request) =>
+      request?.savePassword != null;
 
   List<EntrySummary> _filter(List<EntrySummary> entries) {
     final query = _query.trim().toLowerCase();
@@ -143,9 +152,11 @@ class _AutofillSelectionScreenState extends ConsumerState<AutofillSelectionScree
     }
 
     return entries
-        .where((entry) =>
-            entry.title.toLowerCase().contains(query) ||
-            entry.username.toLowerCase().contains(query))
+        .where(
+          (entry) =>
+              entry.title.toLowerCase().contains(query) ||
+              entry.username.toLowerCase().contains(query),
+        )
         .toList();
   }
 
@@ -165,7 +176,10 @@ class _AutofillSelectionScreenState extends ConsumerState<AutofillSelectionScree
     );
   }
 
-  Widget _buildRequest(BuildContext context, AsyncValue<AutofillRequest?> request) {
+  Widget _buildRequest(
+    BuildContext context,
+    AsyncValue<AutofillRequest?> request,
+  ) {
     return request.when(
       loading: () => const BaseApp(title: 'Remplissage', body: LoadingWidget()),
       error: (_, _) => BaseApp(
@@ -173,7 +187,10 @@ class _AutofillSelectionScreenState extends ConsumerState<AutofillSelectionScree
         body: EmptyState(
           icon: Icons.error_outline,
           title: 'Impossible de lire la demande de remplissage',
-          action: OutlinedButton(onPressed: _cancel, child: const Text('Fermer')),
+          action: OutlinedButton(
+            onPressed: _cancel,
+            child: const Text('Fermer'),
+          ),
         ),
       ),
       data: (request) {
@@ -224,14 +241,24 @@ class _AutofillSelectionScreenState extends ConsumerState<AutofillSelectionScree
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Pour : ${useCase.originLabel(request)}', style: theme.textTheme.titleSmall),
+                Text(
+                  'Pour : ${useCase.originLabel(request)}',
+                  style: theme.textTheme.titleSmall,
+                ),
                 if (unrecognisedBrowser != null)
                   UnrecognisedBrowserWarning(
                     browserPackage: unrecognisedBrowser,
-                    onTrust: () => trustBrowserOf(context, ref, request, unrecognisedBrowser),
+                    onTrust: () => trustBrowserOf(
+                      context,
+                      ref,
+                      request,
+                      unrecognisedBrowser,
+                    ),
                   ),
                 if (unverifiedWebDomain != null && unrecognisedBrowser == null)
-                  UnverifiedOriginWarning(claimedWebDomain: unverifiedWebDomain),
+                  UnverifiedOriginWarning(
+                    claimedWebDomain: unverifiedWebDomain,
+                  ),
                 const SizedBox(height: 8),
                 TextField(
                   onChanged: (value) => setState(() => _query = value),
@@ -245,7 +272,10 @@ class _AutofillSelectionScreenState extends ConsumerState<AutofillSelectionScree
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Afficher tous les comptes'),
                   value: _showAllEntries,
-                  onChanged: (value) => _setShowAllEntries(value, needsWarning: needsWarningToShowAll),
+                  onChanged: (value) => _setShowAllEntries(
+                    value,
+                    needsWarning: needsWarningToShowAll,
+                  ),
                 ),
               ],
             ),

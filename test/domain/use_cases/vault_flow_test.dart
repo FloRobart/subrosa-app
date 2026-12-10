@@ -34,7 +34,10 @@ void main() {
   VaultStatus status() => container.read(vaultSessionProvider).status;
 
   Future<void> createVault() async {
-    await vaultUseCase().createVault(masterPassword: masterPassword, security: fastSecurity);
+    await vaultUseCase().createVault(
+      masterPassword: masterPassword,
+      security: fastSecurity,
+    );
   }
 
   EntryDraft draft(String groupUuid) {
@@ -55,13 +58,21 @@ void main() {
 
       final root = entryUseCase().getGroupContent(null).group;
       final created = await entryUseCase().createEntry(draft(root.uuid));
-      expect(entryUseCase().getGroupContent(null).entries.map((entry) => entry.title), ['Gmail']);
+      expect(
+        entryUseCase()
+            .getGroupContent(null)
+            .entries
+            .map((entry) => entry.title),
+        ['Gmail'],
+      );
 
       await entryUseCase().updateEntry(
         created.uuid,
         draft(root.uuid).copyWith(
           password: 'second password',
-          customFields: const [EntryField(name: 'PIN', value: '1234', isProtected: true)],
+          customFields: const [
+            EntryField(name: 'PIN', value: '1234', isProtected: true),
+          ],
         ),
       );
       final details = entryUseCase().getEntryDetails(created.uuid)!;
@@ -72,7 +83,9 @@ void main() {
       await entryUseCase().deleteEntry(created.uuid);
       final content = entryUseCase().getGroupContent(null);
       expect(content.entries, isEmpty);
-      final recycleBin = content.groups.singleWhere((group) => group.isRecycleBin);
+      final recycleBin = content.groups.singleWhere(
+        (group) => group.isRecycleBin,
+      );
       expect(recycleBin.name, 'Corbeille');
       expect(recycleBin.entryCount, 1);
 
@@ -82,31 +95,40 @@ void main() {
       expect(entryUseCase().getEntryDetails(created.uuid), isNull);
     });
 
-    test('locks, reopens with the master password and refuses a wrong one', () async {
-      await createVault();
-      final root = entryUseCase().getGroupContent(null).group;
-      await entryUseCase().createEntry(draft(root.uuid));
+    test(
+      'locks, reopens with the master password and refuses a wrong one',
+      () async {
+        await createVault();
+        final root = entryUseCase().getGroupContent(null).group;
+        await entryUseCase().createEntry(draft(root.uuid));
 
-      await vaultUseCase().lock();
-      expect(status(), VaultStatus.locked);
-      expect(container.read(vaultSessionProvider.notifier).isUnlocked, isFalse);
+        await vaultUseCase().lock();
+        expect(status(), VaultStatus.locked);
+        expect(
+          container.read(vaultSessionProvider.notifier).isUnlocked,
+          isFalse,
+        );
 
-      await expectLater(
-        vaultUseCase().unlock('wrong password'),
-        throwsA(isA<InvalidMasterPasswordException>()),
-      );
-      expect(status(), VaultStatus.locked);
+        await expectLater(
+          vaultUseCase().unlock('wrong password'),
+          throwsA(isA<InvalidMasterPasswordException>()),
+        );
+        expect(status(), VaultStatus.locked);
 
-      await vaultUseCase().unlock(masterPassword);
-      expect(status(), VaultStatus.unlocked);
-      expect(entryUseCase().getAllEntries().single.title, 'Gmail');
-    });
+        await vaultUseCase().unlock(masterPassword);
+        expect(status(), VaultStatus.unlocked);
+        expect(entryUseCase().getAllEntries().single.title, 'Gmail');
+      },
+    );
 
     test('changes the master password', () async {
       await createVault();
 
       await expectLater(
-        vaultUseCase().changeMasterPassword(currentPassword: 'wrong', newPassword: 'new password'),
+        vaultUseCase().changeMasterPassword(
+          currentPassword: 'wrong',
+          newPassword: 'new password',
+        ),
         throwsA(isA<InvalidMasterPasswordException>()),
       );
       await vaultUseCase().changeMasterPassword(
@@ -127,7 +149,9 @@ void main() {
       await createVault();
       expect(await vaultUseCase().canUnlockWithBiometrics(), isFalse);
 
-      await vaultUseCase().enableBiometricUnlock(masterPassword: masterPassword);
+      await vaultUseCase().enableBiometricUnlock(
+        masterPassword: masterPassword,
+      );
       await vaultUseCase().lock();
       expect(await vaultUseCase().canUnlockWithBiometrics(), isTrue);
 
@@ -140,86 +164,117 @@ void main() {
       );
       expect(await vaultUseCase().canUnlockWithBiometrics(), isTrue);
 
-      await vaultUseCase().disableBiometricUnlock(masterPassword: masterPassword);
+      await vaultUseCase().disableBiometricUnlock(
+        masterPassword: masterPassword,
+      );
       expect(await vaultUseCase().canUnlockWithBiometrics(), isFalse);
     });
 
-    test('disables the biometric unlock when its key became unusable', () async {
-      await createVault();
-      await vaultUseCase().enableBiometricUnlock(masterPassword: masterPassword);
-      await vaultUseCase().lock();
-      final keyStore = container.read(biometricKeyStoreProvider) as FakeBiometricKeyStore;
-      keyStore.invalidated = true;
+    test(
+      'disables the biometric unlock when its key became unusable',
+      () async {
+        await createVault();
+        await vaultUseCase().enableBiometricUnlock(
+          masterPassword: masterPassword,
+        );
+        await vaultUseCase().lock();
+        final keyStore =
+            container.read(biometricKeyStoreProvider) as FakeBiometricKeyStore;
+        keyStore.invalidated = true;
 
-      await expectLater(
-        vaultUseCase().unlockWithBiometrics(),
-        throwsA(isA<BiometricKeyInvalidatedException>()),
-      );
+        await expectLater(
+          vaultUseCase().unlockWithBiometrics(),
+          throwsA(isA<BiometricKeyInvalidatedException>()),
+        );
 
-      expect(status(), VaultStatus.locked);
-      expect(await vaultUseCase().canUnlockWithBiometrics(), isFalse);
-      expect(keyStore.storedKey, isNull);
-    });
+        expect(status(), VaultStatus.locked);
+        expect(await vaultUseCase().canUnlockWithBiometrics(), isFalse);
+        expect(keyStore.storedKey, isNull);
+      },
+    );
 
-    test('refreshes the biometric key when the master password changes', () async {
-      await createVault();
-      await vaultUseCase().enableBiometricUnlock(masterPassword: masterPassword);
+    test(
+      'refreshes the biometric key when the master password changes',
+      () async {
+        await createVault();
+        await vaultUseCase().enableBiometricUnlock(
+          masterPassword: masterPassword,
+        );
 
-      await vaultUseCase().changeMasterPassword(
-        currentPassword: masterPassword,
-        newPassword: 'new password',
-      );
-      await vaultUseCase().lock();
-      await vaultUseCase().unlockWithBiometrics();
+        await vaultUseCase().changeMasterPassword(
+          currentPassword: masterPassword,
+          newPassword: 'new password',
+        );
+        await vaultUseCase().lock();
+        await vaultUseCase().unlockWithBiometrics();
 
-      expect(status(), VaultStatus.unlocked);
-    });
+        expect(status(), VaultStatus.unlocked);
+      },
+    );
 
-    test('keeps no backup encrypted with the previous master password or settings', () async {
-      await createVault();
-      final files = container.read(vaultFileRepositoryProvider) as FakeVaultFileRepository;
-      final file = container.read(vaultSessionProvider).file!;
-      final root = entryUseCase().getGroupContent(null).group;
+    test(
+      'keeps no backup encrypted with the previous master password or settings',
+      () async {
+        await createVault();
+        final files =
+            container.read(vaultFileRepositoryProvider)
+                as FakeVaultFileRepository;
+        final file = container.read(vaultSessionProvider).file!;
+        final root = entryUseCase().getGroupContent(null).group;
 
-      /* An ordinary save keeps the previous version as a backup */
-      await entryUseCase().createEntry(draft(root.uuid));
-      expect(files.files, contains(files.backupPathOf(file)));
+        /* An ordinary save keeps the previous version as a backup */
+        await entryUseCase().createEntry(draft(root.uuid));
+        expect(files.files, contains(files.backupPathOf(file)));
 
-      await vaultUseCase().changeMasterPassword(
-        currentPassword: masterPassword,
-        newPassword: 'new password',
-      );
-      expect(files.files, isNot(contains(files.backupPathOf(file))));
+        await vaultUseCase().changeMasterPassword(
+          currentPassword: masterPassword,
+          newPassword: 'new password',
+        );
+        expect(files.files, isNot(contains(files.backupPathOf(file))));
 
-      await entryUseCase().createEntry(draft(root.uuid).copyWith(title: 'Other'));
-      expect(files.files, contains(files.backupPathOf(file)));
+        await entryUseCase().createEntry(
+          draft(root.uuid).copyWith(title: 'Other'),
+        );
+        expect(files.files, contains(files.backupPathOf(file)));
 
-      await vaultUseCase().updateSecuritySettings(
-        fastSecurity.copyWith(iterations: 2),
-        masterPassword: 'new password',
-      );
-      expect(files.files, isNot(contains(files.backupPathOf(file))));
-    });
+        await vaultUseCase().updateSecuritySettings(
+          fastSecurity.copyWith(iterations: 2),
+          masterPassword: 'new password',
+        );
+        expect(files.files, isNot(contains(files.backupPathOf(file))));
+      },
+    );
 
-    test('asks the master password again before an export or weaker settings', () async {
-      await createVault();
+    test(
+      'asks the master password again before an export or weaker settings',
+      () async {
+        await createVault();
 
-      await expectLater(
-        vaultUseCase().exportVault(masterPassword: 'wrong'),
-        throwsA(isA<InvalidMasterPasswordException>()),
-      );
-      expect(await vaultUseCase().exportVault(masterPassword: masterPassword), isTrue);
+        await expectLater(
+          vaultUseCase().exportVault(masterPassword: 'wrong'),
+          throwsA(isA<InvalidMasterPasswordException>()),
+        );
+        expect(
+          await vaultUseCase().exportVault(masterPassword: masterPassword),
+          isTrue,
+        );
 
-      await expectLater(
-        vaultUseCase().updateSecuritySettings(fastSecurity, masterPassword: 'wrong'),
-        throwsA(isA<InvalidMasterPasswordException>()),
-      );
-      expect(vaultUseCase().getSecuritySettings(), fastSecurity);
-    });
+        await expectLater(
+          vaultUseCase().updateSecuritySettings(
+            fastSecurity,
+            masterPassword: 'wrong',
+          ),
+          throwsA(isA<InvalidMasterPasswordException>()),
+        );
+        expect(vaultUseCase().getSecuritySettings(), fastSecurity);
+      },
+    );
 
     test('a damaged file is reported as unreadable, not as a crash', () async {
       await createVault();
-      final files = container.read(vaultFileRepositoryProvider) as FakeVaultFileRepository;
+      final files =
+          container.read(vaultFileRepositoryProvider)
+              as FakeVaultFileRepository;
       final file = container.read(vaultSessionProvider).file!;
       await vaultUseCase().lock();
 
@@ -236,15 +291,30 @@ void main() {
     test('creates, renames and deletes folders', () async {
       await createVault();
 
-      final group = await groupUseCase().createGroup(parentUuid: null, name: 'Perso');
-      expect(groupUseCase().getGroupPaths().map((path) => path.path), contains('SubRosa / Perso'));
+      final group = await groupUseCase().createGroup(
+        parentUuid: null,
+        name: 'Perso',
+      );
+      expect(
+        groupUseCase().getGroupPaths().map((path) => path.path),
+        contains('SubRosa / Perso'),
+      );
 
       await groupUseCase().renameGroup(group.uuid, 'Famille');
-      expect(groupUseCase().getGroupPaths().map((path) => path.path), contains('SubRosa / Famille'));
+      expect(
+        groupUseCase().getGroupPaths().map((path) => path.path),
+        contains('SubRosa / Famille'),
+      );
 
       await groupUseCase().deleteGroup(group.uuid);
-      expect(groupUseCase().getGroupPaths().map((path) => path.path), isNot(contains('SubRosa / Famille')));
-      expect(entryUseCase().getGroupContent(null).groups.single.isRecycleBin, isTrue);
+      expect(
+        groupUseCase().getGroupPaths().map((path) => path.path),
+        isNot(contains('SubRosa / Famille')),
+      );
+      expect(
+        entryUseCase().getGroupContent(null).groups.single.isRecycleBin,
+        isTrue,
+      );
     });
 
     test('searches the accounts by title, user name or site', () async {
@@ -252,7 +322,9 @@ void main() {
       final root = entryUseCase().getGroupContent(null).group;
       await entryUseCase().createEntry(draft(root.uuid));
       await entryUseCase().createEntry(
-        draft(root.uuid).copyWith(title: 'Banque', username: 'john', url: 'https://bank.fr'),
+        draft(
+          root.uuid,
+        ).copyWith(title: 'Banque', username: 'john', url: 'https://bank.fr'),
       );
 
       expect(entryUseCase().searchEntries('gma').single.title, 'Gmail');
@@ -270,7 +342,10 @@ void main() {
         cipher: VaultCipher.chaCha20,
       );
 
-      await vaultUseCase().updateSecuritySettings(aesSettings, masterPassword: masterPassword);
+      await vaultUseCase().updateSecuritySettings(
+        aesSettings,
+        masterPassword: masterPassword,
+      );
       await vaultUseCase().lock();
       await vaultUseCase().unlock(masterPassword);
 
@@ -288,185 +363,254 @@ void main() {
   });
 
   group('Folder holding the recycle bin', () {
-    test('goes to the recycle bin with its accounts, instead of vanishing with it', () async {
-      await createVault();
-      final root = entryUseCase().getGroupContent(null).group;
-      final personal = await groupUseCase().createGroup(parentUuid: root.uuid, name: 'Perso');
-      final account = await entryUseCase().createEntry(draft(personal.uuid));
+    test(
+      'goes to the recycle bin with its accounts, instead of vanishing with it',
+      () async {
+        await createVault();
+        final root = entryUseCase().getGroupContent(null).group;
+        final personal = await groupUseCase().createGroup(
+          parentUuid: root.uuid,
+          name: 'Perso',
+        );
+        final account = await entryUseCase().createEntry(draft(personal.uuid));
 
-      /* Like a file coming from another KeePass application: the recycle bin is in the folder */
-      final vault = container.read(vaultSessionProvider.notifier).openVault;
-      final recycleBin = EntryUseCase.recycleBinOf(vault);
-      vault.kdbxFile.move(recycleBin, vault.kdbxFile.findGroupByUuid(KdbxUuid(personal.uuid)));
+        /* Like a file coming from another KeePass application: the recycle bin is in the folder */
+        final vault = container.read(vaultSessionProvider.notifier).openVault;
+        final recycleBin = EntryUseCase.recycleBinOf(vault);
+        vault.kdbxFile.move(
+          recycleBin,
+          vault.kdbxFile.findGroupByUuid(KdbxUuid(personal.uuid)),
+        );
 
-      await groupUseCase().deleteGroup(personal.uuid);
-      expect(recycleBin.parent, vault.rootGroup);
-      expect(groupUseCase().deletesForGood(personal.uuid), isTrue, reason: 'the folder is in the recycle bin');
+        await groupUseCase().deleteGroup(personal.uuid);
+        expect(recycleBin.parent, vault.rootGroup);
+        expect(
+          groupUseCase().deletesForGood(personal.uuid),
+          isTrue,
+          reason: 'the folder is in the recycle bin',
+        );
 
-      /* The folder and its account are written in the file, not lost at the save */
-      await vaultUseCase().lock();
-      await vaultUseCase().unlock(masterPassword);
-      final reopened = container.read(vaultSessionProvider.notifier).openVault;
-      expect(
-        reopened.rootGroup.getAllEntries().map((entry) => entry.uuid.uuid),
-        contains(account.uuid),
-      );
-    });
+        /* The folder and its account are written in the file, not lost at the save */
+        await vaultUseCase().lock();
+        await vaultUseCase().unlock(masterPassword);
+        final reopened = container
+            .read(vaultSessionProvider.notifier)
+            .openVault;
+        expect(
+          reopened.rootGroup.getAllEntries().map((entry) => entry.uuid.uuid),
+          contains(account.uuid),
+        );
+      },
+    );
   });
 
   group('Master password of the open vault', () {
-    test('is recognised, and nothing is told while the vault is locked', () async {
-      await createVault();
-      expect(vaultUseCase().isMasterPassword(masterPassword), isTrue);
-      expect(vaultUseCase().isMasterPassword('another password'), isFalse);
+    test(
+      'is recognised, and nothing is told while the vault is locked',
+      () async {
+        await createVault();
+        expect(vaultUseCase().isMasterPassword(masterPassword), isTrue);
+        expect(vaultUseCase().isMasterPassword('another password'), isFalse);
 
-      await vaultUseCase().lock();
-      expect(vaultUseCase().isMasterPassword(masterPassword), isNull);
-    });
+        await vaultUseCase().lock();
+        expect(vaultUseCase().isMasterPassword(masterPassword), isNull);
+      },
+    );
   });
 
   group('Actions that ask the master password again', () {
-    FakeVaultFileRepository files() => container.read(vaultFileRepositoryProvider) as FakeVaultFileRepository;
-    FakeBiometricKeyStore keyStore() => container.read(biometricKeyStoreProvider) as FakeBiometricKeyStore;
+    FakeVaultFileRepository files() =>
+        container.read(vaultFileRepositoryProvider) as FakeVaultFileRepository;
+    FakeBiometricKeyStore keyStore() =>
+        container.read(biometricKeyStoreProvider) as FakeBiometricKeyStore;
 
-    test('the biometric unlock is not enabled with a wrong master password', () async {
-      await createVault();
+    test(
+      'the biometric unlock is not enabled with a wrong master password',
+      () async {
+        await createVault();
 
-      await expectLater(
-        vaultUseCase().enableBiometricUnlock(masterPassword: 'wrong'),
-        throwsA(isA<InvalidMasterPasswordException>()),
-      );
+        await expectLater(
+          vaultUseCase().enableBiometricUnlock(masterPassword: 'wrong'),
+          throwsA(isA<InvalidMasterPasswordException>()),
+        );
 
-      expect(await vaultUseCase().canUnlockWithBiometrics(), isFalse);
-      expect(keyStore().storedKey, isNull);
-    });
+        expect(await vaultUseCase().canUnlockWithBiometrics(), isFalse);
+        expect(keyStore().storedKey, isNull);
+      },
+    );
 
-    test('the file of the vault is not deleted with a wrong master password', () async {
-      await createVault();
-      final file = container.read(vaultSessionProvider).file!;
+    test(
+      'the file of the vault is not deleted with a wrong master password',
+      () async {
+        await createVault();
+        final file = container.read(vaultSessionProvider).file!;
 
-      await expectLater(
-        vaultUseCase().deleteVault(masterPassword: 'wrong'),
-        throwsA(isA<InvalidMasterPasswordException>()),
-      );
-      expect(status(), VaultStatus.unlocked);
-      expect(files().files, contains(file.path));
+        await expectLater(
+          vaultUseCase().deleteVault(masterPassword: 'wrong'),
+          throwsA(isA<InvalidMasterPasswordException>()),
+        );
+        expect(status(), VaultStatus.unlocked);
+        expect(files().files, contains(file.path));
 
-      await vaultUseCase().deleteVault(masterPassword: masterPassword);
-      expect(files().files, isNot(contains(file.path)));
-    });
+        await vaultUseCase().deleteVault(masterPassword: masterPassword);
+        expect(files().files, isNot(contains(file.path)));
+      },
+    );
 
-    test('using another file ends the biometric unlock, so the open vault asks its master password', () async {
-      await createVault();
-      await vaultUseCase().enableBiometricUnlock(masterPassword: masterPassword);
-      expect(await vaultUseCase().forgettingVaultEndsBiometricUnlock(), isTrue);
+    test(
+      'using another file ends the biometric unlock, so the open vault asks its master password',
+      () async {
+        await createVault();
+        await vaultUseCase().enableBiometricUnlock(
+          masterPassword: masterPassword,
+        );
+        expect(
+          await vaultUseCase().forgettingVaultEndsBiometricUnlock(),
+          isTrue,
+        );
 
-      await expectLater(vaultUseCase().forgetVault(), throwsA(isA<InvalidMasterPasswordException>()));
-      expect(status(), VaultStatus.unlocked);
-      expect(keyStore().storedKey, isNotNull);
+        await expectLater(
+          vaultUseCase().forgetVault(),
+          throwsA(isA<InvalidMasterPasswordException>()),
+        );
+        expect(status(), VaultStatus.unlocked);
+        expect(keyStore().storedKey, isNotNull);
 
-      await vaultUseCase().forgetVault(masterPassword: masterPassword);
-      expect(status(), VaultStatus.missing);
-      expect(keyStore().storedKey, isNull);
-    });
+        await vaultUseCase().forgetVault(masterPassword: masterPassword);
+        expect(status(), VaultStatus.missing);
+        expect(keyStore().storedKey, isNull);
+      },
+    );
 
-    test('from the lock screen, the biometric prompt confirms the end of the biometric unlock', () async {
-      await createVault();
-      await vaultUseCase().enableBiometricUnlock(masterPassword: masterPassword);
-      await vaultUseCase().lock();
+    test(
+      'from the lock screen, the biometric prompt confirms the end of the biometric unlock',
+      () async {
+        await createVault();
+        await vaultUseCase().enableBiometricUnlock(
+          masterPassword: masterPassword,
+        );
+        await vaultUseCase().lock();
 
-      /* Someone else holds the phone: the prompt is not passed, nothing changes */
-      keyStore().cancelsPrompt = true;
-      await expectLater(vaultUseCase().forgetVault(), throwsA(isA<BiometricCancelledException>()));
-      expect(status(), VaultStatus.locked);
-      expect(await vaultUseCase().canUnlockWithBiometrics(), isTrue);
+        /* Someone else holds the phone: the prompt is not passed, nothing changes */
+        keyStore().cancelsPrompt = true;
+        await expectLater(
+          vaultUseCase().forgetVault(),
+          throwsA(isA<BiometricCancelledException>()),
+        );
+        expect(status(), VaultStatus.locked);
+        expect(await vaultUseCase().canUnlockWithBiometrics(), isTrue);
 
-      keyStore().cancelsPrompt = false;
-      await vaultUseCase().forgetVault();
-      expect(status(), VaultStatus.missing);
-    });
+        keyStore().cancelsPrompt = false;
+        await vaultUseCase().forgetVault();
+        expect(status(), VaultStatus.missing);
+      },
+    );
 
-    test('without biometric unlock, another file is used from the lock screen without any proof', () async {
-      await createVault();
-      final file = container.read(vaultSessionProvider).file!;
-      await vaultUseCase().lock();
+    test(
+      'without biometric unlock, another file is used from the lock screen without any proof',
+      () async {
+        await createVault();
+        final file = container.read(vaultSessionProvider).file!;
+        await vaultUseCase().lock();
 
-      /* A forgotten master password must not lock the user in this vault: nothing is lost */
-      await vaultUseCase().forgetVault();
+        /* A forgotten master password must not lock the user in this vault: nothing is lost */
+        await vaultUseCase().forgetVault();
 
-      expect(status(), VaultStatus.missing);
-      expect(files().files, contains(file.path));
-    });
+        expect(status(), VaultStatus.missing);
+        expect(files().files, contains(file.path));
+      },
+    );
 
-    test('a master password change that could not be written keeps the current password', () async {
-      await createVault();
-      final root = entryUseCase().getGroupContent(null).group;
+    test(
+      'a master password change that could not be written keeps the current password',
+      () async {
+        await createVault();
+        final root = entryUseCase().getGroupContent(null).group;
 
-      files().writeFailure = Exception('disk full');
-      await expectLater(
-        vaultUseCase().changeMasterPassword(currentPassword: masterPassword, newPassword: 'new password'),
-        throwsException,
-      );
+        files().writeFailure = Exception('disk full');
+        await expectLater(
+          vaultUseCase().changeMasterPassword(
+            currentPassword: masterPassword,
+            newPassword: 'new password',
+          ),
+          throwsException,
+        );
 
-      /* The next save writes the file with the password the user still knows */
-      files().writeFailure = null;
-      await entryUseCase().createEntry(draft(root.uuid));
-      await vaultUseCase().lock();
-      await expectLater(
-        vaultUseCase().unlock('new password'),
-        throwsA(isA<InvalidMasterPasswordException>()),
-      );
-      await vaultUseCase().unlock(masterPassword);
-      expect(status(), VaultStatus.unlocked);
-    });
+        /* The next save writes the file with the password the user still knows */
+        files().writeFailure = null;
+        await entryUseCase().createEntry(draft(root.uuid));
+        await vaultUseCase().lock();
+        await expectLater(
+          vaultUseCase().unlock('new password'),
+          throwsA(isA<InvalidMasterPasswordException>()),
+        );
+        await vaultUseCase().unlock(masterPassword);
+        expect(status(), VaultStatus.unlocked);
+      },
+    );
   });
 
   group('Audit of 2026-11-20', () {
-    FakeVaultFileRepository files() => container.read(vaultFileRepositoryProvider) as FakeVaultFileRepository;
+    FakeVaultFileRepository files() =>
+        container.read(vaultFileRepositoryProvider) as FakeVaultFileRepository;
 
     /// Another writer (the autofill window, KeePassXC) adds an account to the file on the disk.
     Future<void> addAccountBehindTheSession(String title) async {
       final file = container.read(vaultSessionProvider).file!;
       final service = createTestKdbxService();
-      final other = await service.open(files().files[file.path]!, KdbxService.buildCredentials(masterPassword));
+      final other = await service.open(
+        files().files[file.path]!,
+        KdbxService.buildCredentials(masterPassword),
+      );
       final entry = KdbxEntry.create(other, other.body.rootGroup);
       other.body.rootGroup.addEntry(entry);
       entry.setString(KdbxKeyCommon.TITLE, PlainValue(title));
       files().files[file.path] = await service.save(other);
     }
 
-    test('locking during a save writes the real content before wiping it', () async {
-      await createVault();
-      final root = entryUseCase().getGroupContent(null).group;
-      final created = await entryUseCase().createEntry(draft(root.uuid));
+    test(
+      'locking during a save writes the real content before wiping it',
+      () async {
+        await createVault();
+        final root = entryUseCase().getGroupContent(null).group;
+        final created = await entryUseCase().createEntry(draft(root.uuid));
 
-      final saving = entryUseCase().updateEntry(
-        created.uuid,
-        draft(root.uuid).copyWith(password: 'saved before the lock'),
-      );
-      await vaultUseCase().lock();
-      await saving;
+        final saving = entryUseCase().updateEntry(
+          created.uuid,
+          draft(root.uuid).copyWith(password: 'saved before the lock'),
+        );
+        await vaultUseCase().lock();
+        await saving;
 
-      await vaultUseCase().unlock(masterPassword);
-      expect(entryUseCase().getEntryDetails(created.uuid)!.password, 'saved before the lock');
-    });
+        await vaultUseCase().unlock(masterPassword);
+        expect(
+          entryUseCase().getEntryDetails(created.uuid)!.password,
+          'saved before the lock',
+        );
+      },
+    );
 
-    test('merges what another writer saved in the file instead of overwriting it', () async {
-      await createVault();
-      final root = entryUseCase().getGroupContent(null).group;
-      await addAccountBehindTheSession('Saved by the autofill window');
+    test(
+      'merges what another writer saved in the file instead of overwriting it',
+      () async {
+        await createVault();
+        final root = entryUseCase().getGroupContent(null).group;
+        await addAccountBehindTheSession('Saved by the autofill window');
 
-      await entryUseCase().createEntry(draft(root.uuid));
+        await entryUseCase().createEntry(draft(root.uuid));
 
-      final titles = entryUseCase().getAllEntries().map((entry) => entry.title);
-      expect(titles, containsAll(['Gmail', 'Saved by the autofill window']));
-      await vaultUseCase().lock();
-      await vaultUseCase().unlock(masterPassword);
-      expect(
-        entryUseCase().getAllEntries().map((entry) => entry.title),
-        containsAll(['Gmail', 'Saved by the autofill window']),
-      );
-    });
+        final titles = entryUseCase().getAllEntries().map(
+          (entry) => entry.title,
+        );
+        expect(titles, containsAll(['Gmail', 'Saved by the autofill window']));
+        await vaultUseCase().lock();
+        await vaultUseCase().unlock(masterPassword);
+        expect(
+          entryUseCase().getAllEntries().map((entry) => entry.title),
+          containsAll(['Gmail', 'Saved by the autofill window']),
+        );
+      },
+    );
 
     test('never writes over a file that now holds another database', () async {
       await createVault();
@@ -490,20 +634,23 @@ void main() {
       expect(files().files[file.path], otherBytes);
     });
 
-    test('a vault of the private storage can be opened again after using another file', () async {
-      await createVault();
-      final file = container.read(vaultSessionProvider).file!;
+    test(
+      'a vault of the private storage can be opened again after using another file',
+      () async {
+        await createVault();
+        final file = container.read(vaultSessionProvider).file!;
 
-      await vaultUseCase().forgetVault();
-      expect(status(), VaultStatus.missing);
+        await vaultUseCase().forgetVault();
+        expect(status(), VaultStatus.missing);
 
-      final deviceVaults = await vaultUseCase().listDeviceVaults();
-      expect(deviceVaults.map((vault) => vault.path), [file.path]);
+        final deviceVaults = await vaultUseCase().listDeviceVaults();
+        expect(deviceVaults.map((vault) => vault.path), [file.path]);
 
-      await vaultUseCase().reopenDeviceVault(deviceVaults.single);
-      expect(status(), VaultStatus.locked);
-      await vaultUseCase().unlock(masterPassword);
-      expect(status(), VaultStatus.unlocked);
-    });
+        await vaultUseCase().reopenDeviceVault(deviceVaults.single);
+        expect(status(), VaultStatus.locked);
+        await vaultUseCase().unlock(masterPassword);
+        expect(status(), VaultStatus.unlocked);
+      },
+    );
   });
 }

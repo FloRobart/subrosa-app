@@ -7,7 +7,8 @@ import 'package:subrosa_app/utils/password_strength.dart';
 /// Only a new master password is checked: a vault that already exists opens with the
 /// password it has, whatever its strength.
 String? validateNewMasterPassword(String? password) {
-  if (password == null || password.length < Constantes.minMasterPasswordLength) {
+  if (password == null ||
+      password.length < Constantes.minMasterPasswordLength) {
     return 'Au moins ${Constantes.minMasterPasswordLength} caractères';
   }
 

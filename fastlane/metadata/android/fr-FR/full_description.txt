@@ -3,7 +3,7 @@ SubRosa est un gestionnaire de mots de passe simple et sécurisé, compatible av
 Vos mots de passe restent chez vous
 • Le coffre est un fichier KeePass 4 chiffré (AES-256 ou ChaCha20, clé dérivée par Argon2id), rangé dans le stockage privé de l'application et exclu des sauvegardes Android.
 • Le mot de passe principal ne quitte jamais l'appareil et n'est jamais enregistré.
-• Aucune publicité, aucune mesure d'audience, aucun rapport de plantage, aucun SDK tiers. Sans compte, l'application ne se connecte à aucun serveur.
+• Aucune publicité, aucune mesure d'audience, aucun rapport de plantage, aucun SDK tiers. Sans compte, l'application ne se connecte à aucun serveur (sauf aux sites de vos comptes si vous activez leurs icônes).
 • Logiciel libre (GPL-3.0) : le code source est public et vérifiable.
 
 Fonctionnalités
@@ -14,6 +14,7 @@ Fonctionnalités
 • Verrouillage automatique en arrière-plan et après inactivité ; déverrouillage par empreinte ou visage.
 • Protection de l'écran : captures interdites et application masquée dans les applications récentes.
 • Remplissage automatique des autres applications et des navigateurs (Android 10 et plus), avec vérification du site demandé.
+• Icônes des sites à la place de la première lettre (optionnel, désactivé par défaut) : chaque icône est demandée directement au site, sans autre serveur, puis gardée chiffrée sur l'appareil.
 • Thèmes clair, sombre et système, et thèmes personnalisés au format JSON.
 • Export d'une copie du fichier, changement du mot de passe principal, options avancées de KeePass.
 
@@ -21,6 +22,6 @@ Synchronisation optionnelle
 Avec un compte FlorAccess (connexion par un code reçu par email), le fichier chiffré est copié sur un serveur de synchronisation pour être retrouvé sur vos autres appareils. Le serveur ne reçoit que le fichier chiffré : il ne connaît ni le mot de passe principal, ni le contenu du coffre. Les modifications faites depuis plusieurs appareils sont fusionnées compte par compte, sans jamais écraser un mot de passe plus récent.
 
 Permissions
-• Internet : uniquement pour le compte et la synchronisation, tous deux optionnels.
+• Internet : uniquement pour le compte, la synchronisation et les icônes des sites, tous optionnels.
 • Biométrie : déverrouillage biométrique optionnel.
 • Aucune permission de stockage : l'import et l'export passent par le sélecteur de fichiers du système.

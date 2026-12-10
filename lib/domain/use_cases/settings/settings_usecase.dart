@@ -3,7 +3,8 @@ import 'package:subrosa_app/data/repositories/settings/settings_repository.dart'
 import 'package:subrosa_app/data/services/security/platform_channel_service.dart';
 import 'package:subrosa_app/domain/models/settings/app_settings.dart';
 import 'package:subrosa_app/domain/models/settings/password_generator_options.dart';
-import 'package:subrosa_app/utils/password_generator.dart' as password_generator;
+import 'package:subrosa_app/utils/password_generator.dart'
+    as password_generator;
 
 /// Provides an instance of [SettingsUseCase].
 final settingsUseCaseProvider = Provider<SettingsUseCase>((ref) {
@@ -43,7 +44,9 @@ class SettingsUseCase {
     return settingsRepository.getPasswordGeneratorOptions();
   }
 
-  Future<void> updatePasswordGeneratorOptions(PasswordGeneratorOptions options) {
+  Future<void> updatePasswordGeneratorOptions(
+    PasswordGeneratorOptions options,
+  ) {
     return settingsRepository.savePasswordGeneratorOptions(options);
   }
 

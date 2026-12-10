@@ -50,7 +50,11 @@ class GroupCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(group.name, style: theme.textTheme.titleMedium, overflow: TextOverflow.ellipsis),
+                Text(
+                  group.name,
+                  style: theme.textTheme.titleMedium,
+                  overflow: TextOverflow.ellipsis,
+                ),
                 Text(
                   _countLabel,
                   style: theme.textTheme.bodySmall?.copyWith(

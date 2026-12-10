@@ -37,14 +37,12 @@ class VaultNoticeCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               message,
-              style: theme.textTheme.bodyMedium?.copyWith(color: foregroundColor),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: foregroundColor,
+              ),
             ),
             const SizedBox(height: 12),
-            Wrap(
-              alignment: WrapAlignment.end,
-              spacing: 8,
-              children: actions,
-            ),
+            Wrap(alignment: WrapAlignment.end, spacing: 8, children: actions),
           ],
         ),
       ),

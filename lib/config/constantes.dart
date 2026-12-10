@@ -10,6 +10,7 @@ class Constantes {
   static const String vaultsFolderName = 'vaults';
   static const String vaultBackupExtension = '.bak';
   static const String vaultTemporaryExtension = '.tmp';
+
   /// Folder of the private storage under %LOCALAPPDATA% on Windows.
   static const String windowsLocalFolderName = 'SubRosa';
   static const int maxVaultFileNameLength = 100;
@@ -27,6 +28,7 @@ class Constantes {
   static const int defaultAesKdfRounds = 600000;
   static const int minKdfMemoryMebibytes = 32;
   static const int maxKdfMemoryMebibytes = 1024;
+
   /// Above this memory, a phone with little RAM may fail to open the file: the user confirms.
   static const int kdfMemoryConfirmationMebibytes = 256;
   static const int minKdfIterations = 2;
@@ -43,9 +45,23 @@ class Constantes {
   static const int lockNever = -1;
   static const int lockImmediately = 0;
   static const int defaultLockAfterBackgroundSeconds = 30;
-  static const List<int> lockAfterBackgroundChoicesSeconds = [0, 30, 60, 300, 900, -1];
+  static const List<int> lockAfterBackgroundChoicesSeconds = [
+    0,
+    30,
+    60,
+    300,
+    900,
+    -1,
+  ];
   static const int defaultLockAfterInactivitySeconds = 300;
-  static const List<int> lockAfterInactivityChoicesSeconds = [60, 300, 900, 1800, 3600, -1];
+  static const List<int> lockAfterInactivityChoicesSeconds = [
+    60,
+    300,
+    900,
+    1800,
+    3600,
+    -1,
+  ];
 
   /* Clipboard, in seconds. 0 means "never cleared" */
   static const int defaultClipboardClearSeconds = 30;
@@ -64,10 +80,12 @@ class Constantes {
   static const Duration syncDebounce = Duration(seconds: 5);
   static const int maxSyncAttempts = 3;
   static const int maxVaultSizeBytes = 32 * 1024 * 1024;
+
   /// Delay before trying again when the server is busy and gave none, doubled at each
   /// new refusal up to the maximum.
   static const Duration syncBusyRetryDelay = Duration(seconds: 30);
   static const Duration syncMaxBusyRetryDelay = Duration(minutes: 10);
+
   /// Names tried (`vault.kdbx`, `vault (2).kdbx`...) when the account already has a
   /// remote vault with the name of the file.
   static const int maxRemoteVaultNameAttempts = 5;
@@ -88,6 +106,41 @@ class Constantes {
   /* Autofill: the longest wait for the server before the window closes, once an account
      was saved from it. An account not sent in time is sent later by the application */
   static const Duration autofillSyncTimeout = Duration(seconds: 8);
+
+  /* Icons of the websites, downloaded from each website once the user turned them on */
+  static const String websiteIconsFolderName = 'website_icons';
+
+  /// Side in pixels of the PNG kept for each icon: sharp in a round avatar of 40 dp
+  /// up to the xxhdpi density, whatever the size of the icon sent by the website.
+  static const int websiteIconSide = 128;
+
+  /// Smaller images are spacers or tracking pixels, not icons.
+  static const int websiteIconMinSourceSide = 16;
+
+  /// Larger images are refused before being decoded: a small compressed file could
+  /// otherwise fill the memory once decoded.
+  static const int websiteIconMaxSourceSide = 4096;
+  static const int websiteIconMaxPageBytes = 512 * 1024;
+  static const int websiteIconMaxImageBytes = 512 * 1024;
+
+  /// Images tried for one website: the best icons named by its home page, then /favicon.ico.
+  static const int websiteIconMaxCandidates = 4;
+  static const int websiteIconMaxRedirects = 3;
+
+  /// Websites asked at the same time, so that a long list does not flood the network.
+  static const int websiteIconMaxParallelDownloads = 4;
+  static const Duration websiteIconConnectTimeout = Duration(seconds: 6);
+
+  /// Longest wait between two pieces of an answer.
+  static const Duration websiteIconReceiveTimeout = Duration(seconds: 10);
+
+  /// Longest wait for one whole answer, however slowly the website sends it.
+  static const Duration websiteIconRequestTimeout = Duration(seconds: 15);
+
+  /// How long the cache trusts a lookup, by outcome (see WebsiteIconLookup).
+  static const Duration websiteIconFoundLifetime = Duration(days: 60);
+  static const Duration websiteIconMissingLifetime = Duration(days: 14);
+  static const Duration websiteIconUnreachableLifetime = Duration(days: 1);
 
   /* Autofill: KeePassDX and Keepass2Android store the Android package in the URL with this scheme */
   static const String androidAppUrlScheme = 'androidapp://';

@@ -26,7 +26,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          externalLinkOpenerProvider.overrideWithValue(FakeExternalLinkOpener(openedLinks)),
+          externalLinkOpenerProvider.overrideWithValue(
+            FakeExternalLinkOpener(openedLinks),
+          ),
         ],
         child: const MaterialApp(
           home: Scaffold(body: SingleChildScrollView(child: AboutSection())),
@@ -43,7 +45,9 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('shows the version, the licence and the advanced settings link', (tester) async {
+  testWidgets('shows the version, the licence and the advanced settings link', (
+    tester,
+  ) async {
     AppConfig.appVersion = '0.1.0+1';
     await pumpAboutSection(tester);
 
@@ -52,19 +56,22 @@ void main() {
     expect(find.text('Options avancées de KeePass'), findsOneWidget);
   });
 
-  testWidgets('opens the privacy policy, the source code and the licence text', (tester) async {
-    final openedLinks = await pumpAboutSection(tester);
+  testWidgets(
+    'opens the privacy policy, the source code and the licence text',
+    (tester) async {
+      final openedLinks = await pumpAboutSection(tester);
 
-    await tapLink(tester, 'Politique de confidentialité');
-    await tapLink(tester, 'Code source');
-    await tapLink(tester, 'Texte de la licence');
+      await tapLink(tester, 'Politique de confidentialité');
+      await tapLink(tester, 'Code source');
+      await tapLink(tester, 'Texte de la licence');
 
-    expect(openedLinks, [
-      Uri.parse(LegalLinks.privacyPolicyUrl),
-      Uri.parse(LegalLinks.sourceCodeUrl),
-      Uri.parse(LegalLinks.licenseTextUrl),
-    ]);
-  });
+      expect(openedLinks, [
+        Uri.parse(LegalLinks.privacyPolicyUrl),
+        Uri.parse(LegalLinks.sourceCodeUrl),
+        Uri.parse(LegalLinks.licenseTextUrl),
+      ]);
+    },
+  );
 
   test('every legal link is a public https page', () {
     const links = [

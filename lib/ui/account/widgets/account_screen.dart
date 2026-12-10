@@ -41,7 +41,8 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     final confirmed = await showConfirmationDialog(
       context,
       title: 'Se déconnecter',
-      message: 'La synchronisation s\'arrête jusqu\'à la prochaine connexion. Le coffre reste sur l\'appareil.',
+      message:
+          'La synchronisation s\'arrête jusqu\'à la prochaine connexion. Le coffre reste sur l\'appareil.',
       confirmLabel: 'Se déconnecter',
     );
     if (!confirmed) {
@@ -52,7 +53,10 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       await ref.read(accountViewModelProvider).logout();
     } catch (error) {
       if (mounted) {
-        showAppSnackBar(context, 'Déconnexion locale effectuée, le serveur est injoignable.');
+        showAppSnackBar(
+          context,
+          'Déconnexion locale effectuée, le serveur est injoignable.',
+        );
       }
     }
   }
@@ -60,22 +64,35 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
   /// Deletes the account and the vaults it keeps on the server, after the confirmation of
   /// the user: the master password of the open vault, or a typed word without vault.
   Future<void> _deleteAccount() async {
-    final isUnlocked = ref.read(vaultSessionProvider).status == VaultStatus.unlocked;
-    final confirmation = await showAccountDeletionDialog(context, asksMasterPassword: isUnlocked);
+    final isUnlocked =
+        ref.read(vaultSessionProvider).status == VaultStatus.unlocked;
+    final confirmation = await showAccountDeletionDialog(
+      context,
+      asksMasterPassword: isUnlocked,
+    );
     if (confirmation == null || !mounted) {
       return;
     }
 
     setState(() => _isDeletingAccount = true);
     try {
-      await ref.read(accountViewModelProvider).deleteAccount(masterPassword: confirmation.masterPassword);
+      await ref
+          .read(accountViewModelProvider)
+          .deleteAccount(masterPassword: confirmation.masterPassword);
       ref.invalidate(remoteVaultsProvider);
       if (mounted) {
-        showAppSnackBar(context, 'Compte supprimé. Les coffres de cet appareil sont toujours là.');
+        showAppSnackBar(
+          context,
+          'Compte supprimé. Les coffres de cet appareil sont toujours là.',
+        );
       }
     } on Object catch (error) {
       if (mounted) {
-        showAppSnackBar(context, _accountDeletionErrorMessage(error), isError: true);
+        showAppSnackBar(
+          context,
+          _accountDeletionErrorMessage(error),
+          isError: true,
+        );
       }
     } finally {
       if (mounted) {
@@ -87,7 +104,8 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
   /// What failed, and whether something was deleted: the vaults of the server go first.
   static String _accountDeletionErrorMessage(Object error) {
     return switch (error) {
-      InvalidMasterPasswordException() => 'Mot de passe incorrect : rien n\'a été supprimé.',
+      InvalidMasterPasswordException() =>
+        'Mot de passe incorrect : rien n\'a été supprimé.',
       AccountDeletionException() =>
         'Vos coffres ont été supprimés du serveur, mais pas votre compte : réessayez.',
       SyncOfflineException() =>
@@ -106,13 +124,16 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     final authStatus = ref.watch(authNotifierProvider);
     final email = ref.read(authNotifierProvider.notifier).getEmail;
     final isAuthenticated = authStatus == AuthStatus.authenticated;
-    final isUnlocked = ref.watch(vaultSessionProvider).status == VaultStatus.unlocked;
+    final isUnlocked =
+        ref.watch(vaultSessionProvider).status == VaultStatus.unlocked;
 
     return BaseApp(
       title: 'Compte et synchronisation',
       /* Reached after the login, the screen has no previous one: the way back leads to
          the vault, or to the screen the state of the vault calls for */
-      leading: context.canPop() ? null : BackButton(onPressed: () => context.go(AppRoutes.home)),
+      leading: context.canPop()
+          ? null
+          : BackButton(onPressed: () => context.go(AppRoutes.home)),
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
@@ -132,7 +153,9 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                   const SizedBox(height: 4),
                   TextButton.icon(
                     onPressed: _isDeletingAccount ? null : _deleteAccount,
-                    style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
+                    style: TextButton.styleFrom(
+                      foregroundColor: theme.colorScheme.error,
+                    ),
                     icon: const Icon(Icons.delete_forever_outlined),
                     label: const Text('Supprimer mon compte'),
                   ),

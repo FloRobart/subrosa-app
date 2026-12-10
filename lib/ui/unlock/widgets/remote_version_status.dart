@@ -15,24 +15,37 @@ class RemoteVersionStatus extends ConsumerWidget {
     return switch (check) {
       RemoteVersionCheck.notChecked => null,
       RemoteVersionCheck.checking => (
-          icon: const SizedBox.square(
-            dimension: 14,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-          message: 'Recherche des modifications de vos autres appareils…',
+        icon: const SizedBox.square(
+          dimension: 14,
+          child: CircularProgressIndicator(strokeWidth: 2),
         ),
+        message: 'Recherche des modifications de vos autres appareils…',
+      ),
       RemoteVersionCheck.upToDate => (
-          icon: const Icon(Icons.cloud_done_outlined, size: 16, color: AppTheme.successColor),
-          message: 'À jour avec vos autres appareils',
+        icon: const Icon(
+          Icons.cloud_done_outlined,
+          size: 16,
+          color: AppTheme.successColor,
         ),
+        message: 'À jour avec vos autres appareils',
+      ),
       RemoteVersionCheck.newerVersionDownloaded => (
-          icon: const Icon(Icons.cloud_download_outlined, size: 16, color: AppTheme.infoColor),
-          message: 'Modifications de vos autres appareils récupérées : elles s\'ajoutent au déverrouillage',
+        icon: const Icon(
+          Icons.cloud_download_outlined,
+          size: 16,
+          color: AppTheme.infoColor,
         ),
+        message:
+            'Modifications de vos autres appareils récupérées : elles s\'ajoutent au déverrouillage',
+      ),
       RemoteVersionCheck.failed => (
-          icon: const Icon(Icons.cloud_off_outlined, size: 16, color: AppTheme.warningColor),
-          message: 'Impossible de vérifier vos autres appareils pour le moment',
+        icon: const Icon(
+          Icons.cloud_off_outlined,
+          size: 16,
+          color: AppTheme.warningColor,
         ),
+        message: 'Impossible de vérifier vos autres appareils pour le moment',
+      ),
     };
   }
 

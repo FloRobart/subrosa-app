@@ -11,7 +11,10 @@ typedef _KeyPlace = ({int row, int column});
 /// A keyboard: its keys by character, and whether its rows are shifted from one to the
 /// next (letters) or aligned (numeric keypad).
 class _Keyboard {
-  _Keyboard(List<List<String>> rowsOfCharacters, {required this.hasShiftedRows}) {
+  _Keyboard(
+    List<List<String>> rowsOfCharacters, {
+    required this.hasShiftedRows,
+  }) {
     for (var row = 0; row < rowsOfCharacters.length; row++) {
       _placeRow(rowsOfCharacters[row], row);
     }
@@ -24,7 +27,10 @@ class _Keyboard {
   void _placeRow(List<String> charactersOfKeys, int row) {
     for (final characters in charactersOfKeys) {
       for (var column = 0; column < characters.length; column++) {
-        _placeOfCharacters[characters.codeUnitAt(column)] = (row: row, column: column);
+        _placeOfCharacters[characters.codeUnitAt(column)] = (
+          row: row,
+          column: column,
+        );
       }
     }
   }
@@ -60,7 +66,9 @@ class _Keyboard {
     final places = _placeOfCharacters.values.toSet();
     var neighbourCount = 0;
     for (final place in places) {
-      neighbourCount += places.where((other) => areNeighbours(place, other)).length;
+      neighbourCount += places
+          .where((other) => areNeighbours(place, other))
+          .length;
     }
 
     return neighbourCount / places.length;
@@ -69,35 +77,26 @@ class _Keyboard {
 
 final List<_Keyboard> _keyboards = [
   /* AZERTY: the top row types symbols, and digits with the shift key */
-  _Keyboard(
-    [
-      ['1234567890', '&é"\'(-è_çà'],
-      ['azertyuiop'],
-      ['qsdfghjklm'],
-      ['wxcvbn'],
-    ],
-    hasShiftedRows: true,
-  ),
+  _Keyboard([
+    ['1234567890', '&é"\'(-è_çà'],
+    ['azertyuiop'],
+    ['qsdfghjklm'],
+    ['wxcvbn'],
+  ], hasShiftedRows: true),
   /* QWERTY */
-  _Keyboard(
-    [
-      ['1234567890', '!@#\$%^&*()'],
-      ['qwertyuiop'],
-      ['asdfghjkl'],
-      ['zxcvbnm'],
-    ],
-    hasShiftedRows: true,
-  ),
+  _Keyboard([
+    ['1234567890', '!@#\$%^&*()'],
+    ['qwertyuiop'],
+    ['asdfghjkl'],
+    ['zxcvbnm'],
+  ], hasShiftedRows: true),
   /* Numeric keypad */
-  _Keyboard(
-    [
-      ['789'],
-      ['456'],
-      ['123'],
-      ['0'],
-    ],
-    hasShiftedRows: false,
-  ),
+  _Keyboard([
+    ['789'],
+    ['456'],
+    ['123'],
+    ['0'],
+  ], hasShiftedRows: false),
 ];
 
 /// Finds the keys typed by sliding a finger on a keyboard (AZERTY, QWERTY or numeric
@@ -110,7 +109,11 @@ List<PasswordPattern> findKeyboardWalkPatterns(String password) {
   ];
 }
 
-List<PasswordPattern> _walksOn(_Keyboard keyboard, String password, List<int> lowered) {
+List<PasswordPattern> _walksOn(
+  _Keyboard keyboard,
+  String password,
+  List<int> lowered,
+) {
   final patterns = <PasswordPattern>[];
   var start = 0;
 
@@ -128,7 +131,11 @@ List<PasswordPattern> _walksOn(_Keyboard keyboard, String password, List<int> lo
 
 /// The longest walk starting at [start]: its length and its number of straight lines,
 /// one more at each change of direction.
-({int length, int turns}) _walkFrom(_Keyboard keyboard, List<int> lowered, int start) {
+({int length, int turns}) _walkFrom(
+  _Keyboard keyboard,
+  List<int> lowered,
+  int start,
+) {
   var length = 1;
   var turns = 0;
   _KeyPlace? lastStep;
@@ -140,7 +147,10 @@ List<PasswordPattern> _walksOn(_Keyboard keyboard, String password, List<int> lo
       break;
     }
 
-    final step = (row: next.row - place.row, column: next.column - place.column);
+    final step = (
+      row: next.row - place.row,
+      column: next.column - place.column,
+    );
     if (step != lastStep) {
       turns++;
       lastStep = step;
@@ -165,7 +175,8 @@ PasswordPattern _walkPattern(
   for (var length = 2; length <= walk.length; length++) {
     final possibleTurns = min(walk.turns, length - 1);
     for (var turns = 1; turns <= possibleTurns; turns++) {
-      guesses += binomial(length - 1, turns - 1) *
+      guesses +=
+          binomial(length - 1, turns - 1) *
           keyboard.keyCount *
           pow(keyboard.averageNeighbourCount, turns);
     }

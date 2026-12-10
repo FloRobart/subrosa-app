@@ -5,9 +5,10 @@ import 'package:subrosa_app/domain/models/vault/vault_file_info.dart';
 import 'package:subrosa_app/domain/models/vault/vault_session.dart';
 
 /// Provides the global state of the vault: which file is used and whether it is open.
-final vaultSessionProvider = NotifierProvider<VaultSessionManager, VaultSession>(
-  VaultSessionManager.new,
-);
+final vaultSessionProvider =
+    NotifierProvider<VaultSessionManager, VaultSession>(
+      VaultSessionManager.new,
+    );
 
 /// Holds the decrypted vault while the application is unlocked. The screens observe
 /// [VaultSession] and read the content through [openVault].
@@ -26,16 +27,25 @@ class VaultSessionManager extends Notifier<VaultSession> {
 
   /// Looks up the file configured during a previous launch.
   Future<void> _loadConfiguredFile() async {
-    final file = await ref.read(vaultFileRepositoryProvider).getConfiguredFile();
+    final file = await ref
+        .read(vaultFileRepositoryProvider)
+        .getConfiguredFile();
     if (!ref.mounted) {
       return;
     }
     if (file == null) {
-      state = VaultSession(status: VaultStatus.missing, revision: state.revision);
+      state = VaultSession(
+        status: VaultStatus.missing,
+        revision: state.revision,
+      );
       return;
     }
 
-    state = VaultSession(status: VaultStatus.locked, file: file, revision: state.revision);
+    state = VaultSession(
+      status: VaultStatus.locked,
+      file: file,
+      revision: state.revision,
+    );
   }
 
   /// The decrypted vault. Throws when the application is locked.
@@ -63,7 +73,11 @@ class VaultSessionManager extends Notifier<VaultSession> {
   /// Remembers the file to open, without opening it.
   Future<void> setConfiguredFile(VaultFileInfo file) async {
     final previousVault = _detachOpenVault();
-    state = VaultSession(status: VaultStatus.locked, file: file, revision: state.revision);
+    state = VaultSession(
+      status: VaultStatus.locked,
+      file: file,
+      revision: state.revision,
+    );
     await previousVault?.dispose();
   }
 
@@ -88,7 +102,11 @@ class VaultSessionManager extends Notifier<VaultSession> {
   /// Forgets the decrypted content. The file stays configured for the next unlock.
   Future<void> lock() async {
     final vault = _detachOpenVault();
-    state = VaultSession(status: VaultStatus.locked, file: state.file, revision: state.revision);
+    state = VaultSession(
+      status: VaultStatus.locked,
+      file: state.file,
+      revision: state.revision,
+    );
     await vault?.dispose();
   }
 

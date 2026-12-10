@@ -9,10 +9,16 @@ class AdvancedSettingsViewModel extends ChangeNotifier {
     final current = vaultUseCase.getSecuritySettings();
     keyDerivation = current.keyDerivation;
     cipher = current.cipher;
-    memoryController = TextEditingController(text: '${current.memoryMebibytes}');
+    memoryController = TextEditingController(
+      text: '${current.memoryMebibytes}',
+    );
     iterationsController = TextEditingController(text: '${current.iterations}');
-    parallelismController = TextEditingController(text: '${current.parallelism}');
-    aesRoundsController = TextEditingController(text: '${current.aesKdfRounds}');
+    parallelismController = TextEditingController(
+      text: '${current.parallelism}',
+    );
+    aesRoundsController = TextEditingController(
+      text: '${current.aesKdfRounds}',
+    );
   }
 
   final VaultUseCase vaultUseCase;
@@ -63,17 +69,29 @@ class AdvancedSettingsViewModel extends ChangeNotifier {
     return null;
   }
 
-  String? validateMemory(String? value) =>
-      validateRange(value, Constantes.minKdfMemoryMebibytes, Constantes.maxKdfMemoryMebibytes);
+  String? validateMemory(String? value) => validateRange(
+    value,
+    Constantes.minKdfMemoryMebibytes,
+    Constantes.maxKdfMemoryMebibytes,
+  );
 
-  String? validateIterations(String? value) =>
-      validateRange(value, Constantes.minKdfIterations, Constantes.maxKdfIterations);
+  String? validateIterations(String? value) => validateRange(
+    value,
+    Constantes.minKdfIterations,
+    Constantes.maxKdfIterations,
+  );
 
-  String? validateParallelism(String? value) =>
-      validateRange(value, Constantes.minKdfParallelism, Constantes.maxKdfParallelism);
+  String? validateParallelism(String? value) => validateRange(
+    value,
+    Constantes.minKdfParallelism,
+    Constantes.maxKdfParallelism,
+  );
 
-  String? validateAesRounds(String? value) =>
-      validateRange(value, Constantes.minAesKdfRounds, Constantes.maxAesKdfRounds);
+  String? validateAesRounds(String? value) => validateRange(
+    value,
+    Constantes.minAesKdfRounds,
+    Constantes.maxAesKdfRounds,
+  );
 
   VaultSecuritySettings buildSettings() {
     return VaultSecuritySettings(
@@ -99,7 +117,10 @@ class AdvancedSettingsViewModel extends ChangeNotifier {
 
   /// Throws [InvalidMasterPasswordException] when the password is wrong.
   Future<void> apply(String masterPassword) {
-    return vaultUseCase.updateSecuritySettings(buildSettings(), masterPassword: masterPassword);
+    return vaultUseCase.updateSecuritySettings(
+      buildSettings(),
+      masterPassword: masterPassword,
+    );
   }
 
   @override

@@ -41,10 +41,16 @@ class _CreateVaultFormState extends ConsumerState<CreateVaultForm> {
 
     setState(() => _isSubmitting = true);
     try {
-      await ref.read(createVaultViewModelProvider).createVault(_passwordController.text);
+      await ref
+          .read(createVaultViewModelProvider)
+          .createVault(_passwordController.text);
     } catch (error) {
       if (mounted) {
-        showAppSnackBar(context, 'Impossible de créer le coffre : $error', isError: true);
+        showAppSnackBar(
+          context,
+          'Impossible de créer le coffre : $error',
+          isError: true,
+        );
       }
     } finally {
       if (mounted) {

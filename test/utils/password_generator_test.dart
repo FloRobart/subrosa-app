@@ -8,7 +8,9 @@ void main() {
   group('generatePassword', () {
     test('respects the length', () {
       for (final length in [8, 20, 64]) {
-        final password = generatePassword(PasswordGeneratorOptions(length: length));
+        final password = generatePassword(
+          PasswordGeneratorOptions(length: length),
+        );
         expect(password.length, length);
       }
     });
@@ -16,7 +18,10 @@ void main() {
     test('contains every selected family of characters', () {
       final random = Random(42);
       for (var attempt = 0; attempt < 50; attempt++) {
-        final password = generatePassword(const PasswordGeneratorOptions(length: 8), random: random);
+        final password = generatePassword(
+          const PasswordGeneratorOptions(length: 8),
+          random: random,
+        );
 
         expect(password, matches(RegExp('[a-z]')));
         expect(password, matches(RegExp('[A-Z]')));
@@ -27,7 +32,11 @@ void main() {
 
     test('only uses the selected families', () {
       final password = generatePassword(
-        const PasswordGeneratorOptions(length: 30, useUppercase: false, useSymbols: false),
+        const PasswordGeneratorOptions(
+          length: 30,
+          useUppercase: false,
+          useSymbols: false,
+        ),
       );
 
       expect(password, matches(RegExp(r'^[a-z0-9]+$')));

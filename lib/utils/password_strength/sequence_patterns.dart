@@ -38,7 +38,8 @@ List<PasswordPattern> findSequencePatterns(String password) {
 /// The last index of the characters that follow [start] at the same [step].
 int _endOfSequence(List<int> codeUnits, int start, int step) {
   var end = start + 1;
-  while (end + 1 < codeUnits.length && codeUnits[end + 1] - codeUnits[end] == step) {
+  while (end + 1 < codeUnits.length &&
+      codeUnits[end + 1] - codeUnits[end] == step) {
     end++;
   }
 
@@ -49,7 +50,12 @@ bool _isSequence(int step, int length) {
   return length >= _minSequenceLength && step != 0 && step.abs() <= _maxStep;
 }
 
-PasswordPattern _sequencePattern(String password, int start, int end, int step) {
+PasswordPattern _sequencePattern(
+  String password,
+  int start,
+  int end,
+  int step,
+) {
   final firstCharacter = password[start];
   var guesses = _startGuesses(firstCharacter);
   if (step < 0) {

@@ -59,7 +59,11 @@ class _PasswordFieldState extends State<PasswordField> {
             IconButton(
               tooltip: _obscure ? 'Afficher' : 'Masquer',
               onPressed: () => setState(() => _obscure = !_obscure),
-              icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+              icon: Icon(
+                _obscure
+                    ? Icons.visibility_outlined
+                    : Icons.visibility_off_outlined,
+              ),
             ),
             if (widget.suffix != null) widget.suffix!,
           ],

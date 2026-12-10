@@ -34,7 +34,8 @@ enum SyncStatus {
   /// True when the last synchronisation stopped on something only the user can solve
   /// or judge: the master password of the remote file, the choice of the vault of the
   /// server, or an error. Only a new synchronisation can tell that it is solved.
-  bool get isFailure => this == needsRemotePassword || this == needsVaultChoice || this == error;
+  bool get isFailure =>
+      this == needsRemotePassword || this == needsVaultChoice || this == error;
 
   /// True when the synchronisation waits for the user: a failure of the last
   /// synchronisation, or a new login. The other statuses resolve by themselves, at the

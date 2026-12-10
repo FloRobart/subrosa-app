@@ -23,7 +23,9 @@ final dioProvider = Provider<Dio>((ref) {
 
   /* Debug builds only: in a release, these logs would show the JWT and the login codes */
   if (kDebugMode) {
-    dio.interceptors.add(LogInterceptor(requestBody: false, responseBody: false));
+    dio.interceptors.add(
+      LogInterceptor(requestBody: false, responseBody: false),
+    );
   }
 
   return dio;
@@ -98,7 +100,8 @@ class ApiClient {
         ),
       );
     } on DioException catch (error) {
-      if (error.type == DioExceptionType.cancel && error.error == _tooLargeReason) {
+      if (error.type == DioExceptionType.cancel &&
+          error.error == _tooLargeReason) {
         throw DownloadTooLargeException(maxBytes);
       }
       rethrow;
@@ -119,10 +122,7 @@ class ApiClient {
       options: Options(
         method: _methodName(method),
         contentType: _octetStream,
-        headers: {
-          ...headers,
-          Headers.contentLengthHeader: bytes.length,
-        },
+        headers: {...headers, Headers.contentLengthHeader: bytes.length},
         extra: {'authenticated': authenticated},
       ),
     );

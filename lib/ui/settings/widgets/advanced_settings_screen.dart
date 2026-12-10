@@ -17,10 +17,12 @@ class AdvancedSettingsScreen extends ConsumerStatefulWidget {
   const AdvancedSettingsScreen({super.key});
 
   @override
-  ConsumerState<AdvancedSettingsScreen> createState() => _AdvancedSettingsScreenState();
+  ConsumerState<AdvancedSettingsScreen> createState() =>
+      _AdvancedSettingsScreenState();
 }
 
-class _AdvancedSettingsScreenState extends ConsumerState<AdvancedSettingsScreen> {
+class _AdvancedSettingsScreenState
+    extends ConsumerState<AdvancedSettingsScreen> {
   final _formKey = GlobalKey<FormState>();
   late final AdvancedSettingsViewModel _viewModel;
   bool _isSubmitting = false;
@@ -28,7 +30,9 @@ class _AdvancedSettingsScreenState extends ConsumerState<AdvancedSettingsScreen>
   @override
   void initState() {
     super.initState();
-    _viewModel = AdvancedSettingsViewModel(vaultUseCase: ref.read(vaultUseCaseProvider));
+    _viewModel = AdvancedSettingsViewModel(
+      vaultUseCase: ref.read(vaultUseCaseProvider),
+    );
   }
 
   @override
@@ -47,7 +51,8 @@ class _AdvancedSettingsScreenState extends ConsumerState<AdvancedSettingsScreen>
       final confirmed = await showConfirmationDialog(
         context,
         title: 'Mémoire élevée',
-        message: 'Au-delà de ${Constantes.kdfMemoryConfirmationMebibytes} Mio, un téléphone '
+        message:
+            'Au-delà de ${Constantes.kdfMemoryConfirmationMebibytes} Mio, un téléphone '
             'avec peu de mémoire peut ne plus réussir à ouvrir le fichier, y compris après '
             'une synchronisation. Continuer ?',
         confirmLabel: 'Continuer',
@@ -58,7 +63,10 @@ class _AdvancedSettingsScreenState extends ConsumerState<AdvancedSettingsScreen>
     }
 
     /* The file is re-encrypted: the master password is asked first */
-    final masterPassword = await askMasterPassword(context, confirmLabel: 'Appliquer');
+    final masterPassword = await askMasterPassword(
+      context,
+      confirmLabel: 'Appliquer',
+    );
     if (masterPassword == null || !mounted) {
       return;
     }
@@ -72,11 +80,19 @@ class _AdvancedSettingsScreenState extends ConsumerState<AdvancedSettingsScreen>
       }
     } on InvalidMasterPasswordException {
       if (mounted) {
-        showAppSnackBar(context, 'Le mot de passe principal est incorrect.', isError: true);
+        showAppSnackBar(
+          context,
+          'Le mot de passe principal est incorrect.',
+          isError: true,
+        );
       }
     } catch (error) {
       if (mounted) {
-        showAppSnackBar(context, 'L\'application des options a échoué : $error', isError: true);
+        showAppSnackBar(
+          context,
+          'L\'application des options a échoué : $error',
+          isError: true,
+        );
       }
     } finally {
       if (mounted) {
@@ -104,21 +120,31 @@ class _AdvancedSettingsScreenState extends ConsumerState<AdvancedSettingsScreen>
       TextFormField(
         controller: _viewModel.memoryController,
         keyboardType: TextInputType.number,
-        decoration: const InputDecoration(labelText: 'Mémoire (Mio)', helperText: 'Recommandé : 64, minimum ${Constantes.minKdfMemoryMebibytes}'),
+        decoration: const InputDecoration(
+          labelText: 'Mémoire (Mio)',
+          helperText:
+              'Recommandé : 64, minimum ${Constantes.minKdfMemoryMebibytes}',
+        ),
         validator: _viewModel.validateMemory,
       ),
       const SizedBox(height: 16),
       TextFormField(
         controller: _viewModel.iterationsController,
         keyboardType: TextInputType.number,
-        decoration: const InputDecoration(labelText: 'Itérations', helperText: 'Recommandé : 3'),
+        decoration: const InputDecoration(
+          labelText: 'Itérations',
+          helperText: 'Recommandé : 3',
+        ),
         validator: _viewModel.validateIterations,
       ),
       const SizedBox(height: 16),
       TextFormField(
         controller: _viewModel.parallelismController,
         keyboardType: TextInputType.number,
-        decoration: const InputDecoration(labelText: 'Parallélisme', helperText: 'Recommandé : 2'),
+        decoration: const InputDecoration(
+          labelText: 'Parallélisme',
+          helperText: 'Recommandé : 2',
+        ),
         validator: _viewModel.validateParallelism,
       ),
     ];
@@ -142,7 +168,10 @@ class _AdvancedSettingsScreenState extends ConsumerState<AdvancedSettingsScreen>
                   color: AppTheme.warningColor.withValues(alpha: 0.12),
                   child: Row(
                     children: [
-                      const Icon(Icons.warning_amber_outlined, color: AppTheme.warningColor),
+                      const Icon(
+                        Icons.warning_amber_outlined,
+                        color: AppTheme.warningColor,
+                      ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
@@ -160,14 +189,22 @@ class _AdvancedSettingsScreenState extends ConsumerState<AdvancedSettingsScreen>
 
                 DropdownButtonFormField<KeyDerivationKind>(
                   initialValue: _viewModel.keyDerivation,
-                  decoration: const InputDecoration(labelText: 'Dérivation de clé'),
+                  decoration: const InputDecoration(
+                    labelText: 'Dérivation de clé',
+                  ),
                   items: const [
                     DropdownMenuItem(
                       value: KeyDerivationKind.argon2id,
                       child: Text('Argon2id (recommandé)'),
                     ),
-                    DropdownMenuItem(value: KeyDerivationKind.argon2d, child: Text('Argon2d')),
-                    DropdownMenuItem(value: KeyDerivationKind.aesKdf, child: Text('AES-KDF')),
+                    DropdownMenuItem(
+                      value: KeyDerivationKind.argon2d,
+                      child: Text('Argon2d'),
+                    ),
+                    DropdownMenuItem(
+                      value: KeyDerivationKind.aesKdf,
+                      child: Text('AES-KDF'),
+                    ),
                   ],
                   onChanged: (kind) {
                     if (kind != null) {
@@ -184,10 +221,18 @@ class _AdvancedSettingsScreenState extends ConsumerState<AdvancedSettingsScreen>
 
                 DropdownButtonFormField<VaultCipher>(
                   initialValue: _viewModel.cipher,
-                  decoration: const InputDecoration(labelText: 'Chiffrement du fichier'),
+                  decoration: const InputDecoration(
+                    labelText: 'Chiffrement du fichier',
+                  ),
                   items: const [
-                    DropdownMenuItem(value: VaultCipher.aes256, child: Text('AES-256 (recommandé)')),
-                    DropdownMenuItem(value: VaultCipher.chaCha20, child: Text('ChaCha20')),
+                    DropdownMenuItem(
+                      value: VaultCipher.aes256,
+                      child: Text('AES-256 (recommandé)'),
+                    ),
+                    DropdownMenuItem(
+                      value: VaultCipher.chaCha20,
+                      child: Text('ChaCha20'),
+                    ),
                   ],
                   onChanged: (cipher) {
                     if (cipher != null) {

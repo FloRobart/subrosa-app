@@ -169,7 +169,10 @@ class _AutoLockObserverState extends ConsumerState<AutoLockObserver>
   @override
   Widget build(BuildContext context) {
     ref.listen(userActivityProvider, (_, _) => _restartInactivityTimer());
-    ref.listen(vaultSessionProvider.select((session) => session.status), (_, status) {
+    ref.listen(vaultSessionProvider.select((session) => session.status), (
+      _,
+      status,
+    ) {
       if (status == VaultStatus.unlocked) {
         _restartInactivityTimer();
       }

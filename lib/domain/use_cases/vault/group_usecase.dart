@@ -89,7 +89,10 @@ class GroupUseCase {
   bool deletesForGood(String uuid) {
     final vault = session.openVault;
 
-    return _isRecycleBinOrInside(_findGroup(vault, uuid), vault.kdbxFile.recycleBin);
+    return _isRecycleBinOrInside(
+      _findGroup(vault, uuid),
+      vault.kdbxFile.recycleBin,
+    );
   }
 
   /// Moves the folder and its content to the recycle bin, or deletes them for good

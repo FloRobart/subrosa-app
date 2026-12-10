@@ -11,7 +11,9 @@ import 'package:subrosa_app/domain/models/vault/vault_exceptions.dart';
 
 /// Provides an instance of [BiometricKeyStore].
 final biometricKeyStoreProvider = Provider<BiometricKeyStore>((ref) {
-  return BiometricKeyStore(biometricService: ref.read(biometricServiceProvider));
+  return BiometricKeyStore(
+    biometricService: ref.read(biometricServiceProvider),
+  );
 });
 
 /// Composite key of the vault kept for the biometric unlock.
@@ -31,8 +33,8 @@ class BiometricKeyStore {
     required this.biometricService,
     FlutterSecureStorage? storage,
     BiometricKeyChannel? androidKeyChannel,
-  })  : _storage = storage ?? const FlutterSecureStorage(),
-        _androidKeyChannel = androidKeyChannel ?? const BiometricKeyChannel();
+  }) : _storage = storage ?? const FlutterSecureStorage(),
+       _androidKeyChannel = androidKeyChannel ?? const BiometricKeyChannel();
 
   final BiometricService biometricService;
 

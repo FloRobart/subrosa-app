@@ -12,11 +12,15 @@ import 'package:subrosa_app/ui/core/ui/widgets/auto_lock_observer.dart';
 import '../../helpers/test_container.dart';
 
 void main() {
-  const background = Duration(seconds: Constantes.defaultLockAfterBackgroundSeconds);
+  const background = Duration(
+    seconds: Constantes.defaultLockAfterBackgroundSeconds,
+  );
 
   Future<ProviderContainer> pumpUnlockedApp(WidgetTester tester) async {
     final container = createTestContainer();
-    await container.read(vaultUseCaseProvider).createVault(
+    await container
+        .read(vaultUseCaseProvider)
+        .createVault(
           masterPassword: 'correct horse battery staple',
           security: fastSecurity,
         );
@@ -31,9 +35,12 @@ void main() {
     return container;
   }
 
-  VaultStatus statusOf(ProviderContainer container) => container.read(vaultSessionProvider).status;
+  VaultStatus statusOf(ProviderContainer container) =>
+      container.read(vaultSessionProvider).status;
 
-  testWidgets('locks while the application stays in the background', (tester) async {
+  testWidgets('locks while the application stays in the background', (
+    tester,
+  ) async {
     final container = await pumpUnlockedApp(tester);
     expect(statusOf(container), VaultStatus.unlocked);
 
@@ -46,7 +53,9 @@ void main() {
     expect(statusOf(container), VaultStatus.locked);
   });
 
-  testWidgets('stays unlocked when the user comes back before the delay', (tester) async {
+  testWidgets('stays unlocked when the user comes back before the delay', (
+    tester,
+  ) async {
     final container = await pumpUnlockedApp(tester);
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
@@ -59,7 +68,9 @@ void main() {
 
   /* On Linux and Windows, "inactive" means that the window lost the focus and "hidden"
      that it was minimised; "paused" never happens there */
-  testWidgets('stays unlocked when the window only loses the focus (desktop)', (tester) async {
+  testWidgets('stays unlocked when the window only loses the focus (desktop)', (
+    tester,
+  ) async {
     final container = await pumpUnlockedApp(tester);
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
@@ -68,7 +79,9 @@ void main() {
     expect(statusOf(container), VaultStatus.unlocked);
   });
 
-  testWidgets('locks when the window stays minimised (desktop)', (tester) async {
+  testWidgets('locks when the window stays minimised (desktop)', (
+    tester,
+  ) async {
     final container = await pumpUnlockedApp(tester);
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
@@ -80,18 +93,20 @@ void main() {
     expect(statusOf(container), VaultStatus.locked);
   });
 
-  testWidgets('stays unlocked when the window is restored before the delay (desktop)',
-      (tester) async {
-    final container = await pumpUnlockedApp(tester);
+  testWidgets(
+    'stays unlocked when the window is restored before the delay (desktop)',
+    (tester) async {
+      final container = await pumpUnlockedApp(tester);
 
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
-    await tester.pump(const Duration(seconds: 5));
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pump(background);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await tester.pump(const Duration(seconds: 5));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(background);
 
-    expect(statusOf(container), VaultStatus.unlocked);
-  });
+      expect(statusOf(container), VaultStatus.unlocked);
+    },
+  );
 
   group('Alarm of Android', () {
     /// Android delivers the alarm of the background lock: the delay elapsed while the
@@ -106,16 +121,21 @@ void main() {
       await tester.pump();
     }
 
-    testWidgets('locks the vault left in the background, without waiting for the timer', (tester) async {
-      final container = await pumpUnlockedApp(tester);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    testWidgets(
+      'locks the vault left in the background, without waiting for the timer',
+      (tester) async {
+        final container = await pumpUnlockedApp(tester);
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
 
-      await fireBackgroundLockAlarm(tester);
+        await fireBackgroundLockAlarm(tester);
 
-      expect(statusOf(container), VaultStatus.locked);
-    });
+        expect(statusOf(container), VaultStatus.locked);
+      },
+    );
 
-    testWidgets('does nothing once the user is back in the application', (tester) async {
+    testWidgets('does nothing once the user is back in the application', (
+      tester,
+    ) async {
       final container = await pumpUnlockedApp(tester);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -127,8 +147,12 @@ void main() {
   });
 
   group('Inactivity', () {
-    const inactivity = Duration(seconds: Constantes.defaultLockAfterInactivitySeconds);
-    const almostTheDelay = Duration(seconds: Constantes.defaultLockAfterInactivitySeconds - 10);
+    const inactivity = Duration(
+      seconds: Constantes.defaultLockAfterInactivitySeconds,
+    );
+    const almostTheDelay = Duration(
+      seconds: Constantes.defaultLockAfterInactivitySeconds - 10,
+    );
 
     testWidgets('locks without any interaction', (tester) async {
       final container = await pumpUnlockedApp(tester);
@@ -144,7 +168,9 @@ void main() {
       await container.read(vaultUseCaseProvider).lock();
       await tester.pump(inactivity + const Duration(seconds: 1));
 
-      await container.read(vaultUseCaseProvider).unlock('correct horse battery staple');
+      await container
+          .read(vaultUseCaseProvider)
+          .unlock('correct horse battery staple');
       await tester.pump();
       expect(statusOf(container), VaultStatus.unlocked);
 

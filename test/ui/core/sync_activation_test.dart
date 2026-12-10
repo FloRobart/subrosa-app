@@ -31,15 +31,15 @@ void main() {
     server = FakeSyncServer();
     device = createTestContainer(server: server);
     await device.read(appSettingsProvider.future);
-    await device.read(vaultUseCaseProvider).createVault(
-          masterPassword: masterPassword,
-          security: fastSecurity,
-        );
+    await device
+        .read(vaultUseCaseProvider)
+        .createVault(masterPassword: masterPassword, security: fastSecurity);
   });
 
   SyncActivation activation() => device.read(syncActivationProvider);
   bool showsProposal() => device.read(showSyncProposalProvider);
-  Future<AppSettings> storedSettings() => device.read(settingsRepositoryProvider).getAppSettings();
+  Future<AppSettings> storedSettings() =>
+      device.read(settingsRepositoryProvider).getAppSettings();
 
   /// Waits for the synchronisation started in the background, if any.
   Future<void> waitForSynchronisation(ProviderContainer container) {
@@ -65,24 +65,33 @@ void main() {
     expect(autofillWindow.read(showSyncProposalProvider), isFalse);
   });
 
-  test('asks to log in first, and keeps the proposal until the synchronisation is on', () async {
-    expect(await activation().acceptProposal(), SyncProposalAnswer.needsLogin);
+  test(
+    'asks to log in first, and keeps the proposal until the synchronisation is on',
+    () async {
+      expect(
+        await activation().acceptProposal(),
+        SyncProposalAnswer.needsLogin,
+      );
 
-    expect((await storedSettings()).syncEnabled, isFalse);
-    expect(showsProposal(), isTrue);
-  });
+      expect((await storedSettings()).syncEnabled, isFalse);
+      expect(showsProposal(), isTrue);
+    },
+  );
 
-  test('turns the synchronisation on and sends the vault, even empty', () async {
-    await logIn(device);
+  test(
+    'turns the synchronisation on and sends the vault, even empty',
+    () async {
+      await logIn(device);
 
-    expect(await activation().acceptProposal(), SyncProposalAnswer.enabled);
-    await waitForSynchronisation(device);
+      expect(await activation().acceptProposal(), SyncProposalAnswer.enabled);
+      await waitForSynchronisation(device);
 
-    expect(server.vaults, hasLength(1));
-    expect((await storedSettings()).syncEnabled, isTrue);
-    expect((await storedSettings()).syncProposalAnswered, isTrue);
-    expect(showsProposal(), isFalse);
-  });
+      expect(server.vaults, hasLength(1));
+      expect((await storedSettings()).syncEnabled, isTrue);
+      expect((await storedSettings()).syncProposalAnswered, isTrue);
+      expect(showsProposal(), isFalse);
+    },
+  );
 
   test('lets the user choose when the account already keeps a vault', () async {
     server.vaults['vault-of-another-device'] = StoredVault(
@@ -93,42 +102,59 @@ void main() {
     );
     await logIn(device);
 
-    expect(await activation().acceptProposal(), SyncProposalAnswer.needsVaultChoice);
+    expect(
+      await activation().acceptProposal(),
+      SyncProposalAnswer.needsVaultChoice,
+    );
 
     expect((await storedSettings()).syncEnabled, isFalse);
-    expect(server.vaults, hasLength(1), reason: 'no second vault on the server');
+    expect(
+      server.vaults,
+      hasLength(1),
+      reason: 'no second vault on the server',
+    );
   });
 
-  test('turning the synchronisation on from the account screen answers the proposal for good', () async {
-    await logIn(device);
-    await activation().setEnabled(true);
-    await waitForSynchronisation(device);
-    await activation().setEnabled(false);
+  test(
+    'turning the synchronisation on from the account screen answers the proposal for good',
+    () async {
+      await logIn(device);
+      await activation().setEnabled(true);
+      await waitForSynchronisation(device);
+      await activation().setEnabled(false);
 
-    expect(showsProposal(), isFalse);
-  });
+      expect(showsProposal(), isFalse);
+    },
+  );
 
-  test('getting a vault from the account turns the synchronisation on', () async {
-    final otherDevice = createTestContainer(server: server);
-    await logInAndEnableSync(otherDevice);
-    await otherDevice.read(vaultUseCaseProvider).createVault(
-          masterPassword: masterPassword,
-          security: fastSecurity,
-        );
-    await waitForSynchronisation(otherDevice);
+  test(
+    'getting a vault from the account turns the synchronisation on',
+    () async {
+      final otherDevice = createTestContainer(server: server);
+      await logInAndEnableSync(otherDevice);
+      await otherDevice
+          .read(vaultUseCaseProvider)
+          .createVault(masterPassword: masterPassword, security: fastSecurity);
+      await waitForSynchronisation(otherDevice);
 
-    /* A new device, whose shared preferences start empty */
-    final newDevice = createTestContainer(server: server);
-    await newDevice.read(appSettingsProvider.future);
-    await logIn(newDevice);
-    final remote = (await newDevice.read(syncUseCaseProvider).listRemoteVaults()).single;
-    await newDevice.read(accountViewModelProvider).adoptRemoteVault(remote, masterPassword);
-    await waitForSynchronisation(newDevice);
+      /* A new device, whose shared preferences start empty */
+      final newDevice = createTestContainer(server: server);
+      await newDevice.read(appSettingsProvider.future);
+      await logIn(newDevice);
+      final remote =
+          (await newDevice.read(syncUseCaseProvider).listRemoteVaults()).single;
+      await newDevice
+          .read(accountViewModelProvider)
+          .adoptRemoteVault(remote, masterPassword);
+      await waitForSynchronisation(newDevice);
 
-    final settings = await newDevice.read(settingsRepositoryProvider).getAppSettings();
-    expect(settings.syncEnabled, isTrue);
-    expect(settings.syncProposalAnswered, isTrue);
-  });
+      final settings = await newDevice
+          .read(settingsRepositoryProvider)
+          .getAppSettings();
+      expect(settings.syncEnabled, isTrue);
+      expect(settings.syncProposalAnswered, isTrue);
+    },
+  );
 
   group('From a logout to the next login', () {
     setUp(() async {
@@ -138,68 +164,91 @@ void main() {
     });
 
     SyncStatus shownStatus() => device.read(syncStateProvider).status;
-    Future<void> endSession() => device.read(authNotifierProvider.notifier).logout();
+    Future<void> endSession() =>
+        device.read(authNotifierProvider.notifier).logout();
 
-    test('a logout asked by the user pauses the synchronisation without asking anything', () async {
-      await endSession();
-      await activation().pauseUntilNextLogin();
+    test(
+      'a logout asked by the user pauses the synchronisation without asking anything',
+      () async {
+        await endSession();
+        await activation().pauseUntilNextLogin();
 
-      expect(shownStatus(), SyncStatus.disabled);
-      expect((await storedSettings()).syncEnabled, isTrue, reason: 'it resumes at the next login');
-    });
-
-    test('staying logged out once the session ended by itself stops asking to log in', () async {
-      await endSession();
-      await device.read(syncUseCaseProvider).refreshState();
-      expect(shownStatus(), SyncStatus.needsLogin);
-
-      await activation().pauseUntilNextLogin();
-
-      expect(shownStatus(), SyncStatus.disabled);
-    });
-
-    test('the next login sends the changes made meanwhile, and a later expiry asks again', () async {
-      await endSession();
-      await activation().pauseUntilNextLogin();
-      final root = device.read(entryUseCaseProvider).getGroupContent(null).group.uuid;
-      await device.read(entryUseCaseProvider).createEntry(
-            EntryDraft(
-              title: 'Saved while logged out',
-              username: 'user',
-              password: 'secret',
-              url: '',
-              notes: '',
-              groupUuid: root,
-            ),
-          );
-      expect(server.vaults.values.single.version, 1);
-
-      await logIn(device);
-      await activation().resumeAfterLogin();
-      await waitForSynchronisation(device);
-
-      expect(server.vaults.values.single.version, 2);
-      expect(shownStatus(), SyncStatus.idle);
-      expect((await storedSettings()).syncPausedByLogout, isFalse);
-
-      await endSession();
-      await device.read(syncUseCaseProvider).refreshState();
-      expect(shownStatus(), SyncStatus.needsLogin);
-    });
-  });
-
-  test('a change made before any screen read the settings keeps the other settings', () async {
-    final freshDevice = createTestContainer(server: server);
-    final repository = freshDevice.read(settingsRepositoryProvider);
-    await repository.saveAppSettings(
-      const AppSettings(lockAfterInactivitySeconds: 1234, syncEnabled: true),
+        expect(shownStatus(), SyncStatus.disabled);
+        expect(
+          (await storedSettings()).syncEnabled,
+          isTrue,
+          reason: 'it resumes at the next login',
+        );
+      },
     );
 
-    await freshDevice.read(syncActivationProvider).resumeAfterLogin();
-    await waitForSynchronisation(freshDevice);
+    test(
+      'staying logged out once the session ended by itself stops asking to log in',
+      () async {
+        await endSession();
+        await device.read(syncUseCaseProvider).refreshState();
+        expect(shownStatus(), SyncStatus.needsLogin);
 
-    final settings = await repository.getAppSettings();
-    expect(settings.lockAfterInactivitySeconds, 1234);
-    expect(settings.syncEnabled, isTrue);
+        await activation().pauseUntilNextLogin();
+
+        expect(shownStatus(), SyncStatus.disabled);
+      },
+    );
+
+    test(
+      'the next login sends the changes made meanwhile, and a later expiry asks again',
+      () async {
+        await endSession();
+        await activation().pauseUntilNextLogin();
+        final root = device
+            .read(entryUseCaseProvider)
+            .getGroupContent(null)
+            .group
+            .uuid;
+        await device
+            .read(entryUseCaseProvider)
+            .createEntry(
+              EntryDraft(
+                title: 'Saved while logged out',
+                username: 'user',
+                password: 'secret',
+                url: '',
+                notes: '',
+                groupUuid: root,
+              ),
+            );
+        expect(server.vaults.values.single.version, 1);
+
+        await logIn(device);
+        await activation().resumeAfterLogin();
+        await waitForSynchronisation(device);
+
+        expect(server.vaults.values.single.version, 2);
+        expect(shownStatus(), SyncStatus.idle);
+        expect((await storedSettings()).syncPausedByLogout, isFalse);
+
+        await endSession();
+        await device.read(syncUseCaseProvider).refreshState();
+        expect(shownStatus(), SyncStatus.needsLogin);
+      },
+    );
   });
+
+  test(
+    'a change made before any screen read the settings keeps the other settings',
+    () async {
+      final freshDevice = createTestContainer(server: server);
+      final repository = freshDevice.read(settingsRepositoryProvider);
+      await repository.saveAppSettings(
+        const AppSettings(lockAfterInactivitySeconds: 1234, syncEnabled: true),
+      );
+
+      await freshDevice.read(syncActivationProvider).resumeAfterLogin();
+      await waitForSynchronisation(freshDevice);
+
+      final settings = await repository.getAppSettings();
+      expect(settings.lockAfterInactivitySeconds, 1234);
+      expect(settings.syncEnabled, isTrue);
+    },
+  );
 }

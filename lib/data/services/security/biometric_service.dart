@@ -19,7 +19,7 @@ final biometricServiceProvider = Provider<BiometricService>((ref) {
 /// biometric unlock is simply never offered.
 class BiometricService {
   BiometricService(this._localAuthentication, {bool? platformSupported})
-      : _platformSupported = platformSupported ?? platformSupportsBiometrics;
+    : _platformSupported = platformSupported ?? platformSupportsBiometrics;
 
   final LocalAuthentication _localAuthentication;
 
@@ -28,7 +28,10 @@ class BiometricService {
 
   /// True on the platforms where the local_auth plugin has an implementation.
   static bool get platformSupportsBiometrics {
-    return Platform.isAndroid || Platform.isIOS || Platform.isMacOS || Platform.isWindows;
+    return Platform.isAndroid ||
+        Platform.isIOS ||
+        Platform.isMacOS ||
+        Platform.isWindows;
   }
 
   /// True when the device has an enrolled biometric that the application can use.

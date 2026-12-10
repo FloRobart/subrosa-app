@@ -46,7 +46,10 @@ class EntryAction {
 
   /// Asks a confirmation, then moves the account to the recycle bin (or deletes it).
   /// Returns true when the account was deleted.
-  Future<bool> delete(EntrySummary entry, {required bool isInRecycleBin}) async {
+  Future<bool> delete(
+    EntrySummary entry, {
+    required bool isInRecycleBin,
+  }) async {
     final confirmed = await showConfirmationDialog(
       context,
       title: 'Supprimer ce compte',

@@ -79,7 +79,10 @@ class KdbxService {
   /// Serializes and encrypts the file, then hands the bytes to [write]. The file is
   /// marked as saved only once [write] completed: a failed write keeps the changes
   /// pending. Two saves of the same file never run at the same time.
-  Future<Uint8List> saveTo(KdbxFile file, Future<void> Function(Uint8List bytes) write) {
+  Future<Uint8List> saveTo(
+    KdbxFile file,
+    Future<void> Function(Uint8List bytes) write,
+  ) {
     return file.saveTo((bytes) async {
       await write(bytes);
       return bytes;
@@ -147,8 +150,10 @@ class KdbxService {
           ? Constantes.defaultKdfMemoryMebibytes
           : memoryBytes ~/ (1024 * 1024),
       iterations:
-          KdfField.iterations.read(parameters) ?? Constantes.defaultKdfIterations,
-      parallelism: KdfField.parallelism.read(parameters) ??
+          KdfField.iterations.read(parameters) ??
+          Constantes.defaultKdfIterations,
+      parallelism:
+          KdfField.parallelism.read(parameters) ??
           Constantes.defaultKdfParallelism,
       cipher: cipher,
     );
@@ -160,7 +165,9 @@ class KdbxService {
 
     if (security.keyDerivation == KeyDerivationKind.aesKdf) {
       return VarDictionary([
-        KdfField.uuid.item(KeyEncrypterKdf.kdfUuidForType(KdfType.Aes).toBytes()),
+        KdfField.uuid.item(
+          KeyEncrypterKdf.kdfUuidForType(KdfType.Aes).toBytes(),
+        ),
         KdfField.salt.item(salt),
         KdfField.rounds.item(security.aesKdfRounds),
       ]);

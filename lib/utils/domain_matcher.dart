@@ -58,7 +58,63 @@ class DomainMatcher {
     return registrableDomain(host) == registrableDomain(domain);
   }
 
-  static bool _isIpAddress(String host) => InternetAddress.tryParse(host) != null;
+  static bool _isIpAddress(String host) =>
+      InternetAddress.tryParse(host) != null;
+
+  /*==========*/
+  /* WEBSITES */
+  /*==========*/
+  /// Top-level domains of the list that never name a website of the public Internet:
+  /// the reverse DNS (`arpa`) and the onion services of Tor (`onion`).
+  static const Set<String> _nonWebsiteTopLevelDomains = {'arpa', 'onion'};
+
+  /// A label of a host name: letters, digits and hyphens, without a hyphen at its ends.
+  static final RegExp _hostLabelPattern = RegExp(
+    r'^[a-z0-9]([a-z0-9-]*[a-z0-9])?$',
+  );
+
+  /// True when [host] names a website of the public Internet: a domain name under a
+  /// top-level domain of the Public Suffix List, below a public suffix. False for an
+  /// IP address, a single label (`localhost`), a public suffix itself (`co.uk`) and
+  /// the names of private networks (`nas.local`, `router.lan`, `box.home.arpa`).
+  bool isPublicWebsiteHost(String host) {
+    final normalised = hostToAscii(host.trim());
+    if (normalised.isEmpty || _isIpAddress(normalised)) {
+      return false;
+    }
+
+    if (!_publicSuffixList.hasListedTopLevelDomain(normalised)) {
+      return false;
+    }
+
+    final topLevelDomain = _publicSuffixList
+        .publicSuffix(normalised)
+        .split('.')
+        .last;
+    if (_nonWebsiteTopLevelDomains.contains(topLevelDomain)) {
+      return false;
+    }
+
+    return _publicSuffixList.registrableDomain(normalised) != null;
+  }
+
+  /// The website an Android application most likely belongs to, read from its package
+  /// name written backwards: `com.github.android` gives `github.com` and
+  /// `org.telegram.messenger` gives `telegram.org`. Null when the reversed name is not
+  /// a public website, like `local.example.app` or `my_app.example`.
+  String? websiteOfAndroidPackage(String packageName) {
+    final labels = packageName.trim().toLowerCase().split('.');
+    if (labels.length < 2 || !labels.every(_hostLabelPattern.hasMatch)) {
+      return null;
+    }
+
+    final reversedName = labels.reversed.join('.');
+    if (!isPublicWebsiteHost(reversedName)) {
+      return null;
+    }
+
+    return registrableDomain(reversedName);
+  }
 
   /*==============*/
   /* APPLICATIONS */

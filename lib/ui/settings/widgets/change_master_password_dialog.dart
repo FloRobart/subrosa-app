@@ -5,14 +5,19 @@ import 'package:subrosa_app/utils/master_password_validator.dart';
 
 /// The passwords typed in [ChangeMasterPasswordDialog].
 class MasterPasswordChange {
-  const MasterPasswordChange({required this.currentPassword, required this.newPassword});
+  const MasterPasswordChange({
+    required this.currentPassword,
+    required this.newPassword,
+  });
 
   final String currentPassword;
   final String newPassword;
 }
 
 /// Asks the current master password and the new one twice.
-Future<MasterPasswordChange?> showChangeMasterPasswordDialog(BuildContext context) {
+Future<MasterPasswordChange?> showChangeMasterPasswordDialog(
+  BuildContext context,
+) {
   return showDialog<MasterPasswordChange>(
     context: context,
     builder: (_) => const ChangeMasterPasswordDialog(),
@@ -23,10 +28,12 @@ class ChangeMasterPasswordDialog extends StatefulWidget {
   const ChangeMasterPasswordDialog({super.key});
 
   @override
-  State<ChangeMasterPasswordDialog> createState() => _ChangeMasterPasswordDialogState();
+  State<ChangeMasterPasswordDialog> createState() =>
+      _ChangeMasterPasswordDialogState();
 }
 
-class _ChangeMasterPasswordDialogState extends State<ChangeMasterPasswordDialog> {
+class _ChangeMasterPasswordDialogState
+    extends State<ChangeMasterPasswordDialog> {
   final _formKey = GlobalKey<FormState>();
   final _currentController = TextEditingController();
   final _newController = TextEditingController();
@@ -76,8 +83,9 @@ class _ChangeMasterPasswordDialogState extends State<ChangeMasterPasswordDialog>
                 label: 'Mot de passe actuel',
                 autofocus: true,
                 textInputAction: TextInputAction.next,
-                validator: (value) =>
-                    (value?.isEmpty ?? true) ? 'Ce champ est obligatoire' : null,
+                validator: (value) => (value?.isEmpty ?? true)
+                    ? 'Ce champ est obligatoire'
+                    : null,
               ),
               const SizedBox(height: 16),
               PasswordField(
@@ -93,8 +101,9 @@ class _ChangeMasterPasswordDialogState extends State<ChangeMasterPasswordDialog>
                 controller: _confirmationController,
                 label: 'Confirmer le nouveau mot de passe',
                 onSubmitted: (_) => _submit(),
-                validator: (value) =>
-                    value != _newController.text ? 'Les deux mots de passe sont différents' : null,
+                validator: (value) => value != _newController.text
+                    ? 'Les deux mots de passe sont différents'
+                    : null,
               ),
             ],
           ),

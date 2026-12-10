@@ -47,61 +47,76 @@ void main() {
       overrides: [authRepositoryProvider.overrideWithValue(authRepository)],
     );
     await logInAndEnableSync(device);
-    await device.read(vaultUseCaseProvider).createVault(
-          masterPassword: masterPassword,
-          security: fastSecurity,
-        );
-    expect(await device.read(syncUseCaseProvider).synchronize(), SyncOutcome.created);
-  });
-
-  AccountDeletionUseCase deletion() => device.read(accountDeletionUseCaseProvider);
-
-  test('deletes the vaults of the server, then the account, and keeps the vault of the device', () async {
-    await deletion().deleteAccount(masterPassword: masterPassword);
-
-    final metadata = await device.read(syncRepositoryProvider).getMetadata();
-    expect(server.vaults, isEmpty);
-    expect(authRepository.deletedAccounts, 1);
-    expect(metadata.remoteVaultId, isNull);
-    expect(device.read(vaultSessionProvider).status, VaultStatus.unlocked);
-  });
-
-  test('deletes nothing when the master password of the open vault is wrong', () async {
-    await expectLater(
-      deletion().deleteAccount(masterPassword: 'wrong password'),
-      throwsA(isA<InvalidMasterPasswordException>()),
+    await device
+        .read(vaultUseCaseProvider)
+        .createVault(masterPassword: masterPassword, security: fastSecurity);
+    expect(
+      await device.read(syncUseCaseProvider).synchronize(),
+      SyncOutcome.created,
     );
-
-    expect(server.vaults, hasLength(1));
-    expect(authRepository.deletedAccounts, 0);
   });
 
-  test('keeps the account when the vaults of the server could not be deleted', () async {
-    server.isOffline = true;
+  AccountDeletionUseCase deletion() =>
+      device.read(accountDeletionUseCaseProvider);
 
-    await expectLater(
-      deletion().deleteAccount(masterPassword: masterPassword),
-      throwsA(isA<SyncOfflineException>()),
-    );
+  test(
+    'deletes the vaults of the server, then the account, and keeps the vault of the device',
+    () async {
+      await deletion().deleteAccount(masterPassword: masterPassword);
 
-    server.isOffline = false;
-    expect(server.vaults, hasLength(1));
-    expect(authRepository.deletedAccounts, 0);
-  });
+      final metadata = await device.read(syncRepositoryProvider).getMetadata();
+      expect(server.vaults, isEmpty);
+      expect(authRepository.deletedAccounts, 1);
+      expect(metadata.remoteVaultId, isNull);
+      expect(device.read(vaultSessionProvider).status, VaultStatus.unlocked);
+    },
+  );
 
-  test('a new attempt deletes the account left behind, the vaults being gone already', () async {
-    authRepository.failure = const AccountDeletionException();
-    await expectLater(
-      deletion().deleteAccount(masterPassword: masterPassword),
-      throwsA(isA<AccountDeletionException>()),
-    );
-    expect(server.vaults, isEmpty);
+  test(
+    'deletes nothing when the master password of the open vault is wrong',
+    () async {
+      await expectLater(
+        deletion().deleteAccount(masterPassword: 'wrong password'),
+        throwsA(isA<InvalidMasterPasswordException>()),
+      );
 
-    authRepository.failure = null;
-    await deletion().deleteAccount(masterPassword: masterPassword);
+      expect(server.vaults, hasLength(1));
+      expect(authRepository.deletedAccounts, 0);
+    },
+  );
 
-    expect(authRepository.deletedAccounts, 1);
-  });
+  test(
+    'keeps the account when the vaults of the server could not be deleted',
+    () async {
+      server.isOffline = true;
+
+      await expectLater(
+        deletion().deleteAccount(masterPassword: masterPassword),
+        throwsA(isA<SyncOfflineException>()),
+      );
+
+      server.isOffline = false;
+      expect(server.vaults, hasLength(1));
+      expect(authRepository.deletedAccounts, 0);
+    },
+  );
+
+  test(
+    'a new attempt deletes the account left behind, the vaults being gone already',
+    () async {
+      authRepository.failure = const AccountDeletionException();
+      await expectLater(
+        deletion().deleteAccount(masterPassword: masterPassword),
+        throwsA(isA<AccountDeletionException>()),
+      );
+      expect(server.vaults, isEmpty);
+
+      authRepository.failure = null;
+      await deletion().deleteAccount(masterPassword: masterPassword);
+
+      expect(authRepository.deletedAccounts, 1);
+    },
+  );
 
   test('asks no master password when no vault is open on the device', () async {
     await device.read(vaultUseCaseProvider).lock();

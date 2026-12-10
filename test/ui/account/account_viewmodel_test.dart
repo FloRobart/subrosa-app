@@ -79,20 +79,23 @@ RemoteVault remoteVault(String id) {
 }
 
 void main() {
-  test('a logout pauses the synchronisation, even when the server could not be told', () async {
-    final activation = RecordingSyncActivation();
-    final viewModel = AccountViewModel(
-      loginUseCase: UnreachableServerLoginUseCase(),
-      accountDeletionUseCase: RecordingAccountDeletionUseCase(),
-      syncUseCase: UnusedSyncUseCase(),
-      vaultUseCase: UnusedVaultUseCase(),
-      syncActivation: activation,
-    );
+  test(
+    'a logout pauses the synchronisation, even when the server could not be told',
+    () async {
+      final activation = RecordingSyncActivation();
+      final viewModel = AccountViewModel(
+        loginUseCase: UnreachableServerLoginUseCase(),
+        accountDeletionUseCase: RecordingAccountDeletionUseCase(),
+        syncUseCase: UnusedSyncUseCase(),
+        vaultUseCase: UnusedVaultUseCase(),
+        syncActivation: activation,
+      );
 
-    await expectLater(viewModel.logout(), throwsException);
+      await expectLater(viewModel.logout(), throwsException);
 
-    expect(activation.calls, ['pauseUntilNextLogin']);
-  });
+      expect(activation.calls, ['pauseUntilNextLogin']);
+    },
+  );
 
   group('Deletion of the account', () {
     test('turns the synchronisation off once the account is deleted', () async {
@@ -116,45 +119,62 @@ void main() {
       final activation = RecordingSyncActivation();
       final viewModel = AccountViewModel(
         loginUseCase: UnreachableServerLoginUseCase(),
-        accountDeletionUseCase: RecordingAccountDeletionUseCase(failure: const AccountDeletionException()),
+        accountDeletionUseCase: RecordingAccountDeletionUseCase(
+          failure: const AccountDeletionException(),
+        ),
         syncUseCase: UnusedSyncUseCase(),
         vaultUseCase: UnusedVaultUseCase(),
         syncActivation: activation,
       );
 
-      await expectLater(viewModel.deleteAccount(), throwsA(isA<AccountDeletionException>()));
+      await expectLater(
+        viewModel.deleteAccount(),
+        throwsA(isA<AccountDeletionException>()),
+      );
 
       expect(activation.calls, isEmpty);
     });
   });
 
   group('Deletion of a vault of the server', () {
-    test('turns the synchronisation off when it is the vault of this device', () async {
-      final activation = RecordingSyncActivation();
-      final viewModel = AccountViewModel(
-        loginUseCase: UnreachableServerLoginUseCase(),
-        accountDeletionUseCase: RecordingAccountDeletionUseCase(),
-        syncUseCase: DeletingSyncUseCase(linkedVaultId: 'vault-1'),
-        vaultUseCase: UnusedVaultUseCase(),
-        syncActivation: activation,
-      );
+    test(
+      'turns the synchronisation off when it is the vault of this device',
+      () async {
+        final activation = RecordingSyncActivation();
+        final viewModel = AccountViewModel(
+          loginUseCase: UnreachableServerLoginUseCase(),
+          accountDeletionUseCase: RecordingAccountDeletionUseCase(),
+          syncUseCase: DeletingSyncUseCase(linkedVaultId: 'vault-1'),
+          vaultUseCase: UnusedVaultUseCase(),
+          syncActivation: activation,
+        );
 
-      expect(await viewModel.deleteRemoteVault(remoteVault('vault-1')), isTrue);
-      expect(activation.calls, ['setEnabled(false)']);
-    });
+        expect(
+          await viewModel.deleteRemoteVault(remoteVault('vault-1')),
+          isTrue,
+        );
+        expect(activation.calls, ['setEnabled(false)']);
+      },
+    );
 
-    test('keeps the synchronisation for another vault of the account', () async {
-      final activation = RecordingSyncActivation();
-      final viewModel = AccountViewModel(
-        loginUseCase: UnreachableServerLoginUseCase(),
-        accountDeletionUseCase: RecordingAccountDeletionUseCase(),
-        syncUseCase: DeletingSyncUseCase(linkedVaultId: 'vault-1'),
-        vaultUseCase: UnusedVaultUseCase(),
-        syncActivation: activation,
-      );
+    test(
+      'keeps the synchronisation for another vault of the account',
+      () async {
+        final activation = RecordingSyncActivation();
+        final viewModel = AccountViewModel(
+          loginUseCase: UnreachableServerLoginUseCase(),
+          accountDeletionUseCase: RecordingAccountDeletionUseCase(),
+          syncUseCase: DeletingSyncUseCase(linkedVaultId: 'vault-1'),
+          vaultUseCase: UnusedVaultUseCase(),
+          syncActivation: activation,
+        );
 
-      expect(await viewModel.deleteRemoteVault(remoteVault('vault-2')), isFalse);
-      expect(activation.calls, isEmpty);
-    });
+        expect(
+          await viewModel.deleteRemoteVault(remoteVault('vault-2')),
+          isFalse,
+        );
+        expect(activation.calls, isEmpty);
+      },
+    );
   });
 }

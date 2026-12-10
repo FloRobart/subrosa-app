@@ -59,7 +59,10 @@ void main() {
     });
 
     test('refuses a file that is not JSON', () {
-      expect(() => local.parseTheme('not json'), throwsA(isA<FormatException>()));
+      expect(
+        () => local.parseTheme('not json'),
+        throwsA(isA<FormatException>()),
+      );
     });
   });
 }

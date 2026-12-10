@@ -4,12 +4,7 @@ import 'package:subrosa_app/ui/core/ui/widgets/app_logo.dart';
 
 /// Layout of the screens shown before the vault is open: a centered card with the logo.
 class WelcomeLayout extends StatelessWidget {
-  const WelcomeLayout({
-    super.key,
-    required this.body,
-    this.title,
-    this.appBar,
-  });
+  const WelcomeLayout({super.key, required this.body, this.title, this.appBar});
 
   final Widget body;
   final String? title;

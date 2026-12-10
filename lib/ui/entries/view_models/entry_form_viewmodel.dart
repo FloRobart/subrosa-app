@@ -6,9 +6,12 @@ import 'package:subrosa_app/domain/use_cases/vault/group_usecase.dart';
 
 /// A custom field being edited.
 class CustomFieldEditor {
-  CustomFieldEditor({String name = '', String value = '', this.isProtected = false})
-      : nameController = TextEditingController(text: name),
-        valueController = TextEditingController(text: value);
+  CustomFieldEditor({
+    String name = '',
+    String value = '',
+    this.isProtected = false,
+  }) : nameController = TextEditingController(text: name),
+       valueController = TextEditingController(text: value);
 
   final TextEditingController nameController;
   final TextEditingController valueController;
@@ -28,8 +31,12 @@ class EntryFormViewModel extends ChangeNotifier {
     String? initialGroupUuid,
   }) {
     titleController = TextEditingController(text: initialEntry?.title ?? '');
-    usernameController = TextEditingController(text: initialEntry?.username ?? '');
-    passwordController = TextEditingController(text: initialEntry?.password ?? '');
+    usernameController = TextEditingController(
+      text: initialEntry?.username ?? '',
+    );
+    passwordController = TextEditingController(
+      text: initialEntry?.password ?? '',
+    );
     urlController = TextEditingController(text: initialEntry?.url ?? '');
     notesController = TextEditingController(text: initialEntry?.notes ?? '');
     customFields = [
@@ -40,7 +47,9 @@ class EntryFormViewModel extends ChangeNotifier {
           isProtected: field.isProtected,
         ),
     ];
-    selectedGroupUuid = _resolveGroup(initialEntry?.groupUuid ?? initialGroupUuid);
+    selectedGroupUuid = _resolveGroup(
+      initialEntry?.groupUuid ?? initialGroupUuid,
+    );
     passwordController.addListener(notifyListeners);
   }
 

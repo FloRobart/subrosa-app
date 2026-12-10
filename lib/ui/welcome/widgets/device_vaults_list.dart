@@ -12,19 +12,28 @@ class DeviceVaultsList extends ConsumerWidget {
   /// False while another action of the welcome screen is running.
   final bool enabled;
 
-  Future<void> _reopen(BuildContext context, WidgetRef ref, VaultFileInfo vault) async {
+  Future<void> _reopen(
+    BuildContext context,
+    WidgetRef ref,
+    VaultFileInfo vault,
+  ) async {
     try {
       await ref.read(welcomeViewModelProvider).reopenDeviceVault(vault);
     } on Object {
       if (context.mounted) {
-        showAppSnackBar(context, 'Impossible d\'ouvrir ce coffre.', isError: true);
+        showAppSnackBar(
+          context,
+          'Impossible d\'ouvrir ce coffre.',
+          isError: true,
+        );
       }
     }
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final vaults = ref.watch(deviceVaultsProvider).value ?? const <VaultFileInfo>[];
+    final vaults =
+        ref.watch(deviceVaultsProvider).value ?? const <VaultFileInfo>[];
     if (vaults.isEmpty) {
       return const SizedBox.shrink();
     }
@@ -33,7 +42,10 @@ class DeviceVaultsList extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 24),
-        Text('Coffres de cet appareil', style: Theme.of(context).textTheme.titleSmall),
+        Text(
+          'Coffres de cet appareil',
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
         const SizedBox(height: 4),
         for (final vault in vaults)
           ListTile(

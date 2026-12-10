@@ -5,7 +5,9 @@ import 'package:subrosa_app/ui/core/settings/sync_activation.dart';
 
 /// Provides an instance of [SyncProposalViewModel].
 final syncProposalViewModelProvider = Provider<SyncProposalViewModel>((ref) {
-  return SyncProposalViewModel(syncActivation: ref.read(syncActivationProvider));
+  return SyncProposalViewModel(
+    syncActivation: ref.read(syncActivationProvider),
+  );
 });
 
 /// True while the proposal of the synchronisation is to be shown: in the application

@@ -29,8 +29,10 @@ class App extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final themes = ref.watch(availableThemesProvider).value ?? const <ThemeDefinition>[];
-    final selection = ref.watch(themeControllerProvider).value ?? const ThemeSelection();
+    final themes =
+        ref.watch(availableThemesProvider).value ?? const <ThemeDefinition>[];
+    final selection =
+        ref.watch(themeControllerProvider).value ?? const ThemeSelection();
     final appLocale = _buildLocaleFromConfig(AppConfig.localization);
 
     return MaterialApp.router(

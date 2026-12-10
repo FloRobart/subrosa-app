@@ -23,7 +23,11 @@ class BreadcrumbBar extends StatelessWidget {
         children: [
           for (var index = 0; index < breadcrumbs.length; index++) ...[
             if (index > 0)
-              Icon(Icons.chevron_right, size: 18, color: theme.colorScheme.onSurfaceVariant),
+              Icon(
+                Icons.chevron_right,
+                size: 18,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             TextButton(
               onPressed: index == breadcrumbs.length - 1
                   ? null

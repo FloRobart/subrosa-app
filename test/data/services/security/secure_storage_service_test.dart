@@ -50,20 +50,32 @@ void main() {
     test('reports a Linux desktop without a keyring as unavailable', () async {
       /* What flutter_secure_storage_linux answers when no Secret Service runs */
       mockPlugin((call) async {
-        throw PlatformException(code: 'Libsecret error', message: 'no such service');
+        throw PlatformException(
+          code: 'Libsecret error',
+          message: 'no such service',
+        );
       });
 
-      await expectLater(service.read('jwt'), throwsA(isA<SecureStorageUnavailableException>()));
+      await expectLater(
+        service.read('jwt'),
+        throwsA(isA<SecureStorageUnavailableException>()),
+      );
       await expectLater(
         service.write('jwt', 'token'),
         throwsA(isA<SecureStorageUnavailableException>()),
       );
-      await expectLater(service.delete('jwt'), throwsA(isA<SecureStorageUnavailableException>()));
+      await expectLater(
+        service.delete('jwt'),
+        throwsA(isA<SecureStorageUnavailableException>()),
+      );
     });
 
     test('reports a platform without the plugin as unavailable', () async {
       /* No handler at all: the channel answers like a platform without the plugin */
-      await expectLater(service.read('jwt'), throwsA(isA<SecureStorageUnavailableException>()));
+      await expectLater(
+        service.read('jwt'),
+        throwsA(isA<SecureStorageUnavailableException>()),
+      );
     });
   });
 }

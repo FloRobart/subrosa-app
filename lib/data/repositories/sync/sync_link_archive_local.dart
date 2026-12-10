@@ -77,14 +77,18 @@ class SyncLinkArchiveLocal {
   /// the user links again by choosing, never silently.
   Future<Map<String, Map<String, dynamic>>> _readLinks() async {
     final sharedPreferences = await SharedPreferences.getInstance();
-    final encodedLinks = sharedPreferences.getString(SharedPreferencesKeys.syncArchivedLinks);
+    final encodedLinks = sharedPreferences.getString(
+      SharedPreferencesKeys.syncArchivedLinks,
+    );
     if (encodedLinks == null) {
       return {};
     }
 
     try {
       final decodedLinks = jsonDecode(encodedLinks) as Map<String, dynamic>;
-      return decodedLinks.map((uuid, link) => MapEntry(uuid, Map<String, dynamic>.from(link as Map)));
+      return decodedLinks.map(
+        (uuid, link) => MapEntry(uuid, Map<String, dynamic>.from(link as Map)),
+      );
     } on Object catch (error) {
       _logger.warning('Unreadable archived links, forgotten: $error');
       return {};
@@ -93,7 +97,10 @@ class SyncLinkArchiveLocal {
 
   Future<void> _writeLinks(Map<String, Map<String, dynamic>> links) async {
     final sharedPreferences = await SharedPreferences.getInstance();
-    await sharedPreferences.setString(SharedPreferencesKeys.syncArchivedLinks, jsonEncode(links));
+    await sharedPreferences.setString(
+      SharedPreferencesKeys.syncArchivedLinks,
+      jsonEncode(links),
+    );
   }
 
   static Map<String, dynamic> _toJson(SyncMetadata link) {
@@ -106,7 +113,10 @@ class SyncLinkArchiveLocal {
     };
   }
 
-  static SyncMetadata _fromJson(Map<String, dynamic> json, String localVaultUuid) {
+  static SyncMetadata _fromJson(
+    Map<String, dynamic> json,
+    String localVaultUuid,
+  ) {
     final lastSyncAt = json[_lastSyncAtField] as String?;
 
     return SyncMetadata(

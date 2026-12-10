@@ -29,7 +29,8 @@ class SyncStatusCard extends ConsumerWidget {
       case SyncStatus.offline:
         return 'Serveur injoignable, nouvel essai à la prochaine modification ou au retour dans l\'application';
       case SyncStatus.serverBusy:
-        return state.errorMessage ?? 'Serveur occupé, nouvel essai dans quelques instants';
+        return state.errorMessage ??
+            'Serveur occupé, nouvel essai dans quelques instants';
       case SyncStatus.needsLogin:
         return 'Session terminée : reconnectez-vous pour reprendre la synchronisation';
       case SyncStatus.needsRemotePassword:
@@ -84,7 +85,9 @@ class SyncStatusCard extends ConsumerWidget {
     bool? keepRemotePassword,
   }) async {
     try {
-      final outcome = await ref.read(accountViewModelProvider).synchronize(
+      final outcome = await ref
+          .read(accountViewModelProvider)
+          .synchronize(
             remotePassword: remotePassword,
             keepRemotePassword: keepRemotePassword,
           );
@@ -132,15 +135,23 @@ class SyncStatusCard extends ConsumerWidget {
   /// Tells which master password the vault kept, read from the vault itself: the
   /// synchronisation may have stopped (server out of reach, conflicts) before the
   /// password of the server was applied, or after.
-  void _showKeptPassword(BuildContext context, WidgetRef ref, String remotePassword) {
-    final opensWithRemotePassword =
-        ref.read(accountViewModelProvider).vaultOpensWith(remotePassword);
+  void _showKeptPassword(
+    BuildContext context,
+    WidgetRef ref,
+    String remotePassword,
+  ) {
+    final opensWithRemotePassword = ref
+        .read(accountViewModelProvider)
+        .vaultOpensWith(remotePassword);
     if (opensWithRemotePassword == null) {
       return;
     }
 
     if (opensWithRemotePassword) {
-      showAppSnackBar(context, 'Ce coffre s\'ouvre désormais avec le mot de passe du serveur.');
+      showAppSnackBar(
+        context,
+        'Ce coffre s\'ouvre désormais avec le mot de passe du serveur.',
+      );
       return;
     }
 
@@ -168,7 +179,9 @@ class SyncStatusCard extends ConsumerWidget {
   /// The account keeps vaults on the server and this one is linked to none: the user
   /// chose to send it as one more vault.
   Future<void> _sendAsNewVault(BuildContext context, WidgetRef ref) async {
-    final outcome = await ref.read(accountViewModelProvider).sendAsNewRemoteVault();
+    final outcome = await ref
+        .read(accountViewModelProvider)
+        .sendAsNewRemoteVault();
     ref.invalidate(remoteVaultsProvider);
     if (context.mounted) {
       showAppSnackBar(context, _outcomeMessage(outcome));
@@ -179,7 +192,8 @@ class SyncStatusCard extends ConsumerWidget {
     final confirmed = await showConfirmationDialog(
       context,
       title: 'Dissocier du serveur',
-      message: 'Le coffre de cet appareil ne sera plus synchronisé avec le fichier du '
+      message:
+          'Le coffre de cet appareil ne sera plus synchronisé avec le fichier du '
           'serveur. Rien n\'est supprimé : vous pourrez ensuite l\'envoyer comme nouveau '
           'coffre, ou utiliser un coffre du serveur sur cet appareil.',
       confirmLabel: 'Dissocier',
@@ -193,14 +207,18 @@ class SyncStatusCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final state = ref.watch(syncStateProvider);
-    final settings = ref.watch(appSettingsProvider).value ?? const AppSettings();
+    final settings =
+        ref.watch(appSettingsProvider).value ?? const AppSettings();
     final isSyncing = state.status == SyncStatus.syncing;
 
     return CardContainer(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SectionTitle(icon: Icons.sync_outlined, title: 'Synchronisation'),
+          const SectionTitle(
+            icon: Icons.sync_outlined,
+            title: 'Synchronisation',
+          ),
 
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
@@ -210,7 +228,8 @@ class SyncStatusCard extends ConsumerWidget {
               'de vos autres appareils sont récupérées à chaque ouverture',
             ),
             value: settings.syncEnabled,
-            onChanged: (enabled) => ref.read(accountViewModelProvider).setSyncEnabled(enabled),
+            onChanged: (enabled) =>
+                ref.read(accountViewModelProvider).setSyncEnabled(enabled),
           ),
 
           if (settings.syncEnabled) ...[
@@ -256,7 +275,9 @@ class SyncStatusCard extends ConsumerWidget {
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
-                onPressed: isSyncing ? null : () => _sendAsNewVault(context, ref),
+                onPressed: isSyncing
+                    ? null
+                    : () => _sendAsNewVault(context, ref),
                 icon: const Icon(Icons.cloud_upload_outlined),
                 label: const Text('Envoyer ce coffre comme nouveau coffre'),
               ),

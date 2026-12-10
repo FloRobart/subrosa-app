@@ -41,7 +41,9 @@ void main() {
     final header = KdbxHeader.read(ReaderHelper(bytes));
     header.writeKdfParameters(
       VarDictionary([
-        KdfField.uuid.item(KeyEncrypterKdf.kdfUuidForType(KdfType.Argon2id).toBytes()),
+        KdfField.uuid.item(
+          KeyEncrypterKdf.kdfUuidForType(KdfType.Argon2id).toBytes(),
+        ),
         KdfField.salt.item(ByteUtils.randomBytes(Consts.DefaultKdfSaltLength)),
         KdfField.parallelism.item(parallelism),
         KdfField.iterations.item(iterations),
@@ -62,32 +64,41 @@ void main() {
       expect(() => KdbxHeaderLimits.check(bytes), returnsNormally);
       expect(
         () => KdbxHeaderLimits.check(
-          headerWithArgon2(bytes, memoryBytes: Constantes.maxKdfMemoryMebibytes * mebibyte),
+          headerWithArgon2(
+            bytes,
+            memoryBytes: Constantes.maxKdfMemoryMebibytes * mebibyte,
+          ),
         ),
         returnsNormally,
       );
     });
 
-    test('refuses a header asking for more memory or iterations than allowed', () async {
-      final bytes = await saveSmallVault();
+    test(
+      'refuses a header asking for more memory or iterations than allowed',
+      () async {
+        final bytes = await saveSmallVault();
 
-      expect(
-        () => KdbxHeaderLimits.check(
-          headerWithArgon2(bytes, memoryBytes: (Constantes.maxKdfMemoryMebibytes + 1) * mebibyte),
-        ),
-        throwsA(isA<KdbxUnsafeHeaderException>()),
-      );
-      expect(
-        () => KdbxHeaderLimits.check(
-          headerWithArgon2(
-            bytes,
-            memoryBytes: 8 * mebibyte,
-            iterations: Constantes.maxKdfIterations + 1,
+        expect(
+          () => KdbxHeaderLimits.check(
+            headerWithArgon2(
+              bytes,
+              memoryBytes: (Constantes.maxKdfMemoryMebibytes + 1) * mebibyte,
+            ),
           ),
-        ),
-        throwsA(isA<KdbxUnsafeHeaderException>()),
-      );
-    });
+          throwsA(isA<KdbxUnsafeHeaderException>()),
+        );
+        expect(
+          () => KdbxHeaderLimits.check(
+            headerWithArgon2(
+              bytes,
+              memoryBytes: 8 * mebibyte,
+              iterations: Constantes.maxKdfIterations + 1,
+            ),
+          ),
+          throwsA(isA<KdbxUnsafeHeaderException>()),
+        );
+      },
+    );
 
     /* A UInt64 above 2^63 reads as a negative Dart integer, which the native Argon2
        library would receive as an enormous 32-bit unsigned value */
@@ -100,12 +111,18 @@ void main() {
         headerWithArgon2(bytes, memoryBytes: -mebibyte),
         headerWithArgon2(bytes, memoryBytes: 8 * mebibyte, parallelism: 0),
       ]) {
-        expect(() => KdbxHeaderLimits.check(crafted), throwsA(isA<KdbxUnsafeHeaderException>()));
+        expect(
+          () => KdbxHeaderLimits.check(crafted),
+          throwsA(isA<KdbxUnsafeHeaderException>()),
+        );
       }
     });
 
     test('leaves an unreadable file to the full reader', () {
-      expect(() => KdbxHeaderLimits.check(Uint8List.fromList([1, 2, 3])), returnsNormally);
+      expect(
+        () => KdbxHeaderLimits.check(Uint8List.fromList([1, 2, 3])),
+        returnsNormally,
+      );
     });
 
     test('the service refuses such a file before deriving any key', () async {

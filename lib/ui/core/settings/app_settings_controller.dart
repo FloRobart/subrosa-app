@@ -5,8 +5,8 @@ import 'package:subrosa_app/domain/use_cases/settings/settings_usecase.dart';
 /// Provides the settings of the application (persisted in the shared preferences).
 final appSettingsProvider =
     AsyncNotifierProvider<AppSettingsController, AppSettings>(
-  AppSettingsController.new,
-);
+      AppSettingsController.new,
+    );
 
 /// Settings of the application in MVVM (state + persistence).
 class AppSettingsController extends AsyncNotifier<AppSettings> {

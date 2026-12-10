@@ -37,7 +37,9 @@ class VaultFileRepositoryLocal {
   /*=================*/
   Future<VaultFileInfo?> getConfiguredFile() async {
     final sharedPreferences = await SharedPreferences.getInstance();
-    final filePath = sharedPreferences.getString(SharedPreferencesKeys.vaultFilePath);
+    final filePath = sharedPreferences.getString(
+      SharedPreferencesKeys.vaultFilePath,
+    );
     if (filePath == null || filePath.isEmpty) {
       return null;
     }
@@ -46,13 +48,19 @@ class VaultFileRepositoryLocal {
       path: filePath,
       name: path.basename(filePath),
       isExternal:
-          sharedPreferences.getBool(SharedPreferencesKeys.vaultFileIsExternal) ?? false,
+          sharedPreferences.getBool(
+            SharedPreferencesKeys.vaultFileIsExternal,
+          ) ??
+          false,
     );
   }
 
   Future<void> saveConfiguredFile(VaultFileInfo file) async {
     final sharedPreferences = await SharedPreferences.getInstance();
-    await sharedPreferences.setString(SharedPreferencesKeys.vaultFilePath, file.path);
+    await sharedPreferences.setString(
+      SharedPreferencesKeys.vaultFilePath,
+      file.path,
+    );
     await sharedPreferences.setBool(
       SharedPreferencesKeys.vaultFileIsExternal,
       file.isExternal,
@@ -88,7 +96,9 @@ class VaultFileRepositoryLocal {
     if (Platform.isWindows) {
       final localAppData = Platform.environment['LOCALAPPDATA'];
       if (localAppData != null && localAppData.isNotEmpty) {
-        return Directory(path.join(localAppData, Constantes.windowsLocalFolderName));
+        return Directory(
+          path.join(localAppData, Constantes.windowsLocalFolderName),
+        );
       }
     }
 
@@ -100,7 +110,10 @@ class VaultFileRepositoryLocal {
   /// that it does not overwrite another vault.
   Future<VaultFileInfo> buildPrivateFile(String fileName) async {
     final directory = await privateVaultsDirectory();
-    final uniqueName = await _uniqueFileName(directory, sanitizeVaultFileName(fileName));
+    final uniqueName = await _uniqueFileName(
+      directory,
+      sanitizeVaultFileName(fileName),
+    );
 
     return _privateFile(directory, uniqueName);
   }
@@ -135,7 +148,11 @@ class VaultFileRepositoryLocal {
   VaultFileInfo _privateFile(Directory directory, String fileName) {
     final filePath = path.join(directory.path, fileName);
     if (!path.isWithin(directory.path, filePath)) {
-      throw ArgumentError.value(fileName, 'fileName', 'must stay inside the vaults folder');
+      throw ArgumentError.value(
+        fileName,
+        'fileName',
+        'must stay inside the vaults folder',
+      );
     }
 
     return VaultFileInfo(path: filePath, name: fileName, isExternal: false);
@@ -197,10 +214,14 @@ class VaultFileRepositoryLocal {
   /// The writes of a same file are serialised, each one with its own temporary name.
   /// With [expectedDigest], a file changed by another writer is left untouched and
   /// [VaultFileChangedException] is thrown.
-  Future<void> writeBytes(VaultFileInfo file, Uint8List bytes, {String? expectedDigest}) {
-    return _lockOf(file.path).synchronized(
-      () => _writeBytesLocked(file, bytes, expectedDigest),
-    );
+  Future<void> writeBytes(
+    VaultFileInfo file,
+    Uint8List bytes, {
+    String? expectedDigest,
+  }) {
+    return _lockOf(
+      file.path,
+    ).synchronized(() => _writeBytesLocked(file, bytes, expectedDigest));
   }
 
   Future<void> _writeBytesLocked(
@@ -229,13 +250,17 @@ class VaultFileRepositoryLocal {
 
   /// Copies the current content of the vault to its backup, once checked against the
   /// digest the session expects. A vault that does not exist yet has nothing to keep.
-  Future<void> _backUpCurrentContent(File target, String? expectedDigest) async {
+  Future<void> _backUpCurrentContent(
+    File target,
+    String? expectedDigest,
+  ) async {
     if (!await target.exists()) {
       return;
     }
 
     final currentBytes = await target.readAsBytes();
-    if (expectedDigest != null && vaultFileDigest(currentBytes) != expectedDigest) {
+    if (expectedDigest != null &&
+        vaultFileDigest(currentBytes) != expectedDigest) {
       throw VaultFileChangedException(target.path);
     }
 
@@ -302,7 +327,8 @@ class VaultFileRepositoryLocal {
     try {
       await for (final entity in directory.list(followLinks: false)) {
         final name = path.basename(entity.path);
-        final isTemporaryOfThisFile = entity is File &&
+        final isTemporaryOfThisFile =
+            entity is File &&
             name.startsWith('$fileName.') &&
             name.endsWith(Constantes.vaultTemporaryExtension);
         if (isTemporaryOfThisFile) {
@@ -316,7 +342,10 @@ class VaultFileRepositoryLocal {
 
   /// On a computer, the vault must not be readable by the other users of the machine.
   /// Android and iOS already isolate the private storage of each application.
-  Future<void> _restrictToOwner(String filePath, {required bool isDirectory}) async {
+  Future<void> _restrictToOwner(
+    String filePath, {
+    required bool isDirectory,
+  }) async {
     if (!Platform.isLinux && !Platform.isMacOS) {
       return;
     }
@@ -338,7 +367,9 @@ class VaultFileRepositoryLocal {
   /// Shows the file dialog of the platform. Null when the user cancelled.
   /// Throws [FileDialogException] when the dialog itself cannot be shown.
   Future<PlatformFile?> pickFile() {
-    return _showDialog(() => FilePicker.pickFile(dialogTitle: 'Choisir un fichier KeePass'));
+    return _showDialog(
+      () => FilePicker.pickFile(dialogTitle: 'Choisir un fichier KeePass'),
+    );
   }
 
   /// On a phone the picker copies the chosen file in the cache of the application:

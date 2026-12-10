@@ -79,7 +79,11 @@ Future<String?> askMasterPassword(
 }
 
 /// Shows a short message at the bottom of the screen.
-void showAppSnackBar(BuildContext context, String message, {bool isError = false}) {
+void showAppSnackBar(
+  BuildContext context,
+  String message, {
+  bool isError = false,
+}) {
   if (!context.mounted) {
     return;
   }

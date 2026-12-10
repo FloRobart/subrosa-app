@@ -234,7 +234,8 @@ class VaultUseCase {
 
   /// True when forgetting the configured file ends a biometric unlock: the screens ask
   /// the master password of the open vault first.
-  Future<bool> forgettingVaultEndsBiometricUnlock() => biometricUnlock.isEnabled();
+  Future<bool> forgettingVaultEndsBiometricUnlock() =>
+      biometricUnlock.isEnabled();
 
   Future<void> _confirmEndOfBiometricUnlock(String? masterPassword) async {
     if (!await biometricUnlock.isEnabled()) {
@@ -318,7 +319,11 @@ class VaultUseCase {
       session.markModified();
       await writeToDisk();
     } on Object {
-      _setCredentials(vault, previousCredentials, changedAt: previousChangeDate);
+      _setCredentials(
+        vault,
+        previousCredentials,
+        changedAt: previousChangeDate,
+      );
       newCredentials.wipe();
       rethrow;
     }
@@ -330,7 +335,11 @@ class VaultUseCase {
   }
 
   /// The credentials the next write encrypts the file with, and the date of their change.
-  void _setCredentials(OpenVault vault, Credentials credentials, {required DateTime? changedAt}) {
+  void _setCredentials(
+    OpenVault vault,
+    Credentials credentials, {
+    required DateTime? changedAt,
+  }) {
     vault.kdbxFile.credentials = credentials;
     vault.kdbxFile.body.meta.masterKeyChanged.set(changedAt);
     vault.credentials = credentials;

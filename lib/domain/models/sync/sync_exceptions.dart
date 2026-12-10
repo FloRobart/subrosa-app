@@ -88,7 +88,10 @@ class SyncServerBusyException implements Exception {
 /// either the server was restored from a backup, or someone is replaying an old file.
 /// Nothing is merged until the user checks the server and links the vault again.
 class SyncRollbackException implements Exception {
-  const SyncRollbackException({required this.remoteVersion, required this.lastVersion});
+  const SyncRollbackException({
+    required this.remoteVersion,
+    required this.lastVersion,
+  });
 
   final int remoteVersion;
   final int lastVersion;

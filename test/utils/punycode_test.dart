@@ -4,8 +4,23 @@ import 'package:subrosa_app/utils/punycode.dart';
 /// Sample (A) of RFC 3492, Arabic (Egyptian), built from its code points so
 /// that the right-to-left text does not get reordered by an editor.
 final String rfcArabicSample = String.fromCharCodes([
-  0x0644, 0x064A, 0x0647, 0x0645, 0x0627, 0x0628, 0x062A, 0x0643, 0x0644,
-  0x0645, 0x0648, 0x0634, 0x0639, 0x0631, 0x0628, 0x064A, 0x061F,
+  0x0644,
+  0x064A,
+  0x0647,
+  0x0645,
+  0x0627,
+  0x0628,
+  0x062A,
+  0x0643,
+  0x0644,
+  0x0645,
+  0x0648,
+  0x0634,
+  0x0639,
+  0x0631,
+  0x0628,
+  0x064A,
+  0x061F,
 ]);
 
 /// Sample (B) of RFC 3492, Chinese (simplified).
@@ -64,7 +79,10 @@ void main() {
     test('percent-decodes the host of a Uri first', () {
       expect(hostToAscii('b%c3%bccher.de'), 'xn--bcher-kva.de');
       expect(hostToAscii('b%C3%BCcher.de'), 'xn--bcher-kva.de');
-      expect(hostToAscii(Uri.parse('https://bücher.de/login').host), 'xn--bcher-kva.de');
+      expect(
+        hostToAscii(Uri.parse('https://bücher.de/login').host),
+        'xn--bcher-kva.de',
+      );
     });
 
     test('lowercases the host', () {

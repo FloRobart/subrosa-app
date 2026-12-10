@@ -6,20 +6,20 @@ class LegalLinks {
   LegalLinks._();
 
   /* Privacy policy */
-  // TODO(publication): replace with the public URL where PRIVACY_POLICY.md is hosted
-  // (GitHub Pages, or the raw file of the repository) and declare the same URL in the
-  // Play Console. The value below assumes the repository https://github.com/FloRobart/subrosa-app.
+  /// Page of the website of SubRosa (subrosa-vitrine) that publishes PRIVACY_POLICY.md.
+  /// The same URL is declared in the Play Console.
   static const String privacyPolicyUrl =
-      'https://github.com/FloRobart/subrosa-app/blob/main/PRIVACY_POLICY.md';
+      'https://subrosa.florobart.fr/confidentialite/';
 
   /* Source code */
-  // TODO(publication): confirm the public repository of the application.
-  static const String sourceCodeUrl = 'https://github.com/FloRobart/subrosa-app';
+  static const String sourceCodeUrl =
+      'https://github.com/FloRobart/subrosa-app';
 
   /* Licence */
   /// Name of the licence, as shown to the user. The full text is in COPYING.md.
   static const String licenseName = 'GNU General Public License v3.0';
 
   /// Official text of the licence, published by the Free Software Foundation.
-  static const String licenseTextUrl = 'https://www.gnu.org/licenses/gpl-3.0.html';
+  static const String licenseTextUrl =
+      'https://www.gnu.org/licenses/gpl-3.0.html';
 }

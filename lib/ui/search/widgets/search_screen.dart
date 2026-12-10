@@ -41,17 +41,21 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 title: 'Tapez un nom, un identifiant ou un site',
               )
             : results.isEmpty
-                ? const EmptyState(icon: Icons.search_off, title: 'Aucun compte trouvé')
-                : ListView.separated(
-                    padding: const EdgeInsets.all(12),
-                    itemCount: results.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 8),
-                    itemBuilder: (context, index) => EntryCard(
-                      entry: results[index],
-                      onTap: () => entryAction.showDetails(results[index]),
-                      onCopyPassword: () => entryAction.copyPassword(results[index]),
-                    ),
-                  ),
+            ? const EmptyState(
+                icon: Icons.search_off,
+                title: 'Aucun compte trouvé',
+              )
+            : ListView.separated(
+                padding: const EdgeInsets.all(12),
+                itemCount: results.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
+                itemBuilder: (context, index) => EntryCard(
+                  entry: results[index],
+                  onTap: () => entryAction.showDetails(results[index]),
+                  onCopyPassword: () =>
+                      entryAction.copyPassword(results[index]),
+                ),
+              ),
       ),
     );
   }

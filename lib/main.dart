@@ -47,7 +47,9 @@ void runSubRosa(AppMode mode) {
       Logger.root.level = kDebugMode ? Level.INFO : Level.OFF;
       if (kDebugMode) {
         Logger.root.onRecord.listen((record) {
-          debugPrint('${record.level.name} ${record.loggerName}: ${record.message}');
+          debugPrint(
+            '${record.level.name} ${record.loggerName}: ${record.message}',
+          );
         });
       }
 
@@ -76,7 +78,9 @@ void runSubRosa(AppMode mode) {
       );
       await _applyStartupSettings(container, mode);
 
-      runApp(UncontrolledProviderScope(container: container, child: const App()));
+      runApp(
+        UncontrolledProviderScope(container: container, child: const App()),
+      );
     },
     (error, stack) {
       _logger.severe('Uncaught zone error: $error', error, stack);
@@ -85,7 +89,10 @@ void runSubRosa(AppMode mode) {
 }
 
 /// Applies the settings that act on the platform before the first screen is shown.
-Future<void> _applyStartupSettings(ProviderContainer container, AppMode mode) async {
+Future<void> _applyStartupSettings(
+  ProviderContainer container,
+  AppMode mode,
+) async {
   await container.read(settingsUseCaseProvider).applyPlatformSettings();
 
   /* The autofill window starts while the application may be waiting for a login code:

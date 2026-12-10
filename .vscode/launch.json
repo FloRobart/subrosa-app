@@ -1,5 +1,7 @@
 {
-    // Launch configurations of VS Code, the .env file provides the --dart-define values.
+    // Launch configurations of VS Code: the .env file provides the --dart-define values of
+    // the local servers. The release mode keeps the production servers of the published APK:
+    // a release build refuses the http URLs of .env.
     "version": "0.2.0",
     "configurations": [
         {
@@ -19,8 +21,7 @@
             "name": "subrosa_app (release mode)",
             "request": "launch",
             "type": "dart",
-            "flutterMode": "release",
-            "args": ["--dart-define-from-file", "${workspaceFolder}/.env"]
+            "flutterMode": "release"
         }
     ]
 }

@@ -33,7 +33,9 @@ class BrowserIdentityService {
   /// True when [packageName] is signed by a certificate known for it, or trusted for it
   /// by the user. False when Android reports no certificate for it.
   Future<bool> isGenuine(String packageName) async {
-    final installedCertificates = await platform.signingCertificatesOf(packageName);
+    final installedCertificates = await platform.signingCertificatesOf(
+      packageName,
+    );
     if (installedCertificates.isEmpty) {
       return false;
     }
@@ -51,7 +53,9 @@ class BrowserIdentityService {
   /// uninstalled, has another signature and is not believed.
   /// Returns false when Android reports no certificate to remember.
   Future<bool> trust(String packageName) async {
-    final installedCertificates = await platform.signingCertificatesOf(packageName);
+    final installedCertificates = await platform.signingCertificatesOf(
+      packageName,
+    );
     if (installedCertificates.isEmpty) {
       return false;
     }

@@ -54,7 +54,10 @@ class VaultBody extends ConsumerWidget {
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 96),
                   children: [
                     if (content.groups.isNotEmpty) ...[
-                      const SectionTitle(icon: Icons.folder_outlined, title: 'Dossiers'),
+                      const SectionTitle(
+                        icon: Icons.folder_outlined,
+                        title: 'Dossiers',
+                      ),
                       for (final group in content.groups)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 8),
@@ -68,14 +71,18 @@ class VaultBody extends ConsumerWidget {
                       const SizedBox(height: 12),
                     ],
                     if (content.entries.isNotEmpty) ...[
-                      const SectionTitle(icon: Icons.vpn_key_outlined, title: 'Comptes'),
+                      const SectionTitle(
+                        icon: Icons.vpn_key_outlined,
+                        title: 'Comptes',
+                      ),
                       for (final entry in content.entries)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 8),
                           child: EntryCard(
                             entry: entry,
                             onTap: () => entryAction.showDetails(entry),
-                            onCopyPassword: () => entryAction.copyPassword(entry),
+                            onCopyPassword: () =>
+                                entryAction.copyPassword(entry),
                           ),
                         ),
                     ],

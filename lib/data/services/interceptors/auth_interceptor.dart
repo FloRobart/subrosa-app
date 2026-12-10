@@ -56,7 +56,10 @@ class AuthInterceptor extends Interceptor {
   /// A 401 on an authenticated request means the token expired or was revoked: the
   /// account is logged out so that the screens stop pretending it is connected.
   @override
-  Future<void> onError(DioException error, ErrorInterceptorHandler handler) async {
+  Future<void> onError(
+    DioException error,
+    ErrorInterceptorHandler handler,
+  ) async {
     final requiresAuth = error.requestOptions.extra['authenticated'] != false;
     if (requiresAuth && error.response?.statusCode == 401) {
       await authNotifier.logout();

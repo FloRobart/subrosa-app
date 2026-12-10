@@ -66,7 +66,9 @@ void main() {
         ),
       ],
     );
-    await container.read(vaultUseCaseProvider).createVault(
+    await container
+        .read(vaultUseCaseProvider)
+        .createVault(
           masterPassword: 'correct horse battery staple',
           security: fastSecurity,
         );
@@ -78,7 +80,14 @@ void main() {
       ('Alice pages', 'https://alice.github.io'),
     ]) {
       await entries.createEntry(
-        EntryDraft(title: title, username: 'me', password: 'secret', url: url, notes: '', groupUuid: root),
+        EntryDraft(
+          title: title,
+          username: 'me',
+          password: 'secret',
+          url: url,
+          notes: '',
+          groupUuid: root,
+        ),
       );
     }
   });
@@ -99,12 +108,18 @@ void main() {
       expect(useCase().unverifiedWebDomain(browserRequest), isNull);
     });
 
-    test('ignores the website claimed by an application Android could not verify', () {
-      expect(useCase().isOriginTrusted(impostorRequest), isFalse);
-      expect(useCase().unverifiedWebDomain(impostorRequest), 'bank.example.com');
-      expect(useCase().originLabel(impostorRequest), 'com.evil.app');
-      expect(titlesOf(impostorRequest), ['Evil app']);
-    });
+    test(
+      'ignores the website claimed by an application Android could not verify',
+      () {
+        expect(useCase().isOriginTrusted(impostorRequest), isFalse);
+        expect(
+          useCase().unverifiedWebDomain(impostorRequest),
+          'bank.example.com',
+        );
+        expect(useCase().originLabel(impostorRequest), 'com.evil.app');
+        expect(titlesOf(impostorRequest), ['Evil app']);
+      },
+    );
 
     /* Android counts as a "browser" any application able to open a web link: such an
        application gets no verified domain from the plugin unless it is a known browser */
@@ -121,17 +136,20 @@ void main() {
       expect(titlesOf(linkHandlerRequest), isEmpty);
     });
 
-    test('never proposes an account because the package name looks like its site', () {
-      /* "example" is the name of the site of the bank account (bank.example.com) */
-      const lookalikeRequest = AutofillRequest(
-        appId: 'com.example.rewards',
-        appIdTrusted: true,
-        webDomainVerified: false,
-        isWebOrigin: false,
-      );
+    test(
+      'never proposes an account because the package name looks like its site',
+      () {
+        /* "example" is the name of the site of the bank account (bank.example.com) */
+        const lookalikeRequest = AutofillRequest(
+          appId: 'com.example.rewards',
+          appIdTrusted: true,
+          webDomainVerified: false,
+          isWebOrigin: false,
+        );
 
-      expect(titlesOf(lookalikeRequest), isEmpty);
-    });
+        expect(titlesOf(lookalikeRequest), isEmpty);
+      },
+    );
 
     test('ignores a package name that Android did not identify', () {
       const unidentifiedRequest = AutofillRequest(
@@ -146,12 +164,21 @@ void main() {
       expect(useCase().suggestedUrl(unidentifiedRequest), '');
     });
 
-    test('saves the credentials typed in an unverified application under its package', () {
-      expect(useCase().suggestedUrl(impostorRequest), 'androidapp://com.evil.app');
-      expect(useCase().suggestedTitle(impostorRequest), 'app');
-      expect(useCase().suggestedUrl(browserRequest), 'https://login.bank.example.com');
-      expect(useCase().suggestedTitle(browserRequest), 'example.com');
-    });
+    test(
+      'saves the credentials typed in an unverified application under its package',
+      () {
+        expect(
+          useCase().suggestedUrl(impostorRequest),
+          'androidapp://com.evil.app',
+        );
+        expect(useCase().suggestedTitle(impostorRequest), 'app');
+        expect(
+          useCase().suggestedUrl(browserRequest),
+          'https://login.bank.example.com',
+        );
+        expect(useCase().suggestedTitle(browserRequest), 'example.com');
+      },
+    );
 
     group('Browser recognised by its signature', () {
       /* What the plugin sends for an application whose package name is in its list of
@@ -173,50 +200,72 @@ void main() {
         return (await useCase().readRequest())!;
       }
 
-      test('believes the website shown by a browser whose signature is known', () async {
-        installedApplications.certificates['com.android.chrome'] = {chromeCertificate};
+      test(
+        'believes the website shown by a browser whose signature is known',
+        () async {
+          installedApplications.certificates['com.android.chrome'] = {
+            chromeCertificate,
+          };
 
-        final request = await readRequestOf('com.android.chrome');
+          final request = await readRequestOf('com.android.chrome');
 
-        expect(useCase().isOriginTrusted(request), isTrue);
-        expect(useCase().unrecognisedBrowser(request), isNull);
-        expect(titlesOf(request), ['Banque']);
-      });
+          expect(useCase().isOriginTrusted(request), isTrue);
+          expect(useCase().unrecognisedBrowser(request), isNull);
+          expect(titlesOf(request), ['Banque']);
+        },
+      );
 
-      test('does not believe an application that only took the name of a browser', () async {
-        installedApplications.certificates['com.android.chrome'] = {otherCertificate};
+      test(
+        'does not believe an application that only took the name of a browser',
+        () async {
+          installedApplications.certificates['com.android.chrome'] = {
+            otherCertificate,
+          };
 
-        final request = await readRequestOf('com.android.chrome');
+          final request = await readRequestOf('com.android.chrome');
 
-        expect(useCase().isOriginTrusted(request), isFalse);
-        expect(useCase().unrecognisedBrowser(request), 'com.android.chrome');
-        expect(titlesOf(request), isEmpty);
-        expect(useCase().suggestedUrl(request), '', reason: 'no account is linked to a browser');
-      });
+          expect(useCase().isOriginTrusted(request), isFalse);
+          expect(useCase().unrecognisedBrowser(request), 'com.android.chrome');
+          expect(titlesOf(request), isEmpty);
+          expect(
+            useCase().suggestedUrl(request),
+            '',
+            reason: 'no account is linked to a browser',
+          );
+        },
+      );
 
-      test('does not believe a browser whose signature Android does not report', () async {
-        final request = await readRequestOf('com.android.chrome');
+      test(
+        'does not believe a browser whose signature Android does not report',
+        () async {
+          final request = await readRequestOf('com.android.chrome');
 
-        expect(useCase().isOriginTrusted(request), isFalse);
-        expect(await useCase().trustBrowser(request), isFalse);
-      });
+          expect(useCase().isOriginTrusted(request), isFalse);
+          expect(await useCase().trustBrowser(request), isFalse);
+        },
+      );
 
-      test('believes a browser the user trusted, as long as its signature stays the same', () async {
-        const fennec = 'org.mozilla.fennec_fdroid';
-        installedApplications.certificates[fennec] = {otherCertificate};
-        final unknown = await readRequestOf(fennec);
-        expect(useCase().unrecognisedBrowser(unknown), fennec);
+      test(
+        'believes a browser the user trusted, as long as its signature stays the same',
+        () async {
+          const fennec = 'org.mozilla.fennec_fdroid';
+          installedApplications.certificates[fennec] = {otherCertificate};
+          final unknown = await readRequestOf(fennec);
+          expect(useCase().unrecognisedBrowser(unknown), fennec);
 
-        expect(await useCase().trustBrowser(unknown), isTrue);
-        final trusted = await readRequestOf(fennec);
-        expect(useCase().isOriginTrusted(trusted), isTrue);
-        expect(titlesOf(trusted), ['Banque']);
+          expect(await useCase().trustBrowser(unknown), isTrue);
+          final trusted = await readRequestOf(fennec);
+          expect(useCase().isOriginTrusted(trusted), isTrue);
+          expect(titlesOf(trusted), ['Banque']);
 
-        /* The browser is uninstalled, and another application takes its name */
-        installedApplications.certificates[fennec] = {'certificate-of-an-impostor'};
-        final impostor = await readRequestOf(fennec);
-        expect(useCase().isOriginTrusted(impostor), isFalse);
-      });
+          /* The browser is uninstalled, and another application takes its name */
+          installedApplications.certificates[fennec] = {
+            'certificate-of-an-impostor',
+          };
+          final impostor = await readRequestOf(fennec);
+          expect(useCase().isOriginTrusted(impostor), isFalse);
+        },
+      );
 
       test('never links an account to the package of a browser', () async {
         final entries = container.read(entryUseCaseProvider);
@@ -231,7 +280,9 @@ void main() {
             groupUuid: root,
           ),
         );
-        installedApplications.certificates['com.android.chrome'] = {otherCertificate};
+        installedApplications.certificates['com.android.chrome'] = {
+          otherCertificate,
+        };
 
         final request = await readRequestOf('com.android.chrome');
 
@@ -249,40 +300,59 @@ void main() {
         isWebOrigin: true,
       );
 
-      test('asks before sending to an http page a password saved for the https site', () {
-        final bank = useCase().findMatches(httpRequest).single;
+      test(
+        'asks before sending to an http page a password saved for the https site',
+        () {
+          final bank = useCase().findMatches(httpRequest).single;
 
-        expect(useCase().sendsPasswordInClear(httpRequest, bank), isTrue);
-        expect(useCase().sendsPasswordInClear(browserRequest, bank), isFalse);
-      });
+          expect(useCase().sendsPasswordInClear(httpRequest, bank), isTrue);
+          expect(useCase().sendsPasswordInClear(browserRequest, bank), isFalse);
+        },
+      );
 
-      test('fills without asking an account saved for the http page itself', () async {
-        final entries = container.read(entryUseCaseProvider);
-        final root = entries.getGroupContent(null).group.uuid;
-        final router = await entries.createEntry(
-          EntryDraft(
-            title: 'Routeur',
-            username: 'admin',
-            password: 'secret',
-            url: 'http://bank.example.com',
-            notes: '',
-            groupUuid: root,
-          ),
-        );
-        final summary = entries.getAllEntries().singleWhere((entry) => entry.uuid == router.uuid);
+      test(
+        'fills without asking an account saved for the http page itself',
+        () async {
+          final entries = container.read(entryUseCaseProvider);
+          final root = entries.getGroupContent(null).group.uuid;
+          final router = await entries.createEntry(
+            EntryDraft(
+              title: 'Routeur',
+              username: 'admin',
+              password: 'secret',
+              url: 'http://bank.example.com',
+              notes: '',
+              groupUuid: root,
+            ),
+          );
+          final summary = entries.getAllEntries().singleWhere(
+            (entry) => entry.uuid == router.uuid,
+          );
 
-        expect(useCase().sendsPasswordInClear(httpRequest, summary), isFalse);
-      });
+          expect(useCase().sendsPasswordInClear(httpRequest, summary), isFalse);
+        },
+      );
 
-      test('saves an account typed in an http page with the scheme of the page', () {
-        expect(useCase().suggestedUrl(httpRequest), 'http://bank.example.com');
-      });
+      test(
+        'saves an account typed in an http page with the scheme of the page',
+        () {
+          expect(
+            useCase().suggestedUrl(httpRequest),
+            'http://bank.example.com',
+          );
+        },
+      );
     });
 
     test('never proposes an account whose expiry date is past', () async {
       final entries = container.read(entryUseCaseProvider);
-      final bank = entries.getAllEntries().singleWhere((entry) => entry.title == 'Banque');
-      final kdbxEntry = container.read(vaultSessionProvider.notifier).openVault.findEntry(bank.uuid)!;
+      final bank = entries.getAllEntries().singleWhere(
+        (entry) => entry.title == 'Banque',
+      );
+      final kdbxEntry = container
+          .read(vaultSessionProvider.notifier)
+          .openVault
+          .findEntry(bank.uuid)!;
       kdbxEntry.times.expires.set(true);
       kdbxEntry.times.expiryTime.set(DateTime.utc(2020, 1, 1));
 
@@ -309,7 +379,9 @@ void main() {
       );
 
       expect(titlesOf(otherTenant), isEmpty);
-      expect(titlesOf(otherTenant.copyWith(webDomain: 'www.alice.github.io')), ['Alice pages']);
+      expect(titlesOf(otherTenant.copyWith(webDomain: 'www.alice.github.io')), [
+        'Alice pages',
+      ]);
     });
   });
 }

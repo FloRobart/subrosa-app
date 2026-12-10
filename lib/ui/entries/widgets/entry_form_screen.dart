@@ -54,12 +54,19 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
       }
 
       if (mounted) {
-        showAppSnackBar(context, entryUuid == null ? 'Compte ajouté.' : 'Compte modifié.');
+        showAppSnackBar(
+          context,
+          entryUuid == null ? 'Compte ajouté.' : 'Compte modifié.',
+        );
         context.pop();
       }
     } catch (error) {
       if (mounted) {
-        showAppSnackBar(context, 'L\'enregistrement a échoué : $error', isError: true);
+        showAppSnackBar(
+          context,
+          'L\'enregistrement a échoué : $error',
+          isError: true,
+        );
       }
     } finally {
       if (mounted) {

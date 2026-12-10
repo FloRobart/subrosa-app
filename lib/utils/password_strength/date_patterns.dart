@@ -19,7 +19,9 @@ const double _separatorGuesses = 4;
 const int _lastTwoDigitYearOfThisCentury = 50;
 
 final RegExp _yearExpression = RegExp(r'(?:19|20)\d\d');
-final RegExp _separatedDateExpression = RegExp(r'(\d{1,4})([\s/\\_.-])(\d{1,2})\2(\d{1,4})');
+final RegExp _separatedDateExpression = RegExp(
+  r'(\d{1,4})([\s/\\_.-])(\d{1,2})\2(\d{1,4})',
+);
 final RegExp _digitsExpression = RegExp(r'\d+');
 
 /// Finds the years and the dates of [password]: `1987`, `14/07/1989`, `2001-12-25`,
@@ -35,7 +37,11 @@ List<PasswordPattern> findDatePatterns(String password) {
 List<PasswordPattern> _yearPatterns(String password) {
   return [
     for (final match in _yearExpression.allMatches(password))
-      _datePattern(match.start, match.end - 1, _yearsToTry(int.parse(match.group(0)!))),
+      _datePattern(
+        match.start,
+        match.end - 1,
+        _yearsToTry(int.parse(match.group(0)!)),
+      ),
   ];
 }
 
@@ -64,9 +70,17 @@ List<PasswordPattern> _compactDatePatterns(String password) {
   for (final digits in _digitsExpression.allMatches(password)) {
     for (final length in const [6, 8]) {
       for (var start = digits.start; start + length <= digits.end; start++) {
-        final year = _yearOfCompactDate(password.substring(start, start + length));
+        final year = _yearOfCompactDate(
+          password.substring(start, start + length),
+        );
         if (year != null) {
-          patterns.add(_datePattern(start, start + length - 1, _yearsToTry(year) * _daysInYear));
+          patterns.add(
+            _datePattern(
+              start,
+              start + length - 1,
+              _yearsToTry(year) * _daysInYear,
+            ),
+          );
         }
       }
     }
@@ -82,7 +96,8 @@ int? _yearOfCompactDate(String digits) {
     return _yearOfDate(part(0, 2), part(2, 4), part(4, 6));
   }
 
-  return _yearOfDate(part(0, 2), part(2, 4), part(4, 8)) ?? _yearOfDate(part(0, 4), part(4, 6), part(6, 8));
+  return _yearOfDate(part(0, 2), part(2, 4), part(4, 8)) ??
+      _yearOfDate(part(0, 4), part(4, 6), part(6, 8));
 }
 
 /// The year of three numbers read as a date, null when they are not one. The year is

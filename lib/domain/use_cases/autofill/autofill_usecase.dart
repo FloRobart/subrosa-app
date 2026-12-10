@@ -72,7 +72,10 @@ class AutofillUseCase {
       return request;
     }
 
-    return request.copyWith(webDomainVerified: false, isUnrecognisedBrowser: true);
+    return request.copyWith(
+      webDomainVerified: false,
+      isUnrecognisedBrowser: true,
+    );
   }
 
   /// True when the website of the request is believed because a browser shows it.
@@ -158,7 +161,8 @@ class AutofillUseCase {
         .toList();
 
     matches.sort(
-      (first, second) => first.title.toLowerCase().compareTo(second.title.toLowerCase()),
+      (first, second) =>
+          first.title.toLowerCase().compareTo(second.title.toLowerCase()),
     );
     return matches;
   }
@@ -245,7 +249,9 @@ class AutofillUseCase {
   String suggestedUrl(AutofillRequest request) {
     final webDomain = request.webDomain;
     if (webDomain != null && isOriginTrusted(request)) {
-      final scheme = request.webScheme == _unencryptedScheme ? _unencryptedScheme : 'https';
+      final scheme = request.webScheme == _unencryptedScheme
+          ? _unencryptedScheme
+          : 'https';
       return '$scheme://$webDomain';
     }
 

@@ -9,35 +9,38 @@ plugins {
 /*=================*/
 /* RELEASE SIGNING */
 /*=================*/
-// The release key never lives in the repository: android/key.properties (ignored by git,
-// see android/key.properties.example and docs/publication/SIGNATURE_ANDROID.md) names the
-// keystore and its passwords. Without that file the release build is left unsigned, which
-// is what F-Droid expects: it builds the application from the sources and signs the APK
-// with its own key. An unsigned APK cannot be installed nor uploaded to Google Play.
-val keystorePropertiesFile = rootProject.file("key.properties")
-val hasReleaseKeystore = keystorePropertiesFile.exists()
-val keystoreProperties = Properties().apply {
-    if (hasReleaseKeystore) {
-        keystorePropertiesFile.inputStream().use { load(it) }
-    }
+// Release signing key, described by android/key.properties: never committed (see
+// android/.gitignore, android/key.properties.example and docs/publication/SIGNATURE_ANDROID.md).
+// The CI writes this file from the secrets of the repository, just before the build, with the
+// keystore next to this file (android/app/release-keystore.jks).
+//
+// Without it, a release build is signed with the debug key, so that `flutter build apk --release`
+// works on any machine. That is how F-Droid rebuilds the application: it then checks that its
+// build and the APK of the GitHub Release are identical, the signature apart, and publishes the
+// latter. A debug-signed APK installs on a phone, but neither Google Play nor F-Droid accept it.
+val releaseKeystorePropertiesFile = rootProject.file("key.properties")
+val releaseKeystoreProperties = Properties()
+
+if (releaseKeystorePropertiesFile.exists()) {
+    releaseKeystorePropertiesFile.inputStream().use { releaseKeystoreProperties.load(it) }
 }
 
 /** A value of key.properties, with a clear error when it is missing. */
 fun releaseKeystoreProperty(name: String): String {
-    return keystoreProperties.getProperty(name)?.takeIf { it.isNotBlank() }
+    return releaseKeystoreProperties.getProperty(name)?.takeIf { it.isNotBlank() }
         ?: throw GradleException(
             "android/key.properties must define '$name', see android/key.properties.example"
         )
 }
 
-if (!hasReleaseKeystore) {
+if (!releaseKeystorePropertiesFile.exists()) {
     // Printed once, only when a release task is about to run
     gradle.taskGraph.whenReady {
         if (allTasks.any { task -> task.name.endsWith("Release") }) {
             logger.warn(
-                "WARNING: android/key.properties not found, the release build is NOT signed. " +
-                    "This is expected for an F-Droid build. For Google Play or a direct " +
-                    "installation, create the file from android/key.properties.example."
+                "WARNING: android/key.properties not found, the release build is signed with " +
+                    "the DEBUG key. This is expected for an F-Droid build or a local test. " +
+                    "To sign with the release key, see android/key.properties.example."
             )
         }
     }
@@ -58,15 +61,24 @@ android {
         // Android 10 (API 29) at least: required by the autofill plugin (flutter_autofill_service)
         minSdk = 29
         targetSdk = flutter.targetSdkVersion
+        // From the "version: X.Y.Z+N" line of pubspec.yaml, written by the CI at each release
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
+    // The Android Gradle plugin adds to the APK the list of its dependencies, encrypted for
+    // Google only: F-Droid refuses this unreadable block. The App Bundle keeps it, as it only
+    // goes to Google Play.
+    dependenciesInfo {
+        includeInApk = false
+    }
+
     signingConfigs {
-        if (hasReleaseKeystore) {
+        if (releaseKeystorePropertiesFile.exists()) {
             create("release") {
-                // A relative path is resolved from the android/ folder, like key.properties itself
-                storeFile = rootProject.file(releaseKeystoreProperty("storeFile"))
+                // A relative path is resolved from the android/app/ folder, where the CI
+                // writes the keystore (storeFile=release-keystore.jks)
+                storeFile = file(releaseKeystoreProperty("storeFile"))
                 storePassword = releaseKeystoreProperty("storePassword")
                 keyAlias = releaseKeystoreProperty("keyAlias")
                 keyPassword = releaseKeystoreProperty("keyPassword")
@@ -86,9 +98,7 @@ android {
                 "proguard-rules.pro",
             )
 
-            if (hasReleaseKeystore) {
-                signingConfig = signingConfigs.getByName("release")
-            }
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 }

@@ -55,14 +55,24 @@ class _LoginFormState extends ConsumerState<LoginForm> {
       }
 
       if (!success) {
-        showAppSnackBar(context, 'Échec de la connexion. Veuillez réessayer.', isError: true);
+        showAppSnackBar(
+          context,
+          'Échec de la connexion. Veuillez réessayer.',
+          isError: true,
+        );
         return;
       }
-      context.push(AppRoutes.codeEntryPath(enableSync: widget.enableSyncAfterLogin));
+      context.push(
+        AppRoutes.codeEntryPath(enableSync: widget.enableSyncAfterLogin),
+      );
     } on SecureStorageUnavailableException {
       /* Linux without a keyring: the account cannot be used, the vault still can */
       if (mounted) {
-        showAppSnackBar(context, secureStorageUnavailableMessage, isError: true);
+        showAppSnackBar(
+          context,
+          secureStorageUnavailableMessage,
+          isError: true,
+        );
       }
     } finally {
       if (mounted) {
@@ -95,7 +105,9 @@ class _LoginFormState extends ConsumerState<LoginForm> {
 
         ElevatedButton(
           onPressed: _isSubmitting ? null : _submitLoginRequest,
-          style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+          style: ElevatedButton.styleFrom(
+            minimumSize: const Size.fromHeight(50),
+          ),
           child: _isSubmitting
               ? const SizedBox(
                   height: 20,

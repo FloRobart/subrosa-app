@@ -3,8 +3,9 @@ import 'package:subrosa_app/config/constantes.dart';
 
 /// Name of a new vault: `subrosa_keepass_<creation date>.kdbx`.
 String buildDefaultVaultFileName(DateTime createdAt) {
-  final formattedDate =
-      DateFormat(Constantes.vaultFileNameDateFormat).format(createdAt);
+  final formattedDate = DateFormat(
+    Constantes.vaultFileNameDateFormat,
+  ).format(createdAt);
 
   return '${Constantes.vaultFileNamePrefix}$formattedDate${Constantes.vaultFileExtension}';
 }
@@ -32,7 +33,9 @@ String sanitizeVaultFileName(String fileName, {DateTime? now}) {
       .replaceAll(_invisibleLetters, '');
 
   /* Trimmed again once shortened: the cut can leave a dot or a space at the end */
-  final baseName = _trimmedEdges(_shortened(_trimmedEdges(_withoutExtension(safeCharacters))));
+  final baseName = _trimmedEdges(
+    _shortened(_trimmedEdges(_withoutExtension(safeCharacters))),
+  );
 
   if (baseName.isEmpty) {
     return buildDefaultVaultFileName(now ?? DateTime.now());
@@ -43,17 +46,24 @@ String sanitizeVaultFileName(String fileName, {DateTime? now}) {
 
 /* Same allow list as the synchronisation server (vaults.schema.ts) */
 final RegExp _controlCharacters = RegExp(r'[\x00-\x1F\x7F]');
-final RegExp _unsafeCharacters = RegExp(r"[^\p{L}\p{M}\p{N} ._\-()']", unicode: true);
+final RegExp _unsafeCharacters = RegExp(
+  r"[^\p{L}\p{M}\p{N} ._\-()']",
+  unicode: true,
+);
 
 /* Characters that draw nothing although Unicode files them among the letters and the
    accents, which the allow list above therefore keeps: the fillers of Hangul, the
    variation selectors... The server refuses them: a name made of them would look empty */
-final RegExp _invisibleLetters =
-    RegExp(r'[\p{Default_Ignorable_Code_Point}\u{16FE4}]', unicode: true);
+final RegExp _invisibleLetters = RegExp(
+  r'[\p{Default_Ignorable_Code_Point}\u{16FE4}]',
+  unicode: true,
+);
 final RegExp _leadingUnsafeCharacters = RegExp(r'^[\p{M}. ]+', unicode: true);
 final RegExp _trailingUnsafeCharacters = RegExp(r'[. ]+$');
-final RegExp _windowsReservedName =
-    RegExp(r'^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]) *(\.|$)', caseSensitive: false);
+final RegExp _windowsReservedName = RegExp(
+  r'^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]) *(\.|$)',
+  caseSensitive: false,
+);
 
 String _withoutExtension(String fileName) {
   final extension = Constantes.vaultFileExtension;
@@ -79,7 +89,9 @@ String _shortened(String baseName) {
     return baseName;
   }
 
-  return String.fromCharCodes(characters.take(Constantes.maxVaultFileNameLength));
+  return String.fromCharCodes(
+    characters.take(Constantes.maxVaultFileNameLength),
+  );
 }
 
 /// Adds a leading `_` to a name that Windows keeps for one of its devices.

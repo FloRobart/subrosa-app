@@ -26,7 +26,9 @@ class TrustedBrowsersLocal {
     final sharedPreferences = await SharedPreferences.getInstance();
     await sharedPreferences.setString(
       SharedPreferencesKeys.autofillTrustedBrowsers,
-      jsonEncode(browsers.map((name, trusted) => MapEntry(name, trusted.toList()))),
+      jsonEncode(
+        browsers.map((name, trusted) => MapEntry(name, trusted.toList())),
+      ),
     );
   }
 
@@ -36,15 +38,19 @@ class TrustedBrowsersLocal {
   Future<Map<String, Set<String>>> _readBrowsers() async {
     final sharedPreferences = await SharedPreferences.getInstance();
     await sharedPreferences.reload();
-    final encodedBrowsers = sharedPreferences.getString(SharedPreferencesKeys.autofillTrustedBrowsers);
+    final encodedBrowsers = sharedPreferences.getString(
+      SharedPreferencesKeys.autofillTrustedBrowsers,
+    );
     if (encodedBrowsers == null) {
       return {};
     }
 
     try {
-      final decodedBrowsers = jsonDecode(encodedBrowsers) as Map<String, dynamic>;
+      final decodedBrowsers =
+          jsonDecode(encodedBrowsers) as Map<String, dynamic>;
       return decodedBrowsers.map(
-        (name, trusted) => MapEntry(name, (trusted as List).cast<String>().toSet()),
+        (name, trusted) =>
+            MapEntry(name, (trusted as List).cast<String>().toSet()),
       );
     } on Object catch (error) {
       _logger.warning('Unreadable trusted browsers, forgotten: $error');

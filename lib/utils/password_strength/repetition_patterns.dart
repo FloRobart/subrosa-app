@@ -40,7 +40,11 @@ _Repetition? _longestRepetitionFrom(String password, int start) {
   _Repetition? longest;
   final maxRepeatedLength = (password.length - start) ~/ 2;
 
-  for (var repeatedLength = 1; repeatedLength <= maxRepeatedLength; repeatedLength++) {
+  for (
+    var repeatedLength = 1;
+    repeatedLength <= maxRepeatedLength;
+    repeatedLength++
+  ) {
     final repeated = password.substring(start, start + repeatedLength);
     final count = _countRepetitions(password, start, repeated);
     final end = start + count * repeatedLength - 1;

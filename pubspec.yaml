@@ -91,8 +91,6 @@ flutter:
     - assets/
     - assets/icons/
     - assets/themes/
-    # Runtime configuration read by AppConfig (copy .env.example to .env before building)
-    - .env
 
   # Roboto is the default font of Flutter. Embedded so that the desktop builds
   # (Linux, Windows) render exactly like Android instead of a system font.
@@ -106,14 +104,21 @@ flutter:
         - asset: assets/fonts/Roboto-Bold.ttf
           weight: 700
 
+# Android icons, generated from assets/icons/ by scripts/generate_icons_from_assets.sh.
+# assets/icons/ itself comes from the artwork branding/subrosa-logo.jpg (scripts/generate_brand_icons.py).
 flutter_launcher_icons:
   android: true
+  # The Windows icon is written by scripts/generate_brand_icons.py with every size from 16 to 256
+  # pixels: flutter_launcher_icons would replace it with a single size
   windows:
-    generate: true
+    generate: false
   linux:
     generate: true
 
   image_path: "assets/icons/icon-1024.png"
 
-  adaptive_icon_background: "#B23A5E"
+  # Navy background of the artwork, behind the crimson shield
+  adaptive_icon_background: "#071F39"
   adaptive_icon_foreground: "assets/icons/icon_foreground_transparent.png"
+  # Themed icons of Android 13 and later: Android paints this layer with the colors of the wallpaper
+  adaptive_icon_monochrome: "assets/icons/icon_foreground_transparent_monochrome.png"

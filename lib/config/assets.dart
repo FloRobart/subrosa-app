@@ -2,8 +2,6 @@
 class Assets {
   Assets._();
 
-  static const dotEnvPath = '.env';
-
   /* Icons */
   static const logo32 = 'assets/icons/icon-32.png';
   static const logo192 = 'assets/icons/icon-192.png';

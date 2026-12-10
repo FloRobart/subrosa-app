@@ -129,6 +129,18 @@ class PublicSuffixList {
     return labels.sublist(labels.length - suffixLabelCount - 1).join('.');
   }
 
+  /// True when the last label of [host] is a top-level domain of the list, like
+  /// `com`, `fr` or `ck`. False for the names of private networks, like `nas.local`
+  /// or `router.lan`, that only the default rule `*` matches.
+  ///
+  /// The host is lowercased and a trailing dot is removed before the lookup.
+  bool hasListedTopLevelDomain(String host) {
+    final topLevelDomain = _labelsOf(host).last;
+
+    return _exactRules.contains(topLevelDomain) ||
+        _wildcardParents.contains(topLevelDomain);
+  }
+
   /// The labels of [host], lowercased and without the trailing dot.
   static List<String> _labelsOf(String host) {
     var normalized = host.trim().toLowerCase();

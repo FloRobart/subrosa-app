@@ -9,7 +9,9 @@ final welcomeViewModelProvider = Provider<WelcomeViewModel>((ref) {
 
 /// Provides the vaults kept in the private storage of this device, read again each
 /// time the welcome screen is shown.
-final deviceVaultsProvider = FutureProvider.autoDispose<List<VaultFileInfo>>((ref) {
+final deviceVaultsProvider = FutureProvider.autoDispose<List<VaultFileInfo>>((
+  ref,
+) {
   return ref.read(vaultUseCaseProvider).listDeviceVaults();
 });
 

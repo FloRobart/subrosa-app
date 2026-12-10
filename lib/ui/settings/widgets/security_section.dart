@@ -15,7 +15,11 @@ import 'package:subrosa_app/ui/settings/widgets/change_master_password_dialog.da
 class SecuritySection extends ConsumerWidget {
   const SecuritySection({super.key});
 
-  Future<void> _toggleBiometrics(BuildContext context, WidgetRef ref, bool enable) async {
+  Future<void> _toggleBiometrics(
+    BuildContext context,
+    WidgetRef ref,
+    bool enable,
+  ) async {
     final viewModel = ref.read(settingsViewModelProvider);
     try {
       final changed = enable
@@ -29,7 +33,11 @@ class SecuritySection extends ConsumerWidget {
       /* Nothing changed */
     } on BiometricUnavailableException {
       if (context.mounted) {
-        showAppSnackBar(context, 'Aucune biométrie configurée sur cet appareil.', isError: true);
+        showAppSnackBar(
+          context,
+          'Aucune biométrie configurée sur cet appareil.',
+          isError: true,
+        );
       }
     }
   }
@@ -37,7 +45,10 @@ class SecuritySection extends ConsumerWidget {
   /// The master password is asked first: an unlocked phone in other hands must not be
   /// enough to open the vault later with a fingerprint added to the device. Returns
   /// true when enabled.
-  Future<bool> _enableBiometrics(BuildContext context, SettingsViewModel viewModel) {
+  Future<bool> _enableBiometrics(
+    BuildContext context,
+    SettingsViewModel viewModel,
+  ) {
     return _changeBiometrics(
       context,
       confirmLabel: 'Activer',
@@ -47,7 +58,10 @@ class SecuritySection extends ConsumerWidget {
 
   /// The master password is asked first: an unlocked phone in other hands must not be
   /// enough to take the quick unlock away from its owner. Returns true when disabled.
-  Future<bool> _disableBiometrics(BuildContext context, SettingsViewModel viewModel) {
+  Future<bool> _disableBiometrics(
+    BuildContext context,
+    SettingsViewModel viewModel,
+  ) {
     return _changeBiometrics(
       context,
       confirmLabel: 'Désactiver',
@@ -62,7 +76,10 @@ class SecuritySection extends ConsumerWidget {
     required String confirmLabel,
     required Future<void> Function(String masterPassword) change,
   }) async {
-    final masterPassword = await askMasterPassword(context, confirmLabel: confirmLabel);
+    final masterPassword = await askMasterPassword(
+      context,
+      confirmLabel: confirmLabel,
+    );
     if (masterPassword == null) {
       return false;
     }
@@ -72,7 +89,11 @@ class SecuritySection extends ConsumerWidget {
       return true;
     } on InvalidMasterPasswordException {
       if (context.mounted) {
-        showAppSnackBar(context, 'Le mot de passe principal est incorrect.', isError: true);
+        showAppSnackBar(
+          context,
+          'Le mot de passe principal est incorrect.',
+          isError: true,
+        );
       }
       return false;
     }
@@ -81,7 +102,10 @@ class SecuritySection extends ConsumerWidget {
   /// On Windows the key of the vault is only encrypted for the Windows account (DPAPI):
   /// Windows Hello guards the application, not the key itself, which any program
   /// running under the same account can read.
-  String _biometricsDescription(SettingsViewModel viewModel, {required bool available}) {
+  String _biometricsDescription(
+    SettingsViewModel viewModel, {
+    required bool available,
+  }) {
     if (!available) {
       return 'Aucune biométrie disponible sur cet appareil';
     }
@@ -93,7 +117,10 @@ class SecuritySection extends ConsumerWidget {
     return 'Empreinte ou visage à la place du mot de passe principal';
   }
 
-  Future<void> _changeMasterPassword(BuildContext context, WidgetRef ref) async {
+  Future<void> _changeMasterPassword(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
     final change = await showChangeMasterPasswordDialog(context);
     if (change == null) {
       return;
@@ -108,20 +135,30 @@ class SecuritySection extends ConsumerWidget {
       }
     } on InvalidMasterPasswordException {
       if (context.mounted) {
-        showAppSnackBar(context, 'Le mot de passe actuel est incorrect.', isError: true);
+        showAppSnackBar(
+          context,
+          'Le mot de passe actuel est incorrect.',
+          isError: true,
+        );
       }
     } catch (error) {
       if (context.mounted) {
-        showAppSnackBar(context, 'Le changement a échoué : $error', isError: true);
+        showAppSnackBar(
+          context,
+          'Le changement a échoué : $error',
+          isError: true,
+        );
       }
     }
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final settings = ref.watch(appSettingsProvider).value ?? const AppSettings();
+    final settings =
+        ref.watch(appSettingsProvider).value ?? const AppSettings();
     final controller = ref.read(appSettingsProvider.notifier);
-    final biometricsAvailable = ref.watch(biometricAvailabilityProvider).value ?? false;
+    final biometricsAvailable =
+        ref.watch(biometricAvailabilityProvider).value ?? false;
     final viewModel = ref.read(settingsViewModelProvider);
 
     return CardContainer(
@@ -132,14 +169,23 @@ class SecuritySection extends ConsumerWidget {
 
           DropdownButtonFormField<int>(
             initialValue: settings.lockAfterBackgroundSeconds,
-            decoration: const InputDecoration(labelText: 'Verrouiller en arrière-plan'),
+            decoration: const InputDecoration(
+              labelText: 'Verrouiller en arrière-plan',
+            ),
             items: [
-              for (final seconds in Constantes.lockAfterBackgroundChoicesSeconds)
-                DropdownMenuItem(value: seconds, child: Text(lockDelayLabel(seconds))),
+              for (final seconds
+                  in Constantes.lockAfterBackgroundChoicesSeconds)
+                DropdownMenuItem(
+                  value: seconds,
+                  child: Text(lockDelayLabel(seconds)),
+                ),
             ],
             onChanged: (seconds) {
               if (seconds != null) {
-                controller.change((current) => current.copyWith(lockAfterBackgroundSeconds: seconds));
+                controller.change(
+                  (current) =>
+                      current.copyWith(lockAfterBackgroundSeconds: seconds),
+                );
               }
             },
           ),
@@ -148,14 +194,23 @@ class SecuritySection extends ConsumerWidget {
 
           DropdownButtonFormField<int>(
             initialValue: settings.lockAfterInactivitySeconds,
-            decoration: const InputDecoration(labelText: 'Verrouiller sans activité'),
+            decoration: const InputDecoration(
+              labelText: 'Verrouiller sans activité',
+            ),
             items: [
-              for (final seconds in Constantes.lockAfterInactivityChoicesSeconds)
-                DropdownMenuItem(value: seconds, child: Text(lockDelayLabel(seconds))),
+              for (final seconds
+                  in Constantes.lockAfterInactivityChoicesSeconds)
+                DropdownMenuItem(
+                  value: seconds,
+                  child: Text(lockDelayLabel(seconds)),
+                ),
             ],
             onChanged: (seconds) {
               if (seconds != null) {
-                controller.change((current) => current.copyWith(lockAfterInactivitySeconds: seconds));
+                controller.change(
+                  (current) =>
+                      current.copyWith(lockAfterInactivitySeconds: seconds),
+                );
               }
             },
           ),
@@ -164,14 +219,21 @@ class SecuritySection extends ConsumerWidget {
 
           DropdownButtonFormField<int>(
             initialValue: settings.clipboardClearSeconds,
-            decoration: const InputDecoration(labelText: 'Effacer le presse-papiers'),
+            decoration: const InputDecoration(
+              labelText: 'Effacer le presse-papiers',
+            ),
             items: [
               for (final seconds in Constantes.clipboardClearChoicesSeconds)
-                DropdownMenuItem(value: seconds, child: Text(clipboardDelayLabel(seconds))),
+                DropdownMenuItem(
+                  value: seconds,
+                  child: Text(clipboardDelayLabel(seconds)),
+                ),
             ],
             onChanged: (seconds) {
               if (seconds != null) {
-                controller.change((current) => current.copyWith(clipboardClearSeconds: seconds));
+                controller.change(
+                  (current) => current.copyWith(clipboardClearSeconds: seconds),
+                );
               }
             },
           ),
@@ -181,7 +243,9 @@ class SecuritySection extends ConsumerWidget {
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
             title: const Text('Déverrouillage biométrique'),
-            subtitle: Text(_biometricsDescription(viewModel, available: biometricsAvailable)),
+            subtitle: Text(
+              _biometricsDescription(viewModel, available: biometricsAvailable),
+            ),
             value: settings.biometricUnlockEnabled,
             onChanged: biometricsAvailable
                 ? (enable) => _toggleBiometrics(context, ref, enable)
@@ -196,8 +260,9 @@ class SecuritySection extends ConsumerWidget {
                 'Interdit les captures et masque l\'application dans les applications récentes',
               ),
               value: settings.screenProtectionEnabled,
-              onChanged: (enable) =>
-                  controller.change((current) => current.copyWith(screenProtectionEnabled: enable)),
+              onChanged: (enable) => controller.change(
+                (current) => current.copyWith(screenProtectionEnabled: enable),
+              ),
             ),
 
           const SizedBox(height: 8),

@@ -53,12 +53,19 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: AppRoutes.splash, builder: (_, _) => const SplashScreen()),
       GoRoute(path: AppRoutes.home, builder: (_, _) => const VaultScreen()),
-      GoRoute(path: AppRoutes.welcome, builder: (_, _) => const WelcomeScreen()),
-      GoRoute(path: AppRoutes.createVault, builder: (_, _) => const CreateVaultScreen()),
+      GoRoute(
+        path: AppRoutes.welcome,
+        builder: (_, _) => const WelcomeScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.createVault,
+        builder: (_, _) => const CreateVaultScreen(),
+      ),
       GoRoute(path: AppRoutes.unlock, builder: (_, _) => const UnlockScreen()),
       GoRoute(
         path: AppRoutes.group,
-        builder: (_, state) => VaultScreen(groupUuid: state.pathParameters['uuid']),
+        builder: (_, state) =>
+            VaultScreen(groupUuid: state.pathParameters['uuid']),
       ),
       GoRoute(path: AppRoutes.search, builder: (_, _) => const SearchScreen()),
 
@@ -66,33 +73,48 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.newEntry,
         builder: (_, state) => EntryFormScreen(
-          initialGroupUuid: state.uri.queryParameters[AppRoutes.groupQueryParameter],
+          initialGroupUuid:
+              state.uri.queryParameters[AppRoutes.groupQueryParameter],
         ),
       ),
       GoRoute(
         path: AppRoutes.entryDetails,
-        builder: (_, state) => EntryDetailsScreen(uuid: state.pathParameters['uuid']!),
+        builder: (_, state) =>
+            EntryDetailsScreen(uuid: state.pathParameters['uuid']!),
       ),
       GoRoute(
         path: AppRoutes.editEntry,
-        builder: (_, state) => EntryFormScreen(entryUuid: state.pathParameters['uuid']),
+        builder: (_, state) =>
+            EntryFormScreen(entryUuid: state.pathParameters['uuid']),
       ),
 
-      GoRoute(path: AppRoutes.settings, builder: (_, _) => const SettingsScreen()),
+      GoRoute(
+        path: AppRoutes.settings,
+        builder: (_, _) => const SettingsScreen(),
+      ),
       GoRoute(
         path: AppRoutes.advancedSettings,
         builder: (_, _) => const AdvancedSettingsScreen(),
       ),
-      GoRoute(path: AppRoutes.account, builder: (_, _) => const AccountScreen()),
+      GoRoute(
+        path: AppRoutes.account,
+        builder: (_, _) => const AccountScreen(),
+      ),
       GoRoute(
         path: AppRoutes.login,
-        builder: (_, state) => LoginScreen(enableSyncAfterLogin: AppRoutes.enablesSync(state.uri)),
+        builder: (_, state) =>
+            LoginScreen(enableSyncAfterLogin: AppRoutes.enablesSync(state.uri)),
       ),
       GoRoute(
         path: AppRoutes.codeEntry,
-        builder: (_, state) => CodeEntryScreen(enableSyncAfterLogin: AppRoutes.enablesSync(state.uri)),
+        builder: (_, state) => CodeEntryScreen(
+          enableSyncAfterLogin: AppRoutes.enablesSync(state.uri),
+        ),
       ),
-      GoRoute(path: AppRoutes.autofill, builder: (_, _) => const AutofillSelectionScreen()),
+      GoRoute(
+        path: AppRoutes.autofill,
+        builder: (_, _) => const AutofillSelectionScreen(),
+      ),
     ],
   );
 });
@@ -145,7 +167,9 @@ String? redirectFor(VaultStatus status, AppMode mode, String location) {
 /// they would answer a request that Android never made, which another application
 /// could forge to receive an account.
 String? _redirectOnceUnlocked(AppMode mode, String location) {
-  final firstScreen = mode == AppMode.autofill ? AppRoutes.autofill : AppRoutes.home;
+  final firstScreen = mode == AppMode.autofill
+      ? AppRoutes.autofill
+      : AppRoutes.home;
   if (_entryLocations.contains(location)) {
     return firstScreen;
   }
@@ -157,5 +181,6 @@ String? _redirectOnceUnlocked(AppMode mode, String location) {
 }
 
 bool _isAutofillLocation(String location) {
-  return location == AppRoutes.autofill || location.startsWith('${AppRoutes.autofill}/');
+  return location == AppRoutes.autofill ||
+      location.startsWith('${AppRoutes.autofill}/');
 }

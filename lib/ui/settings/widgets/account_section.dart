@@ -17,7 +17,8 @@ class AccountSection extends ConsumerWidget {
     final theme = Theme.of(context);
     final authStatus = ref.watch(authNotifierProvider);
     final email = ref.read(authNotifierProvider.notifier).getEmail;
-    final settings = ref.watch(appSettingsProvider).value ?? const AppSettings();
+    final settings =
+        ref.watch(appSettingsProvider).value ?? const AppSettings();
     final isAuthenticated = authStatus == AuthStatus.authenticated;
 
     return CardContainer(
@@ -25,7 +26,10 @@ class AccountSection extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SectionTitle(icon: Icons.cloud_outlined, title: 'Compte et synchronisation'),
+          const SectionTitle(
+            icon: Icons.cloud_outlined,
+            title: 'Compte et synchronisation',
+          ),
           Text(
             isAuthenticated ? (email ?? 'Connecté') : 'Non connecté',
             style: theme.textTheme.titleSmall,

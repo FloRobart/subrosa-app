@@ -34,9 +34,15 @@ class _AutofillSaveFormState extends ConsumerState<AutofillSaveForm> {
   void initState() {
     super.initState();
     final useCase = ref.read(autofillUseCaseProvider);
-    _titleController = TextEditingController(text: useCase.suggestedTitle(widget.request));
-    _usernameController = TextEditingController(text: widget.request.saveUsername ?? '');
-    _passwordController = TextEditingController(text: widget.request.savePassword ?? '');
+    _titleController = TextEditingController(
+      text: useCase.suggestedTitle(widget.request),
+    );
+    _usernameController = TextEditingController(
+      text: widget.request.saveUsername ?? '',
+    );
+    _passwordController = TextEditingController(
+      text: widget.request.savePassword ?? '',
+    );
     _groupPaths = ref.read(groupUseCaseProvider).getGroupPaths();
     _groupUuid = _groupPaths.first.group.uuid;
   }
@@ -47,7 +53,9 @@ class _AutofillSaveFormState extends ConsumerState<AutofillSaveForm> {
   void didUpdateWidget(AutofillSaveForm oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (_titleController.text.isEmpty) {
-      _titleController.text = ref.read(autofillUseCaseProvider).suggestedTitle(widget.request);
+      _titleController.text = ref
+          .read(autofillUseCaseProvider)
+          .suggestedTitle(widget.request);
     }
   }
 
@@ -85,7 +93,9 @@ class _AutofillSaveFormState extends ConsumerState<AutofillSaveForm> {
   /// False when the account could not be saved: the user can try again or cancel.
   Future<bool> _saveCredentials() async {
     try {
-      await ref.read(autofillUseCaseProvider).saveCredentials(
+      await ref
+          .read(autofillUseCaseProvider)
+          .saveCredentials(
             request: widget.request,
             title: _titleController.text,
             username: _usernameController.text,
@@ -95,7 +105,11 @@ class _AutofillSaveFormState extends ConsumerState<AutofillSaveForm> {
       return true;
     } catch (error) {
       if (mounted) {
-        showAppSnackBar(context, 'L\'enregistrement a échoué : $error', isError: true);
+        showAppSnackBar(
+          context,
+          'L\'enregistrement a échoué : $error',
+          isError: true,
+        );
       }
       return false;
     }
@@ -133,7 +147,12 @@ class _AutofillSaveFormState extends ConsumerState<AutofillSaveForm> {
             if (unrecognisedBrowser != null)
               UnrecognisedBrowserWarning(
                 browserPackage: unrecognisedBrowser,
-                onTrust: () => trustBrowserOf(context, ref, widget.request, unrecognisedBrowser),
+                onTrust: () => trustBrowserOf(
+                  context,
+                  ref,
+                  widget.request,
+                  unrecognisedBrowser,
+                ),
               ),
             if (unverifiedWebDomain != null && unrecognisedBrowser == null)
               UnverifiedOriginWarning(claimedWebDomain: unverifiedWebDomain),
@@ -165,7 +184,10 @@ class _AutofillSaveFormState extends ConsumerState<AutofillSaveForm> {
               ),
               items: [
                 for (final path in _groupPaths)
-                  DropdownMenuItem(value: path.group.uuid, child: Text(path.path)),
+                  DropdownMenuItem(
+                    value: path.group.uuid,
+                    child: Text(path.path),
+                  ),
               ],
               onChanged: (value) {
                 if (value != null) {

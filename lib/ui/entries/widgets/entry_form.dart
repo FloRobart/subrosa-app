@@ -140,7 +140,10 @@ class _EntryFormState extends ConsumerState<EntryForm> {
 
               const SizedBox(height: 24),
 
-              const SectionTitle(icon: Icons.label_outline, title: 'Champs supplémentaires'),
+              const SectionTitle(
+                icon: Icons.label_outline,
+                title: 'Champs supplémentaires',
+              ),
               CustomFieldsEditor(viewModel: viewModel),
 
               const SizedBox(height: 24),
@@ -148,7 +151,9 @@ class _EntryFormState extends ConsumerState<EntryForm> {
               SubmitButton(
                 onPressed: _submit,
                 isLoading: widget.isSubmitting,
-                label: viewModel.isEditing ? 'Enregistrer' : 'Ajouter le compte',
+                label: viewModel.isEditing
+                    ? 'Enregistrer'
+                    : 'Ajouter le compte',
                 icon: Icons.check,
               ),
 

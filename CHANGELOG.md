@@ -2,7 +2,7 @@
 
 Toutes les modifications notables de SubRosa sont consignées dans ce fichier.
 
-Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le projet respecte le [versionnage sémantique](https://semver.org/lang/fr/). Le numéro de build Android (`versionCode`) est le nombre après le `+` dans `pubspec.yaml` ; il augmente de un à chaque version publiée et nomme le fichier `fastlane/metadata/android/*/changelogs/<versionCode>.txt`.
+Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le projet respecte le [versionnage sémantique](https://semver.org/lang/fr/). Les versions sont publiées par la CI ([FloRobart/github-ci](https://github.com/FloRobart/github-ci)), qui écrit la version dans `pubspec.yaml` et génère les notes de chaque [GitHub Release](https://github.com/FloRobart/subrosa-app/releases). Le numéro de build Android (`versionCode`) est le nombre après le `+` dans `pubspec.yaml`, calculé depuis la version : `X × 1 000 000 + Y × 1 000 + Z` (`1000000` pour `1.0.0`, `1002003` pour `1.2.3`). Il nomme la note de version de la fiche F-Droid, `fastlane/metadata/android/*/changelogs/<versionCode>.txt`.
 
 ## [Unreleased]
 

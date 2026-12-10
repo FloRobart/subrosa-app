@@ -29,18 +29,23 @@ void main() {
     expect(await repository.getMetadata(), metadata);
   });
 
-  test('sees a change flagged by the autofill window, which has its own cache', () async {
-    await repository.saveMetadata(const SyncMetadata(remoteVaultId: 'vault-1', lastVersion: 3));
-    expect((await repository.getMetadata()).hasLocalChanges, isFalse);
+  test(
+    'sees a change flagged by the autofill window, which has its own cache',
+    () async {
+      await repository.saveMetadata(
+        const SyncMetadata(remoteVaultId: 'vault-1', lastVersion: 3),
+      );
+      expect((await repository.getMetadata()).hasLocalChanges, isFalse);
 
-    /* The autofill window, another Flutter engine of the same process, saves an account:
+      /* The autofill window, another Flutter engine of the same process, saves an account:
        it writes the flag in the preferences of the device, not in the cache read above */
-    await SharedPreferencesStorePlatform.instance.setValue(
-      'Bool',
-      'flutter.${SharedPreferencesKeys.syncHasLocalChanges}',
-      true,
-    );
+      await SharedPreferencesStorePlatform.instance.setValue(
+        'Bool',
+        'flutter.${SharedPreferencesKeys.syncHasLocalChanges}',
+        true,
+      );
 
-    expect((await repository.getMetadata()).hasLocalChanges, isTrue);
-  });
+      expect((await repository.getMetadata()).hasLocalChanges, isTrue);
+    },
+  );
 }

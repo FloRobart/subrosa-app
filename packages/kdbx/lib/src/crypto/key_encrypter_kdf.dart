@@ -118,7 +118,11 @@ class KeyEncrypterKdf {
         return await encryptArgon2(key, kdfParameters, argon2Type: argon2TypeD);
       case KdfType.Argon2id:
         _logger.fine('Must be using argon2id');
-        return await encryptArgon2(key, kdfParameters, argon2Type: argon2TypeId);
+        return await encryptArgon2(
+          key,
+          kdfParameters,
+          argon2Type: argon2TypeId,
+        );
       case KdfType.Aes:
         _logger.fine('Must be using aes');
         return await encryptAes(key, kdfParameters);

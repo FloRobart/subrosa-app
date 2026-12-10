@@ -12,16 +12,20 @@ class SharedPreferencesKeys {
   static const String vaultFileIsExternal = 'vault_file_is_external';
 
   /* Security */
-  static const String lockAfterBackgroundSeconds = 'lock_after_background_seconds';
-  static const String lockAfterInactivitySeconds = 'lock_after_inactivity_seconds';
+  static const String lockAfterBackgroundSeconds =
+      'lock_after_background_seconds';
+  static const String lockAfterInactivitySeconds =
+      'lock_after_inactivity_seconds';
   static const String clipboardClearSeconds = 'clipboard_clear_seconds';
   static const String biometricUnlockEnabled = 'biometric_unlock_enabled';
   static const String screenProtectionEnabled = 'screen_protection_enabled';
 
   /* Password generator */
   static const String generatedPasswordLength = 'generated_password_length';
-  static const String generatedPasswordUppercase = 'generated_password_uppercase';
-  static const String generatedPasswordLowercase = 'generated_password_lowercase';
+  static const String generatedPasswordUppercase =
+      'generated_password_uppercase';
+  static const String generatedPasswordLowercase =
+      'generated_password_lowercase';
   static const String generatedPasswordDigits = 'generated_password_digits';
   static const String generatedPasswordSymbols = 'generated_password_symbols';
 
@@ -43,4 +47,9 @@ class SharedPreferencesKeys {
   /// The browsers the user chose to trust for the autofill, with the certificates that
   /// signed them on that day (JSON, by package name).
   static const String autofillTrustedBrowsers = 'autofill_trusted_browsers';
+
+  /* Icons of the websites */
+  static const String websiteIconsEnabled = 'website_icons_enabled';
+  static const String websiteIconsProposalAnswered =
+      'website_icons_proposal_answered';
 }

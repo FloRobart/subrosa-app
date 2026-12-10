@@ -8,7 +8,8 @@ import 'package:subrosa_app/utils/password_strength/repetition_patterns.dart';
 import 'package:subrosa_app/utils/password_strength/sequence_patterns.dart';
 import 'package:subrosa_app/utils/password_strength/word_patterns.dart';
 
-export 'package:subrosa_app/utils/password_strength/password_pattern.dart' show PasswordPatternKind;
+export 'package:subrosa_app/utils/password_strength/password_pattern.dart'
+    show PasswordPatternKind;
 
 /// Strength levels shown to the user.
 enum PasswordStrengthLevel { veryWeak, weak, fair, strong, veryStrong }
@@ -114,20 +115,30 @@ FewestGuesses _fewestGuessesOf(String password) {
     ...findCommonWordPatterns(password),
     ...findKeyboardWalkPatterns(password),
     ...findSequencePatterns(password),
-    ...findRepetitionPatterns(password, (repeated) => _fewestGuessesOf(repeated).guesses),
+    ...findRepetitionPatterns(
+      password,
+      (repeated) => _fewestGuessesOf(repeated).guesses,
+    ),
     ...findDatePatterns(password),
   ];
 
-  return FewestGuessesSearch(passwordLength: password.length, patterns: patterns).run();
+  return FewestGuessesSearch(
+    passwordLength: password.length,
+    patterns: patterns,
+  ).run();
 }
 
 PasswordPatternKind? _mainWeaknessOf(List<PasswordPattern> parts) {
-  final recognised = parts.where((part) => part.kind != PasswordPatternKind.unpredictable);
+  final recognised = parts.where(
+    (part) => part.kind != PasswordPatternKind.unpredictable,
+  );
   if (recognised.isEmpty) {
     return null;
   }
 
-  return recognised.reduce((longest, part) => part.length > longest.length ? part : longest).kind;
+  return recognised
+      .reduce((longest, part) => part.length > longest.length ? part : longest)
+      .kind;
 }
 
 PasswordStrengthLevel _levelOf(double guessesLog10) {

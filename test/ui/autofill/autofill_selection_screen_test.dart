@@ -15,13 +15,18 @@ void main() {
   late FakeAutofillBridge bridge;
 
   /// Opens the autofill window on [request], over a vault holding the account of a bank.
-  Future<void> pumpSelection(WidgetTester tester, AutofillRequest request) async {
+  Future<void> pumpSelection(
+    WidgetTester tester,
+    AutofillRequest request,
+  ) async {
     bridge = FakeAutofillBridge()..request = request;
     final container = createTestContainer(
       overrides: [autofillBridgeProvider.overrideWithValue(bridge)],
     );
     await tester.runAsync(() async {
-      await container.read(vaultUseCaseProvider).createVault(
+      await container
+          .read(vaultUseCaseProvider)
+          .createVault(
             masterPassword: 'correct horse battery staple',
             security: fastSecurity,
           );
@@ -47,7 +52,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('proposes no account to an application that none is linked to', (tester) async {
+  testWidgets('proposes no account to an application that none is linked to', (
+    tester,
+  ) async {
     /* An application imitating the one of the bank: no account of the vault is linked to it */
     await pumpSelection(
       tester,
@@ -59,7 +66,10 @@ void main() {
       ),
     );
 
-    expect(find.text('Aucun compte enregistré pour com.bank.imitation'), findsOneWidget);
+    expect(
+      find.text('Aucun compte enregistré pour com.bank.imitation'),
+      findsOneWidget,
+    );
     expect(find.text('Banque'), findsNothing);
 
     /* Every account only shows once the user asked for it and read the warning */
@@ -73,31 +83,34 @@ void main() {
     expect(find.text('Banque'), findsOneWidget);
   });
 
-  testWidgets('asks before sending to an http page a password saved for the https site', (tester) async {
-    await pumpSelection(
-      tester,
-      const AutofillRequest(
-        appId: 'com.android.chrome',
-        appIdTrusted: true,
-        webDomain: 'bank.example.com',
-        webScheme: 'http',
-        webDomainVerified: true,
-        isWebOrigin: true,
-      ),
-    );
+  testWidgets(
+    'asks before sending to an http page a password saved for the https site',
+    (tester) async {
+      await pumpSelection(
+        tester,
+        const AutofillRequest(
+          appId: 'com.android.chrome',
+          appIdTrusted: true,
+          webDomain: 'bank.example.com',
+          webScheme: 'http',
+          webDomainVerified: true,
+          isWebOrigin: true,
+        ),
+      );
 
-    await tester.tap(find.text('Banque'));
-    await tester.pumpAndSettle();
-    expect(find.text('Page non chiffrée'), findsOneWidget);
+      await tester.tap(find.text('Banque'));
+      await tester.pumpAndSettle();
+      expect(find.text('Page non chiffrée'), findsOneWidget);
 
-    await tester.tap(find.text('Annuler'));
-    await tester.pumpAndSettle();
-    expect(bridge.filledLabels, isEmpty);
+      await tester.tap(find.text('Annuler'));
+      await tester.pumpAndSettle();
+      expect(bridge.filledLabels, isEmpty);
 
-    await tester.tap(find.text('Banque'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Remplir quand même'));
-    await tester.pumpAndSettle();
-    expect(bridge.filledLabels, ['Banque']);
-  });
+      await tester.tap(find.text('Banque'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Remplir quand même'));
+      await tester.pumpAndSettle();
+      expect(bridge.filledLabels, ['Banque']);
+    },
+  );
 }

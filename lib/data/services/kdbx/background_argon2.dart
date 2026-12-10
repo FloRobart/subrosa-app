@@ -36,7 +36,9 @@ class BackgroundArgon2 extends Argon2 {
 
     final trusted = const NativeArgon2SelfTest().passes(native);
     if (!trusted) {
-      _logger.warning('Native Argon2 rejected by the self-test, using the Dart implementation');
+      _logger.warning(
+        'Native Argon2 rejected by the self-test, using the Dart implementation',
+      );
     }
 
     return BackgroundArgon2(useNative: trusted);
@@ -46,7 +48,10 @@ class BackgroundArgon2 extends Argon2 {
     try {
       return loadNative();
     } catch (error) {
-      _logger.warning('Native Argon2 unavailable, using the Dart implementation', error);
+      _logger.warning(
+        'Native Argon2 unavailable, using the Dart implementation',
+        error,
+      );
       return null;
     }
   }
@@ -64,7 +69,8 @@ class BackgroundArgon2 extends Argon2 {
   /* DERIVATION */
   /*============*/
   @override
-  Uint8List argon2(Argon2Arguments args) => _createDelegate(useNative).argon2(args);
+  Uint8List argon2(Argon2Arguments args) =>
+      _createDelegate(useNative).argon2(args);
 
   @override
   Future<Uint8List> argon2Async(Argon2Arguments args) {

@@ -15,7 +15,9 @@ class ThemeSection extends ConsumerWidget {
 
   Future<void> _importTheme(BuildContext context, WidgetRef ref) async {
     try {
-      final theme = await ref.read(themeControllerProvider.notifier).importTheme();
+      final theme = await ref
+          .read(themeControllerProvider.notifier)
+          .importTheme();
       if (theme != null && context.mounted) {
         showAppSnackBar(context, 'Thème « ${theme.name} » importé.');
       }
@@ -30,12 +32,19 @@ class ThemeSection extends ConsumerWidget {
     } catch (error) {
       /* An unreadable file, for example: never a silent failure */
       if (context.mounted) {
-        showAppSnackBar(context, 'L\'import du thème a échoué : $error', isError: true);
+        showAppSnackBar(
+          context,
+          'L\'import du thème a échoué : $error',
+          isError: true,
+        );
       }
     }
   }
 
-  List<DropdownMenuItem<String>> _itemsOf(List<ThemeDefinition> themes, String brightness) {
+  List<DropdownMenuItem<String>> _itemsOf(
+    List<ThemeDefinition> themes,
+    String brightness,
+  ) {
     return [
       for (final theme in themes)
         if (theme.brightness == brightness)
@@ -54,8 +63,10 @@ class ThemeSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final selection = ref.watch(themeControllerProvider).value ?? const ThemeSelection();
-    final themes = ref.watch(availableThemesProvider).value ?? const <ThemeDefinition>[];
+    final selection =
+        ref.watch(themeControllerProvider).value ?? const ThemeSelection();
+    final themes =
+        ref.watch(availableThemesProvider).value ?? const <ThemeDefinition>[];
     final controller = ref.read(themeControllerProvider.notifier);
     final lightItems = _itemsOf(themes, 'light');
     final darkItems = _itemsOf(themes, 'dark');
@@ -70,7 +81,10 @@ class ThemeSection extends ConsumerWidget {
             initialValue: selection.mode,
             decoration: const InputDecoration(labelText: 'Apparence'),
             items: const [
-              DropdownMenuItem(value: ThemeMode.system, child: Text('Comme le système')),
+              DropdownMenuItem(
+                value: ThemeMode.system,
+                child: Text('Comme le système'),
+              ),
               DropdownMenuItem(value: ThemeMode.light, child: Text('Clair')),
               DropdownMenuItem(value: ThemeMode.dark, child: Text('Sombre')),
             ],

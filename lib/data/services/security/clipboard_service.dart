@@ -84,7 +84,9 @@ class ClipboardService {
     }
     final delay = Duration(seconds: delaySeconds);
 
-    final scheduledNatively = await platformChannel.scheduleClipboardClear(delay);
+    final scheduledNatively = await platformChannel.scheduleClipboardClear(
+      delay,
+    );
     if (scheduledNatively) {
       return;
     }

@@ -75,7 +75,8 @@ class _SyncProposalCardState extends ConsumerState<SyncProposalCard> {
     return VaultNoticeCard(
       icon: Icons.devices_outlined,
       title: 'Synchroniser vos appareils ?',
-      message: 'Retrouvez vos mots de passe sur tous vos appareils. Le coffre est chiffré '
+      message:
+          'Retrouvez vos mots de passe sur tous vos appareils. Le coffre est chiffré '
           'sur cet appareil avant l\'envoi : le serveur ne peut pas le lire.',
       backgroundColor: colorScheme.secondaryContainer,
       foregroundColor: colorScheme.onSecondaryContainer,

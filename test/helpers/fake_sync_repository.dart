@@ -9,7 +9,12 @@ import 'package:subrosa_app/domain/models/sync/sync_metadata.dart';
 
 /// A vault stored by the fake server.
 class StoredVault {
-  StoredVault({required this.id, required this.name, required this.bytes, required this.version});
+  StoredVault({
+    required this.id,
+    required this.name,
+    required this.bytes,
+    required this.version,
+  });
 
   final String id;
   final String name;
@@ -181,14 +186,23 @@ class FakeSyncRepository implements SyncRepository {
       throw const SyncNameTakenException();
     }
 
-    final vault = StoredVault(id: server.nextId(), name: name, bytes: bytes, version: 1);
+    final vault = StoredVault(
+      id: server.nextId(),
+      name: name,
+      bytes: bytes,
+      version: 1,
+    );
     server.vaults[vault.id] = vault;
 
     return vault.toRemote();
   }
 
   @override
-  Future<RemoteVault> uploadRemoteVault(String id, Uint8List bytes, int expectedVersion) async {
+  Future<RemoteVault> uploadRemoteVault(
+    String id,
+    Uint8List bytes,
+    int expectedVersion,
+  ) async {
     await server.waitForUploadGate();
     final vault = _stored(id);
     if (vault.version != expectedVersion) {

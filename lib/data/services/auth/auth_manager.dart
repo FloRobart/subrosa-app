@@ -33,7 +33,9 @@ class AuthManager extends Notifier<AuthStatus> {
   /// not logged in: the application starts anyway, the vault does not need the storage.
   Future<void> _init() async {
     try {
-      _jwt = await ref.read(secureStorageServiceProvider).read(SecureStorageKeys.jwtToken);
+      _jwt = await ref
+          .read(secureStorageServiceProvider)
+          .read(SecureStorageKeys.jwtToken);
     } on SecureStorageUnavailableException catch (error) {
       _logger.warning('JWT unreadable, starting logged out: $error');
       _jwt = null;
@@ -83,7 +85,9 @@ class AuthManager extends Notifier<AuthStatus> {
   /// dropped even when the storage cannot be reached: it could not be read again anyway.
   Future<void> logout() async {
     try {
-      await ref.read(secureStorageServiceProvider).delete(SecureStorageKeys.jwtToken);
+      await ref
+          .read(secureStorageServiceProvider)
+          .delete(SecureStorageKeys.jwtToken);
     } on SecureStorageUnavailableException catch (error) {
       _logger.warning('JWT not deleted from the secure storage: $error');
     }
@@ -100,7 +104,9 @@ class AuthManager extends Notifier<AuthStatus> {
   /// Throws [SecureStorageUnavailableException] when the token cannot be kept: a login
   /// that would be forgotten at the next launch is refused rather than half done.
   Future<void> setAuthenticated(String jwt) async {
-    await ref.read(secureStorageServiceProvider).write(SecureStorageKeys.jwtToken, jwt);
+    await ref
+        .read(secureStorageServiceProvider)
+        .write(SecureStorageKeys.jwtToken, jwt);
     _jwt = jwt;
     _email = _getEmailFromJwt();
     state = AuthStatus.authenticated;

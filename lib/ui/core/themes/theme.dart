@@ -46,7 +46,9 @@ class AppTheme {
     Brightness brightness,
   ) {
     final brightnessName = brightness == Brightness.dark ? 'dark' : 'light';
-    final candidates = themes.where((theme) => theme.brightness == brightnessName);
+    final candidates = themes.where(
+      (theme) => theme.brightness == brightnessName,
+    );
 
     for (final theme in candidates) {
       if (theme.id == id) {
@@ -61,8 +63,9 @@ class AppTheme {
   }
 
   static ThemeData fromDefinition(ThemeDefinition definition) {
-    final brightness =
-        definition.brightness == 'dark' ? Brightness.dark : Brightness.light;
+    final brightness = definition.brightness == 'dark'
+        ? Brightness.dark
+        : Brightness.light;
     final colorScheme = _buildColorScheme(definition, brightness);
     final borderRadius = BorderRadius.circular(definition.shape.borderRadius);
 
@@ -134,7 +137,9 @@ class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: borderRadius),
       ),
 
-      snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+      snackBarTheme: const SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+      ),
     );
   }
 

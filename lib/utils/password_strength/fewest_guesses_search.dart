@@ -26,11 +26,13 @@ typedef FewestGuesses = ({double guesses, List<PasswordPattern> parts});
 /// costs the product of their guesses, times the orders of `l` parts (`l!`), plus the
 /// cost of the passwords made of fewer parts.
 class FewestGuessesSearch {
-  FewestGuessesSearch({required this.passwordLength, required List<PasswordPattern> patterns})
-      : _patternsByEnd = List.generate(passwordLength, (_) => []),
-        _lastPartByCount = List.generate(passwordLength, (_) => {}),
-        _productByCount = List.generate(passwordLength, (_) => {}),
-        _guessesByCount = List.generate(passwordLength, (_) => {}) {
+  FewestGuessesSearch({
+    required this.passwordLength,
+    required List<PasswordPattern> patterns,
+  }) : _patternsByEnd = List.generate(passwordLength, (_) => []),
+       _lastPartByCount = List.generate(passwordLength, (_) => {}),
+       _productByCount = List.generate(passwordLength, (_) => {}),
+       _guessesByCount = List.generate(passwordLength, (_) => {}) {
     for (final pattern in patterns) {
       _patternsByEnd[pattern.end].add(pattern);
     }
@@ -98,7 +100,8 @@ class FewestGuessesSearch {
     }
 
     final guesses =
-        _factorial(partCount) * product + pow(_guessesPerAdditionalPart, partCount - 1);
+        _factorial(partCount) * product +
+        pow(_guessesPerAdditionalPart, partCount - 1);
     final isBeaten = _guessesByCount[part.end].entries.any((known) {
       return known.key <= partCount && known.value <= guesses;
     });
@@ -116,7 +119,9 @@ class FewestGuessesSearch {
       return max(part.guesses, 1);
     }
 
-    final minGuesses = part.length == 1 ? _minGuessesOfSingleCharacter : _minGuessesOfPart;
+    final minGuesses = part.length == 1
+        ? _minGuessesOfSingleCharacter
+        : _minGuessesOfPart;
     return max(part.guesses, minGuesses);
   }
 
@@ -125,14 +130,20 @@ class FewestGuessesSearch {
       kind: PasswordPatternKind.unpredictable,
       start: start,
       end: end,
-      guesses: pow(_guessesPerUnpredictableCharacter, end - start + 1).toDouble(),
+      guesses: pow(
+        _guessesPerUnpredictableCharacter,
+        end - start + 1,
+      ).toDouble(),
     );
   }
 
   /// The cover of the whole password that costs the least, read back from its last part.
   FewestGuesses _cheapestCover() {
     final lastIndex = passwordLength - 1;
-    final cheapest = _guessesByCount[lastIndex].entries.reduce((best, candidate) {
+    final cheapest = _guessesByCount[lastIndex].entries.reduce((
+      best,
+      candidate,
+    ) {
       return candidate.value < best.value ? candidate : best;
     });
 

@@ -18,28 +18,51 @@ class SettingsRepositoryLocal {
 
     return AppSettings(
       lockAfterBackgroundSeconds:
-          sharedPreferences.getInt(SharedPreferencesKeys.lockAfterBackgroundSeconds) ??
-              defaults.lockAfterBackgroundSeconds,
+          sharedPreferences.getInt(
+            SharedPreferencesKeys.lockAfterBackgroundSeconds,
+          ) ??
+          defaults.lockAfterBackgroundSeconds,
       lockAfterInactivitySeconds:
-          sharedPreferences.getInt(SharedPreferencesKeys.lockAfterInactivitySeconds) ??
-              defaults.lockAfterInactivitySeconds,
+          sharedPreferences.getInt(
+            SharedPreferencesKeys.lockAfterInactivitySeconds,
+          ) ??
+          defaults.lockAfterInactivitySeconds,
       clipboardClearSeconds:
-          sharedPreferences.getInt(SharedPreferencesKeys.clipboardClearSeconds) ??
-              defaults.clipboardClearSeconds,
+          sharedPreferences.getInt(
+            SharedPreferencesKeys.clipboardClearSeconds,
+          ) ??
+          defaults.clipboardClearSeconds,
       biometricUnlockEnabled:
-          sharedPreferences.getBool(SharedPreferencesKeys.biometricUnlockEnabled) ??
-              defaults.biometricUnlockEnabled,
+          sharedPreferences.getBool(
+            SharedPreferencesKeys.biometricUnlockEnabled,
+          ) ??
+          defaults.biometricUnlockEnabled,
       screenProtectionEnabled:
-          sharedPreferences.getBool(SharedPreferencesKeys.screenProtectionEnabled) ??
-              defaults.screenProtectionEnabled,
-      syncEnabled: sharedPreferences.getBool(SharedPreferencesKeys.syncEnabled) ??
+          sharedPreferences.getBool(
+            SharedPreferencesKeys.screenProtectionEnabled,
+          ) ??
+          defaults.screenProtectionEnabled,
+      syncEnabled:
+          sharedPreferences.getBool(SharedPreferencesKeys.syncEnabled) ??
           defaults.syncEnabled,
       syncProposalAnswered:
-          sharedPreferences.getBool(SharedPreferencesKeys.syncProposalAnswered) ??
-              defaults.syncProposalAnswered,
+          sharedPreferences.getBool(
+            SharedPreferencesKeys.syncProposalAnswered,
+          ) ??
+          defaults.syncProposalAnswered,
       syncPausedByLogout:
           sharedPreferences.getBool(SharedPreferencesKeys.syncPausedByLogout) ??
-              defaults.syncPausedByLogout,
+          defaults.syncPausedByLogout,
+      websiteIconsEnabled:
+          sharedPreferences.getBool(
+            SharedPreferencesKeys.websiteIconsEnabled,
+          ) ??
+          defaults.websiteIconsEnabled,
+      websiteIconsProposalAnswered:
+          sharedPreferences.getBool(
+            SharedPreferencesKeys.websiteIconsProposalAnswered,
+          ) ??
+          defaults.websiteIconsProposalAnswered,
     );
   }
 
@@ -77,6 +100,14 @@ class SettingsRepositoryLocal {
       SharedPreferencesKeys.syncPausedByLogout,
       settings.syncPausedByLogout,
     );
+    await sharedPreferences.setBool(
+      SharedPreferencesKeys.websiteIconsEnabled,
+      settings.websiteIconsEnabled,
+    );
+    await sharedPreferences.setBool(
+      SharedPreferencesKeys.websiteIconsProposalAnswered,
+      settings.websiteIconsProposalAnswered,
+    );
   }
 
   /*====================*/
@@ -87,20 +118,31 @@ class SettingsRepositoryLocal {
     const defaults = PasswordGeneratorOptions();
 
     return PasswordGeneratorOptions(
-      length: sharedPreferences.getInt(SharedPreferencesKeys.generatedPasswordLength) ??
+      length:
+          sharedPreferences.getInt(
+            SharedPreferencesKeys.generatedPasswordLength,
+          ) ??
           defaults.length,
       useUppercase:
-          sharedPreferences.getBool(SharedPreferencesKeys.generatedPasswordUppercase) ??
-              defaults.useUppercase,
+          sharedPreferences.getBool(
+            SharedPreferencesKeys.generatedPasswordUppercase,
+          ) ??
+          defaults.useUppercase,
       useLowercase:
-          sharedPreferences.getBool(SharedPreferencesKeys.generatedPasswordLowercase) ??
-              defaults.useLowercase,
+          sharedPreferences.getBool(
+            SharedPreferencesKeys.generatedPasswordLowercase,
+          ) ??
+          defaults.useLowercase,
       useDigits:
-          sharedPreferences.getBool(SharedPreferencesKeys.generatedPasswordDigits) ??
-              defaults.useDigits,
+          sharedPreferences.getBool(
+            SharedPreferencesKeys.generatedPasswordDigits,
+          ) ??
+          defaults.useDigits,
       useSymbols:
-          sharedPreferences.getBool(SharedPreferencesKeys.generatedPasswordSymbols) ??
-              defaults.useSymbols,
+          sharedPreferences.getBool(
+            SharedPreferencesKeys.generatedPasswordSymbols,
+          ) ??
+          defaults.useSymbols,
     );
   }
 
@@ -141,9 +183,11 @@ class SettingsRepositoryLocal {
       mode: _themeModeFromString(
         sharedPreferences.getString(SharedPreferencesKeys.themeMode),
       ),
-      lightThemeId: sharedPreferences.getString(SharedPreferencesKeys.lightThemeId) ??
+      lightThemeId:
+          sharedPreferences.getString(SharedPreferencesKeys.lightThemeId) ??
           defaults.lightThemeId,
-      darkThemeId: sharedPreferences.getString(SharedPreferencesKeys.darkThemeId) ??
+      darkThemeId:
+          sharedPreferences.getString(SharedPreferencesKeys.darkThemeId) ??
           defaults.darkThemeId,
     );
   }

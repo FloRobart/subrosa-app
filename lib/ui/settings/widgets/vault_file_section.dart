@@ -16,19 +16,28 @@ class VaultFileSection extends ConsumerWidget {
 
   /// A copy of the file leaves the private storage: the master password is asked first.
   Future<void> _export(BuildContext context, WidgetRef ref) async {
-    final masterPassword = await askMasterPassword(context, confirmLabel: 'Exporter');
+    final masterPassword = await askMasterPassword(
+      context,
+      confirmLabel: 'Exporter',
+    );
     if (masterPassword == null || !context.mounted) {
       return;
     }
 
     try {
-      final exported = await ref.read(settingsViewModelProvider).exportVault(masterPassword);
+      final exported = await ref
+          .read(settingsViewModelProvider)
+          .exportVault(masterPassword);
       if (exported && context.mounted) {
         showAppSnackBar(context, 'Copie du fichier enregistrée.');
       }
     } on InvalidMasterPasswordException {
       if (context.mounted) {
-        showAppSnackBar(context, 'Le mot de passe principal est incorrect.', isError: true);
+        showAppSnackBar(
+          context,
+          'Le mot de passe principal est incorrect.',
+          isError: true,
+        );
       }
     } on FileDialogException {
       if (context.mounted) {
@@ -66,7 +75,8 @@ class VaultFileSection extends ConsumerWidget {
     await _withMasterPassword(
       context,
       confirmLabel: 'Continuer',
-      action: (masterPassword) => viewModel.changeFile(masterPassword: masterPassword),
+      action: (masterPassword) =>
+          viewModel.changeFile(masterPassword: masterPassword),
     );
   }
 
@@ -77,7 +87,10 @@ class VaultFileSection extends ConsumerWidget {
     required String confirmLabel,
     required Future<void> Function(String masterPassword) action,
   }) async {
-    final masterPassword = await askMasterPassword(context, confirmLabel: confirmLabel);
+    final masterPassword = await askMasterPassword(
+      context,
+      confirmLabel: confirmLabel,
+    );
     if (masterPassword == null) {
       return;
     }
@@ -86,7 +99,11 @@ class VaultFileSection extends ConsumerWidget {
       await action(masterPassword);
     } on InvalidMasterPasswordException {
       if (context.mounted) {
-        showAppSnackBar(context, 'Le mot de passe principal est incorrect.', isError: true);
+        showAppSnackBar(
+          context,
+          'Le mot de passe principal est incorrect.',
+          isError: true,
+        );
       }
     }
   }
@@ -95,7 +112,8 @@ class VaultFileSection extends ConsumerWidget {
     final confirmed = await showConfirmationDialog(
       context,
       title: 'Supprimer le coffre de cet appareil',
-      message: 'Le fichier et tous les comptes qu\'il contient seront supprimés de '
+      message:
+          'Le fichier et tous les comptes qu\'il contient seront supprimés de '
           'cet appareil. Cette action est irréversible. Exportez une copie avant si besoin.',
       confirmLabel: 'Supprimer',
       isDestructive: true,
@@ -128,7 +146,10 @@ class VaultFileSection extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SectionTitle(icon: Icons.folder_outlined, title: 'Fichier KeePass'),
+          const SectionTitle(
+            icon: Icons.folder_outlined,
+            title: 'Fichier KeePass',
+          ),
 
           Text(file?.name ?? '', style: theme.textTheme.titleSmall),
           Text(
@@ -158,7 +179,9 @@ class VaultFileSection extends ConsumerWidget {
             const SizedBox(height: 8),
             TextButton.icon(
               onPressed: () => _deleteVault(context, ref),
-              style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
+              style: TextButton.styleFrom(
+                foregroundColor: theme.colorScheme.error,
+              ),
               icon: const Icon(Icons.delete_forever_outlined),
               label: const Text('Supprimer le coffre de cet appareil'),
             ),

@@ -25,15 +25,24 @@ class CustomFieldsEditor extends StatelessWidget {
                       child: TextFormField(
                         controller: field.nameController,
                         textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(labelText: 'Nom du champ'),
+                        decoration: const InputDecoration(
+                          labelText: 'Nom du champ',
+                        ),
                       ),
                     ),
                     IconButton(
-                      tooltip: field.isProtected ? 'Champ masqué' : 'Champ visible',
-                      onPressed: () => viewModel.toggleCustomFieldProtection(field),
+                      tooltip: field.isProtected
+                          ? 'Champ masqué'
+                          : 'Champ visible',
+                      onPressed: () =>
+                          viewModel.toggleCustomFieldProtection(field),
                       icon: Icon(
-                        field.isProtected ? Icons.lock_outline : Icons.lock_open_outlined,
-                        color: field.isProtected ? theme.colorScheme.primary : null,
+                        field.isProtected
+                            ? Icons.lock_outline
+                            : Icons.lock_open_outlined,
+                        color: field.isProtected
+                            ? theme.colorScheme.primary
+                            : null,
                       ),
                     ),
                     IconButton(

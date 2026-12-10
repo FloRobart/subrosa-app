@@ -38,7 +38,9 @@ class NativeArgon2SelfTest {
   /// True when [candidate] derives the expected hash for every checked variant.
   /// A wrong hash or an exception is logged as a warning and makes the check fail.
   bool passes(Argon2 candidate) {
-    return _checkedTypes.every((type) => _derivesTheReferenceHash(candidate, type));
+    return _checkedTypes.every(
+      (type) => _derivesTheReferenceHash(candidate, type),
+    );
   }
 
   bool _derivesTheReferenceHash(Argon2 candidate, int type) {
@@ -51,10 +53,16 @@ class NativeArgon2SelfTest {
         return true;
       }
 
-      _logger.warning('Argon2 self-test failed: wrong hash for Argon2 type $type');
+      _logger.warning(
+        'Argon2 self-test failed: wrong hash for Argon2 type $type',
+      );
       return false;
     } catch (error, stackTrace) {
-      _logger.warning('Argon2 self-test failed for Argon2 type $type', error, stackTrace);
+      _logger.warning(
+        'Argon2 self-test failed for Argon2 type $type',
+        error,
+        stackTrace,
+      );
       return false;
     }
   }

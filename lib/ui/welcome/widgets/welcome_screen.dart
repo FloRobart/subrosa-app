@@ -31,7 +31,11 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
       }
     } catch (error) {
       if (mounted) {
-        showAppSnackBar(context, 'Impossible d\'ouvrir ce fichier.', isError: true);
+        showAppSnackBar(
+          context,
+          'Impossible d\'ouvrir ce fichier.',
+          isError: true,
+        );
       }
     } finally {
       if (mounted) {
@@ -59,7 +63,9 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
 
           /* Recommended choice: a new vault in the private storage */
           ElevatedButton.icon(
-            onPressed: _isImporting ? null : () => context.push(AppRoutes.createVault),
+            onPressed: _isImporting
+                ? null
+                : () => context.push(AppRoutes.createVault),
             icon: const Icon(Icons.add_circle_outline),
             label: const Text('Créer mon coffre'),
           ),
@@ -75,7 +81,9 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
           const SizedBox(height: 12),
 
           TextButton.icon(
-            onPressed: _isImporting ? null : () => context.push(AppRoutes.account),
+            onPressed: _isImporting
+                ? null
+                : () => context.push(AppRoutes.account),
             icon: const Icon(Icons.cloud_download_outlined),
             label: const Text('Récupérer mon coffre depuis mon compte'),
           ),

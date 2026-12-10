@@ -1,17 +1,46 @@
 # Publication sur F-Droid
 
-F-Droid est un catalogue de logiciels libres qui **compile lui-même** chaque application à partir de ses sources, sur ses serveurs, puis la signe avec sa propre clé. Rien n'est envoyé à F-Droid : on lui indique où est le code, à quel commit, et comment le compiler, dans un fichier de métadonnées du dépôt [fdroiddata](https://gitlab.com/fdroid/fdroiddata). Ce fichier est prêt dans [`fdroid/fr.subrosa.app.yml`](../../fdroid/fr.subrosa.app.yml).
+SubRosa est publiée sur F-Droid comme Econoris, avec la CI commune [FloRobart/github-ci](https://github.com/FloRobart/github-ci/blob/main/flutter/README.md#f-droid) : **F-Droid publie l'APK de la GitHub Release, signé avec la clé de release de SubRosa**. La CI n'envoie rien à F-Droid : le robot de F-Droid repère chaque nouveau tag `vX.Y.Z`, reconstruit l'application depuis le code source avec la recette [`fdroid/fr.subrosa.app.yml`](../../fdroid/fr.subrosa.app.yml), compare son build à l'APK de la release, signature mise à part, puis publie cet APK s'ils sont identiques. Sinon, cette version n'est pas publiée sur F-Droid, et rien d'autre ne change.
 
-# Ce que F-Droid attend du dépôt de l'application
+# Ce que le dépôt doit garantir
 
-- **Un dépôt git public** avec un tag par version publiée : `v0.1.0` pour `0.1.0+1`. Le fichier yml pointe sur ce tag (`commit: v0.1.0`) et le robot de F-Droid détecte les suivants grâce à `UpdateCheckMode: Tags ^v[0-9]+\.[0-9]+\.[0-9]+$`.
-- **Une compilation reproductible depuis les sources**, sans rien qui manque dans le dépôt :
-  - `.env.release` est commité (exception dans `.gitignore`) et copié vers `.env` par l'étape `prebuild`, parce que `pubspec.yaml` embarque `.env` comme asset et que le build échouerait sans lui. Il ne contient que les URL publiques de production : ce ne sont pas des secrets, l'application les contient de toute façon.
-  - Les paquets vendorisés `packages/kdbx` et `packages/argon2_ffi` sont dans le dépôt ; le second compile son code C avec le NDK indiqué dans le yml (`ndk: 28.2.13676358`, la version que demande Flutter 3.44.0).
-  - Flutter est fourni par F-Droid (`srclibs: flutter@3.44.0`) : la version doit être exactement celle de `pubspec.yaml` (`environment: flutter: 3.44.0`). Changer de version de Flutter = changer les deux.
+- **Une release signée** : les secrets `ANDROID_*` du dépôt ([`SIGNATURE_ANDROID.md`](SIGNATURE_ANDROID.md)). F-Droid vérifie que l'APK est signé par la clé déclarée dans `AllowedAPKSigningKeys`.
+- **Une release reproductible** : la CI construit l'APK dans l'image du serveur de build de F-Droid (`registry.gitlab.com/fdroid/fdroidserver:buildserver-trixie`), dans son dossier de build (`/home/vagrant/build/fr.subrosa.app`, d'après l'`applicationId` de `android/app/build.gradle.kts`), avec la version de Flutter de `pubspec.yaml`. Un build Flutter dépend de son dossier et de la version de Java : construit ailleurs, l'APK ne serait jamais identique à celui de F-Droid.
+- **Un build sans aucune option** : F-Droid lance `flutter build apk --release`, sans `--dart-define`. Les adresses des serveurs de production sont donc les valeurs par défaut de `lib/config/app_config.dart` (`https://api.floraccess.florobart.fr` et `https://api.subrosa.florobart.fr`), et aucun fichier `.env` n'est embarqué.
+- **La version de Flutter fixée** dans `pubspec.yaml` (`environment: flutter: 3.44.0`) et le `pubspec.lock` commité : la recette installe cette version et lance `flutter pub get --enforce-lockfile`.
+- **Le NDK de cette version de Flutter** dans la recette (`ndk: 28.2.13676358` pour Flutter 3.44.0) : le plugin Argon2 natif (`packages/argon2_ffi`) compile du C. Changer de version de Flutter peut demander de changer aussi cette ligne.
 - **Aucun binaire précompilé et aucune dépendance non libre.** Le scanner de F-Droid refuse les `.jar`, `.aar`, `.so`, `.dll`... présents dans les sources (sauf le `gradle-wrapper.jar` connu) et les dépendances propriétaires. Les bibliothèques précompilées de `packages/kdbx/` (utilisées par ses tests seulement) sont supprimées par `scandelete` avant le scan. L'état des licences est dans [`fdroid/README.md`](../../fdroid/README.md).
-- **Une signature absente** : `android/key.properties` n'existe pas chez F-Droid, le build release est donc laissé non signé (voir `android/app/build.gradle.kts`) et F-Droid le signe. Les builds de F-Droid et de Google Play ne sont pas interchangeables sur un même appareil.
-- **Les textes de la fiche** dans `fastlane/metadata/android/<langue>/` : F-Droid les lit depuis le dépôt au tag de la version (titre, descriptions, icône, bannière, captures, notes de version `changelogs/<versionCode>.txt`).
+- **Pas de bloc de dépendances chiffré** : `dependenciesInfo { includeInApk = false }` dans `android/app/build.gradle.kts`.
+- **La fiche de l'application** dans `fastlane/metadata/android/<langue>/` : `title.txt`, `short_description.txt` (80 caractères au plus, sans point final), `full_description.txt`, `images/icon.png`, `images/phoneScreenshots/1.png`, `2.png`…, et la note de chaque version dans `changelogs/<versionCode>.txt`.
+
+# Activer F-Droid dans la CI
+
+Dans le dépôt GitHub (Settings → Secrets and variables → Actions), créer le secret **`F_DROID_ENABLE`** avec la valeur `true`, en plus des quatre secrets `ANDROID_*` de la signature :
+
+- la clé de signature devient obligatoire : sans elle, le run s'arrête avant de publier quoi que ce soit ;
+- après le build, la CI reconstruit l'application comme F-Droid (copie neuve, sans la clé), puis compare les deux APK avec `apksigcopier`, l'outil de F-Droid. S'ils diffèrent, le run s'arrête : aucune GitHub Release que F-Droid refuserait.
+
+Le résumé du run affiche aussi l'empreinte SHA-256 du certificat de la clé de release : c'est la valeur de `AllowedAPKSigningKeys`.
+
+# Inscrire l'application (une seule fois)
+
+Après la première version finale signée (`v1.0.0`, `versionCode` `1000000`) :
+
+1. Compléter [`fdroid/fr.subrosa.app.yml`](../../fdroid/fr.subrosa.app.yml) :
+   - `commit` : le hash complet du commit du tag `v1.0.0` ;
+
+     ```bash
+     git rev-parse 'v1.0.0^{commit}'
+     ```
+
+   - `AllowedAPKSigningKeys` : l'empreinte SHA-256 affichée dans le résumé du run qui a publié `v1.0.0` (minuscules, sans `:`).
+2. Créer un compte sur [gitlab.com](https://gitlab.com).
+3. Forker [fdroid/fdroiddata](https://gitlab.com/fdroid/fdroiddata), et y créer une branche nommée `fr.subrosa.app`.
+4. Y écrire `metadata/fr.subrosa.app.yml`, avec le contenu de `fdroid/fr.subrosa.app.yml` (`fdroid rewritemeta fr.subrosa.app` en retire les commentaires).
+5. Pousser la branche : la CI du fork vérifie le fichier et construit l'application. Corriger jusqu'à ce qu'elle passe.
+6. Ouvrir une merge request vers `fdroid/fdroiddata`, intitulée `New App: fr.subrosa.app`, en cochant la liste de contrôle du modèle (application libre, dépendances libres, pas de binaire, pas de pistage), et répondre aux questions des relecteurs. Le tag `v1.0.0` ne doit pas être déplacé : publier une nouvelle version s'il faut corriger les sources.
+
+Une fois la merge request acceptée, la première version arrive sur F-Droid en quelques jours.
 
 # Tester la recette avant de la soumettre
 
@@ -41,35 +70,17 @@ fdroid lint fr.subrosa.app
 fdroid build -v -l fr.subrosa.app
 ```
 
-`fdroid build` clone le dépôt au tag, applique `prebuild`, lance le scanner, puis compile avec le Flutter de `srclibs`. Le résultat attendu est `unsigned/fr.subrosa.app_1.apk`.
-
-# Soumettre
-
-1. Créer et pousser le tag de la version :
-
-    ```bash
-    git tag v0.1.0
-    ```
-
-    ```bash
-    git push origin v0.1.0
-    ```
-
-2. Créer un fork de [fdroiddata](https://gitlab.com/fdroid/fdroiddata) sur GitLab, y ajouter `metadata/fr.subrosa.app.yml` (le contenu de `fdroid/fr.subrosa.app.yml`, sans les commentaires : `fdroid rewritemeta fr.subrosa.app` les retire) dans une branche `fr.subrosa.app`.
-3. Ouvrir une **merge request** vers fdroiddata, titre « New app: SubRosa (fr.subrosa.app) », en cochant la liste de contrôle du modèle (application libre, dépendances libres, pas de binaire, pas de pistage). La CI de fdroiddata lance `fdroid lint` et un build de vérification.
-4. Répondre aux relecteurs : ils demandent souvent une précision de licence, le retrait d'un fichier, ou une modification de la recette. Le dépôt de l'application peut changer entre-temps, mais le tag `v0.1.0` ne doit pas être déplacé : publier un `v0.1.1` s'il faut corriger les sources.
-5. Une fois fusionnée, l'application apparaît dans le catalogue au cycle de build suivant (quelques jours à quelques semaines).
+`fdroid build` clone le dépôt au commit de la recette, applique `prebuild`, lance le scanner, puis compile avec la version de Flutter de `pubspec.yaml`.
 
 # Versions suivantes
 
-1. `pubspec.yaml` : `version: 0.2.0+2` (le `+n` augmente toujours).
-2. `CHANGELOG.md` + `fastlane/metadata/android/*/changelogs/2.txt`.
-3. Tag `v0.2.0` poussé.
-4. Le robot de F-Droid (`AutoUpdateMode: Version`) ouvre lui-même la merge request avec le nouveau bloc `Builds` ; vérifier qu'elle passe. Si Flutter a changé de version, modifier `srclibs` dans la recette (et le `ndk` si Flutter en demande un autre).
+Rien à faire dans fdroiddata : la CI écrit la version dans `pubspec.yaml` (`version: 1.1.0+1001000`), crée le tag et la GitHub Release, puis le robot de F-Droid (`AutoUpdateMode: Version`, `UpdateCheckMode: Tags`) lit la version et le `versionCode` dans le `pubspec.yaml` du nouveau tag et ajoute lui-même le bloc `Builds`. Les release candidates (`v1.1.0-rc.1`) ne vont jamais sur F-Droid.
+
+À faire pour chaque version : la note de version de la fiche, `fastlane/metadata/android/fr-FR/changelogs/<versionCode>.txt` et `en-US/changelogs/<versionCode>.txt`. Le `versionCode` vaut `X × 1 000 000 + Y × 1 000 + Z` : `1001000.txt` pour `1.1.0`, `1002003.txt` pour `1.2.3`.
 
 # Pièges connus
 
-- Un fichier déclaré dans `pubspec.yaml` (`assets:`) et absent du dépôt casse le build : c'est le rôle de `.env.release`.
+- `flutter pub get --enforce-lockfile` échoue si le `pubspec.lock` ne correspond pas au `pubspec.yaml` ou a été généré avec une autre version de Flutter : lancer `flutter pub get` avec la version de Flutter du `pubspec.yaml`, puis commiter le `pubspec.lock`.
 - `flutter pub get` doit réussir hors de toute configuration locale : pas de dépendance `path:` hors du dépôt, pas de dépôt pub privé.
-- Les builds de F-Droid sont faits sur Debian stable, sans accès réseau pendant la compilation après `pub get` : aucun script ne doit télécharger quoi que ce soit (le plugin Argon2 compile à partir des sources incluses).
-- Une CI GitHub qui crée les tags à la place de l'auteur convient, tant que le tag correspond au commit où `pubspec.yaml` porte la version.
+- Aucun script de build ne doit télécharger de binaire précompilé : le plugin Argon2 compile à partir des sources incluses, et Gradle ne récupère que les dépendances libres d'Android depuis les dépôts Maven déclarés.
+- Retirer l'application de F-Droid se fait par une merge request dans fdroiddata : `F_DROID_ENABLE` à `false` ne fait qu'arrêter la vérification de la CI.

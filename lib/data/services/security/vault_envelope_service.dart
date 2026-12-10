@@ -31,7 +31,7 @@ class VaultEnvelopeFormatException implements Exception {
 /// sealed by a newer SubRosa, or by a build older than the first release.
 class VaultEnvelopeVersionException extends VaultEnvelopeFormatException {
   const VaultEnvelopeVersionException(this.version)
-      : super('unsupported envelope version $version');
+    : super('unsupported envelope version $version');
 
   final int version;
 }
@@ -54,11 +54,12 @@ class VaultEnvelopeKdfParameters {
     required this.parallelism,
   });
 
-  static const VaultEnvelopeKdfParameters production = VaultEnvelopeKdfParameters(
-    memoryMebibytes: Constantes.envelopeKdfMemoryMebibytes,
-    iterations: Constantes.envelopeKdfIterations,
-    parallelism: Constantes.envelopeKdfParallelism,
-  );
+  static const VaultEnvelopeKdfParameters production =
+      VaultEnvelopeKdfParameters(
+        memoryMebibytes: Constantes.envelopeKdfMemoryMebibytes,
+        iterations: Constantes.envelopeKdfIterations,
+        parallelism: Constantes.envelopeKdfParallelism,
+      );
 
   final int memoryMebibytes;
   final int iterations;
@@ -168,19 +169,28 @@ class VaultEnvelopeService {
   static const int _argon2TypeId = 2;
 
   /// `SRVE`: SubRosa Vault Envelope.
-  static final Uint8List magicBytes = Uint8List.fromList(const [0x53, 0x52, 0x56, 0x45]);
+  static final Uint8List magicBytes = Uint8List.fromList(const [
+    0x53,
+    0x52,
+    0x56,
+    0x45,
+  ]);
 
-  static const int headerLength = _magicLength +
+  static const int headerLength =
+      _magicLength +
       _versionLength +
       Constantes.envelopeSaltLength +
       Constantes.envelopeNonceLength;
 
   /// Smallest possible envelope: an empty padded block is still a full block.
   static const int minimumLength =
-      headerLength + Constantes.envelopePaddingBlockBytes + Constantes.envelopeTagLength;
+      headerLength +
+      Constantes.envelopePaddingBlockBytes +
+      Constantes.envelopeTagLength;
 
-  static final Uint8List _hkdfInfo =
-      Uint8List.fromList(utf8.encode('subrosa-vault-envelope-v2-aes-256-gcm'));
+  static final Uint8List _hkdfInfo = Uint8List.fromList(
+    utf8.encode('subrosa-vault-envelope-v2-aes-256-gcm'),
+  );
 
   /*================*/
   /* KEY DERIVATION */
@@ -188,7 +198,10 @@ class VaultEnvelopeService {
   /// Derives the key of the envelope from [credentials]. A random salt is drawn when
   /// [salt] is null (new remote vault); the salt read in a downloaded envelope is given
   /// otherwise. Takes a few hundred milliseconds on purpose (Argon2id).
-  Future<VaultEnvelopeKey> deriveKey(Credentials credentials, {Uint8List? salt}) async {
+  Future<VaultEnvelopeKey> deriveKey(
+    Credentials credentials, {
+    Uint8List? salt,
+  }) async {
     final credentialsHash = Uint8List.fromList(credentials.getHash());
     final keySalt = salt == null
         ? _randomBytes(Constantes.envelopeSaltLength)
@@ -209,14 +222,24 @@ class VaultEnvelopeService {
     final key = _hkdfExpand(derived);
     derived.fillRange(0, derived.length, 0);
 
-    return VaultEnvelopeKey(salt: keySalt, key: key, credentialsHash: credentialsHash);
+    return VaultEnvelopeKey(
+      salt: keySalt,
+      key: key,
+      credentialsHash: credentialsHash,
+    );
   }
 
   /// HKDF-SHA256 (RFC 5869) with an empty salt and a fixed info, for one 32-byte key.
   static Uint8List _hkdfExpand(Uint8List inputKeyMaterial) {
     final emptySalt = Uint8List(32);
-    final pseudoRandomKey = Hmac(sha256, emptySalt).convert(inputKeyMaterial).bytes;
-    final firstBlock = Hmac(sha256, pseudoRandomKey).convert([..._hkdfInfo, 0x01]).bytes;
+    final pseudoRandomKey = Hmac(
+      sha256,
+      emptySalt,
+    ).convert(inputKeyMaterial).bytes;
+    final firstBlock = Hmac(
+      sha256,
+      pseudoRandomKey,
+    ).convert([..._hkdfInfo, 0x01]).bytes;
 
     return Uint8List.fromList(firstBlock);
   }
@@ -227,12 +250,23 @@ class VaultEnvelopeService {
   /// Encrypts [vaultBytes] into a new envelope with [key], as the version [vaultVersion]
   /// of the remote vault. A fresh nonce is drawn every time: two envelopes of the same
   /// file never look alike.
-  Uint8List seal(Uint8List vaultBytes, VaultEnvelopeKey key, {required int vaultVersion}) {
+  Uint8List seal(
+    Uint8List vaultBytes,
+    VaultEnvelopeKey key, {
+    required int vaultVersion,
+  }) {
     if (vaultVersion < 1 || vaultVersion > _maxVaultVersion) {
-      throw ArgumentError.value(vaultVersion, 'vaultVersion', 'not a version of a remote vault');
+      throw ArgumentError.value(
+        vaultVersion,
+        'vaultVersion',
+        'not a version of a remote vault',
+      );
     }
 
-    final header = _buildHeader(key.salt, _randomBytes(Constantes.envelopeNonceLength));
+    final header = _buildHeader(
+      key.salt,
+      _randomBytes(Constantes.envelopeNonceLength),
+    );
     final plaintext = _pad(vaultBytes, vaultVersion);
 
     final cipher = GCMBlockCipher(AESEngine())
@@ -315,10 +349,18 @@ class VaultEnvelopeService {
   }
 
   static Uint8List _buildHeader(Uint8List salt, Uint8List nonce) {
-    return Uint8List.fromList([...magicBytes, Constantes.envelopeVersion, ...salt, ...nonce]);
+    return Uint8List.fromList([
+      ...magicBytes,
+      Constantes.envelopeVersion,
+      ...salt,
+      ...nonce,
+    ]);
   }
 
-  static AEADParameters<KeyParameter> _parametersOf(VaultEnvelopeKey key, Uint8List header) {
+  static AEADParameters<KeyParameter> _parametersOf(
+    VaultEnvelopeKey key,
+    Uint8List header,
+  ) {
     final nonceOffset = headerLength - Constantes.envelopeNonceLength;
     final nonce = Uint8List.fromList(header.sublist(nonceOffset, headerLength));
 
@@ -358,7 +400,9 @@ class VaultEnvelopeService {
     }
 
     return (
-      vaultBytes: Uint8List.fromList(plaintext.sublist(_contentOffset, _contentOffset + length)),
+      vaultBytes: Uint8List.fromList(
+        plaintext.sublist(_contentOffset, _contentOffset + length),
+      ),
       vaultVersion: numbers.getUint32(0),
     );
   }
@@ -366,6 +410,8 @@ class VaultEnvelopeService {
   static Uint8List _randomBytes(int length) {
     final random = Random.secure();
 
-    return Uint8List.fromList(List.generate(length, (_) => random.nextInt(256)));
+    return Uint8List.fromList(
+      List.generate(length, (_) => random.nextInt(256)),
+    );
   }
 }

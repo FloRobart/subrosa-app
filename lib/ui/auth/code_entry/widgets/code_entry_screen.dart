@@ -38,7 +38,9 @@ class _CodeEntryScreenState extends ConsumerState<CodeEntryScreen> {
 
     setState(() => _isSubmitting = true);
     try {
-      final success = await ref.read(codeEntryViewModelProvider).verifyCode(_codeController.text);
+      final success = await ref
+          .read(codeEntryViewModelProvider)
+          .verifyCode(_codeController.text);
       if (!mounted) {
         return;
       }
@@ -51,7 +53,11 @@ class _CodeEntryScreenState extends ConsumerState<CodeEntryScreen> {
     } on SecureStorageUnavailableException {
       /* Linux without a keyring: the JWT has nowhere safe to go */
       if (mounted) {
-        showAppSnackBar(context, secureStorageUnavailableMessage, isError: true);
+        showAppSnackBar(
+          context,
+          secureStorageUnavailableMessage,
+          isError: true,
+        );
       }
     } finally {
       if (mounted) {
@@ -72,7 +78,9 @@ class _CodeEntryScreenState extends ConsumerState<CodeEntryScreen> {
     }
 
     try {
-      final answer = await ref.read(codeEntryViewModelProvider).acceptSyncProposal();
+      final answer = await ref
+          .read(codeEntryViewModelProvider)
+          .acceptSyncProposal();
       _leaveLoginAfter(answer);
     } on Exception {
       /* Logged in, but the server could not list the vaults: the switch of the account
@@ -143,7 +151,9 @@ class _CodeEntryScreenState extends ConsumerState<CodeEntryScreen> {
 
           ElevatedButton(
             onPressed: _isSubmitting ? null : _submit,
-            style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+            style: ElevatedButton.styleFrom(
+              minimumSize: const Size.fromHeight(50),
+            ),
             child: _isSubmitting
                 ? const SizedBox(
                     height: 20,

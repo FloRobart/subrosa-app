@@ -38,7 +38,11 @@ abstract class VaultFileRepository {
   /// replaces it in a single step. When [expectedDigest] is given, the file is only
   /// replaced if its current content still has this digest (see `vaultFileDigest`):
   /// otherwise [VaultFileChangedException] is thrown and nothing is written.
-  Future<void> writeBytes(VaultFileInfo file, Uint8List bytes, {String? expectedDigest});
+  Future<void> writeBytes(
+    VaultFileInfo file,
+    Uint8List bytes, {
+    String? expectedDigest,
+  });
 
   /// Removes the backup of the previous version, after a change that must not leave an
   /// old copy behind: a new master password or weaker key derivation settings.

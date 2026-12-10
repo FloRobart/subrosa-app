@@ -53,7 +53,10 @@ const VaultEnvelopeKdfParameters fastEnvelopeKdf = VaultEnvelopeKdfParameters(
 
 /// A [VaultEnvelopeService] using the pure Dart Argon2 with [fastEnvelopeKdf].
 VaultEnvelopeService createTestEnvelopeService() {
-  return VaultEnvelopeService(argon2: const PointyCastleArgon2(), kdfParameters: fastEnvelopeKdf);
+  return VaultEnvelopeService(
+    argon2: const PointyCastleArgon2(),
+    kdfParameters: fastEnvelopeKdf,
+  );
 }
 
 /// A container of providers where the platform is replaced by in-memory fakes.
@@ -73,7 +76,9 @@ ProviderContainer createTestContainer({
   final container = ProviderContainer(
     overrides: [
       kdbxServiceProvider.overrideWithValue(createTestKdbxService()),
-      vaultEnvelopeServiceProvider.overrideWithValue(createTestEnvelopeService()),
+      vaultEnvelopeServiceProvider.overrideWithValue(
+        createTestEnvelopeService(),
+      ),
       vaultFileRepositoryProvider.overrideWithValue(FakeVaultFileRepository()),
       secureStorageServiceProvider.overrideWithValue(secureStorage),
       biometricServiceProvider.overrideWithValue(FakeBiometricService()),
@@ -91,7 +96,9 @@ ProviderContainer createTestContainer({
 
 /// Logs the device in with a fake JWT, without turning the synchronisation on.
 Future<void> logIn(ProviderContainer container) async {
-  await container.read(authNotifierProvider.notifier).setAuthenticated(buildFakeJwt());
+  await container
+      .read(authNotifierProvider.notifier)
+      .setAuthenticated(buildFakeJwt());
   await pumpEventQueue();
 }
 
@@ -106,9 +113,15 @@ Future<void> logInAndEnableSync(ProviderContainer container) async {
 
 /// A JWT accepted by [AuthManager]: three parts, an email and an expiration tomorrow.
 String buildFakeJwt({String email = 'test@example.com'}) {
-  final header = base64Url.encode(utf8.encode(jsonEncode({'alg': 'HS256', 'typ': 'JWT'})));
-  final expiration = DateTime.now().add(const Duration(days: 1)).millisecondsSinceEpoch ~/ 1000;
-  final payload = base64Url.encode(utf8.encode(jsonEncode({'email': email, 'exp': expiration})));
+  final header = base64Url.encode(
+    utf8.encode(jsonEncode({'alg': 'HS256', 'typ': 'JWT'})),
+  );
+  final expiration =
+      DateTime.now().add(const Duration(days: 1)).millisecondsSinceEpoch ~/
+      1000;
+  final payload = base64Url.encode(
+    utf8.encode(jsonEncode({'email': email, 'exp': expiration})),
+  );
 
   return '$header.$payload.signature';
 }

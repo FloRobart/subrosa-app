@@ -1,1 +1,1 @@
-Gestionnaire de mots de passe libre, compatible KeePass, sans pistage.
+Gestionnaire de mots de passe libre, compatible KeePass, sans pistage

@@ -17,7 +17,8 @@ Future<AccountDeletionConfirmation?> showAccountDeletionDialog(
 }) {
   return showDialog<AccountDeletionConfirmation>(
     context: context,
-    builder: (_) => _AccountDeletionDialog(asksMasterPassword: asksMasterPassword),
+    builder: (_) =>
+        _AccountDeletionDialog(asksMasterPassword: asksMasterPassword),
   );
 }
 
@@ -57,7 +58,9 @@ class _AccountDeletionDialogState extends State<_AccountDeletionDialog> {
     }
 
     final masterPassword = widget.asksMasterPassword ? _controller.text : null;
-    Navigator.of(context).pop(AccountDeletionConfirmation(masterPassword: masterPassword));
+    Navigator.of(
+      context,
+    ).pop(AccountDeletionConfirmation(masterPassword: masterPassword));
   }
 
   String get _fieldLabel {

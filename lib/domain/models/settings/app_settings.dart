@@ -8,10 +8,12 @@ part 'app_settings.freezed.dart';
 abstract class AppSettings with _$AppSettings {
   const factory AppSettings({
     /// Delay before locking once the application goes to the background, see [Constantes].
-    @Default(Constantes.defaultLockAfterBackgroundSeconds) int lockAfterBackgroundSeconds,
+    @Default(Constantes.defaultLockAfterBackgroundSeconds)
+    int lockAfterBackgroundSeconds,
 
     /// Delay before locking without any interaction, see [Constantes].
-    @Default(Constantes.defaultLockAfterInactivitySeconds) int lockAfterInactivitySeconds,
+    @Default(Constantes.defaultLockAfterInactivitySeconds)
+    int lockAfterInactivitySeconds,
 
     /// Delay before a copied secret is removed from the clipboard, 0 to keep it.
     @Default(Constantes.defaultClipboardClearSeconds) int clipboardClearSeconds,
@@ -30,5 +32,13 @@ abstract class AppSettings with _$AppSettings {
     /// for it. A session that ends by itself (token expired, or refused by the server)
     /// leaves it false, so that the vault asks the user to log in again.
     @Default(false) bool syncPausedByLogout,
+
+    /// Shows the icon of the website of each account instead of the first letter of its
+    /// title. Off until the user turns it on: each icon is asked to the website itself.
+    @Default(false) bool websiteIconsEnabled,
+
+    /// True once the user answered the proposal of the icons of the websites shown at
+    /// the top of the vault, or turned them on or off in the settings.
+    @Default(false) bool websiteIconsProposalAnswered,
   }) = _AppSettings;
 }
