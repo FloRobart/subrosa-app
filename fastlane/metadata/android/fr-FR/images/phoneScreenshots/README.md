@@ -1,6 +1,6 @@
 # Captures d'écran (téléphone)
 
-Ce dossier est lu par F-Droid et accepté par la Play Console (format fastlane). Il est vide pour l'instant : les captures ne peuvent être faites que sur un appareil ou un émulateur.
+Ce dossier est lu par F-Droid et accepté par la Play Console (format fastlane). Les captures `1.png` à `8.png` (1080 × 1920, données fictives) ont été rendues à partir des vrais écrans de l'application avec le moteur de test Flutter.
 
 ## Ce qui est attendu
 

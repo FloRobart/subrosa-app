@@ -1,6 +1,6 @@
 # Phone screenshots
 
-This folder is read by F-Droid and accepted by the Play Console (fastlane layout). It is empty for now: screenshots can only be taken on a device or an emulator.
+This folder is read by F-Droid and accepted by the Play Console (fastlane layout). Screenshots `1.png` to `8.png` (1080 × 1920, fictitious data) were rendered from the real screens of the application with the Flutter test engine.
 
 ## What is expected
 
