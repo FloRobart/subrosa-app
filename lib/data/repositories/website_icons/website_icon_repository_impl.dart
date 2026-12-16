@@ -52,12 +52,15 @@ class WebsiteIconRepositoryImpl implements WebsiteIconRepository {
   }
 
   Future<WebsiteIcon?> _iconFromCacheOrWebsite(String website) async {
+    // Taken before the first await: a clear that happens while the cache is being read
+    // must also discard the answer of the website
+    final clearCountAtStart = _clearCount;
+
     final cached = await cache.read(website);
     if (cached != null) {
       return cached.icon;
     }
 
-    final clearCountAtStart = _clearCount;
     final lookup = await _downloads.run(() => _askWebsite(website));
     if (clearCountAtStart == _clearCount) {
       await cache.write(website, lookup);

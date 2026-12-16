@@ -19,10 +19,13 @@ void main() {
   late Directory temporaryDirectory;
   late Uint8List iconPng;
 
-  WebsiteIconRepositoryImpl createRepository(FakeWebsites websites) {
+  WebsiteIconRepositoryImpl createRepository(
+    FakeWebsites websites, {
+    FakeSecureStorageService? secureStorage,
+  }) {
     return WebsiteIconRepositoryImpl(
       cache: WebsiteIconCacheLocal(
-        secureStorage: FakeSecureStorageService(),
+        secureStorage: secureStorage ?? FakeSecureStorageService(),
         cacheDirectory: () async =>
             Directory(path.join(temporaryDirectory.path, 'icons')),
       ),
@@ -135,5 +138,45 @@ void main() {
       await repository.iconOf('example.com');
       expect(websites.requestedAddresses, contains('https://example.com/'));
     });
+
+    test(
+      'keeps nothing of a lookup whose cache read ends after a clear',
+      () async {
+        // The clear happens while the cache is still being read: on a slow machine,
+        // the file system can take longer than the test above waits for
+        final secureStorage = _GatedSecureStorageService();
+        final websites = FakeWebsites({
+          'https://example.com/': () => htmlAnswer(''),
+          'https://example.com/favicon.ico': () => imageAnswer(iconPng),
+        });
+        final repository = createRepository(
+          websites,
+          secureStorage: secureStorage,
+        );
+
+        final pendingIcon = repository.iconOf('example.com');
+        await pumpEventQueue();
+        await repository.clear();
+        secureStorage.readGate.complete();
+        expect(await pendingIcon, isNotNull);
+
+        websites.requests.clear();
+        await repository.iconOf('example.com');
+        expect(websites.requestedAddresses, contains('https://example.com/'));
+      },
+    );
   });
+}
+
+/// A secure storage whose reads wait for [readGate]: the cache of the icons, which reads
+/// its secret first, is then still being read while the test goes on.
+class _GatedSecureStorageService extends FakeSecureStorageService {
+  final Completer<void> readGate = Completer<void>();
+
+  @override
+  Future<String?> read(String key) async {
+    await readGate.future;
+
+    return super.read(key);
+  }
 }
