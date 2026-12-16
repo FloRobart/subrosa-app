@@ -24,8 +24,15 @@ rootProject.allprojects {
 apply plugin: 'com.android.library'
 apply plugin: 'kotlin-android'
 
+// SubRosa patch: Java 17 bytecode, compiled by the JDK that runs Gradle, like the
+// application and the other plugins. Upstream asked for a JDK 17 toolchain (jvmToolchain(17)):
+// Gradle then needs a JDK 17 installed, and the image of the F-Droid build server has
+// another one, so the build failed with "Cannot find a Java installation ... matching:
+// {languageVersion=17 ...}".
 kotlin {
-    jvmToolchain(17)
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
 }
 
 // SubRosa patch: the native library is compiled with the NDK of the application
@@ -48,6 +55,12 @@ android {
         "design.codeux.ndkVersion",
         applicationNdkVersion ?: upstreamDefaultNdkVersion
     )
+
+    // Same Java version as the Kotlin target above (SubRosa patch, see the kotlin block)
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
 
     sourceSets {
         main.java.srcDirs += 'src/main/kotlin'
