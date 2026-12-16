@@ -211,7 +211,7 @@ Le bundle est créé dans `build/linux/x64/release/bundle/` : l'exécutable `sub
 - `libsecret-1-0` et un service de secrets (`gnome-keyring` ou KWallet) : le jeton du compte FlorAccess, l'adresse email et le jeton de connexion y sont rangés. Sans trousseau, ou trousseau verrouillé, le coffre s'utilise normalement mais le compte et la synchronisation sont indisponibles ; les écrans de connexion l'expliquent (« Le stockage sécurisé du système est indisponible… »).
 - `xdg-desktop-portal` et un backend (`xdg-desktop-portal-gtk` ou `xdg-desktop-portal-kde`) : les dialogues « Ouvrir un fichier KeePass existant », « Exporter une copie du fichier » et « Importer un thème » passent par le portail de bureau. Sans portail, l'application le signale au lieu d'ouvrir le dialogue.
 
-Les fichiers de l'application sont dans `~/.local/share/fr.subrosa.subrosa_app/` (ou `$XDG_DATA_HOME/fr.subrosa.subrosa_app/`) : les coffres créés par l'application dans `vaults/` (dossier en 0700, fichiers en 0600), les thèmes importés dans `themes/`, les préférences dans `shared_preferences.json`. Un fichier KeePass ouvert depuis le sélecteur est utilisé en place, là où il se trouve.
+Les fichiers de l'application sont dans `~/.local/share/fr.subrosa.app/` (ou `$XDG_DATA_HOME/fr.subrosa.app/`) : les coffres créés par l'application dans `vaults/` (dossier en 0700, fichiers en 0600), les thèmes importés dans `themes/`, les préférences dans `shared_preferences.json`. Un fichier KeePass ouvert depuis le sélecteur est utilisé en place, là où il se trouve.
 
 ## Windows
 
