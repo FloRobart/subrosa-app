@@ -48,7 +48,11 @@ if (!releaseKeystorePropertiesFile.exists()) {
 
 android {
     namespace = "fr.subrosa.app"
-    compileSdk = flutter.compileSdkVersion
+    // Android 17 (API 37) instead of the Flutter default (36): the autofill plugin
+    // (flutter_autofill_service) is compiled against API 37, and an app must compile against at
+    // least the API of its plugins. Only the APIs available at compile time change: the runtime
+    // behaviour still follows targetSdk, and the supported devices still follow minSdk.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
