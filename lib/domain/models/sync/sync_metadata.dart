@@ -16,6 +16,13 @@ abstract class SyncMetadata with _$SyncMetadata {
 
     /// Version of the server the device last synchronised with.
     int? lastVersion,
+
+    /// SHA-256 of the envelope of [lastVersion], computed on this device: the bytes the
+    /// server must still hold for the device to send its changes over them without a
+    /// merge. Unlike the version, it never names two different contents, even once the
+    /// server was restored from a backup. Null until the first synchronisation, and for
+    /// a link remembered before this field existed: the next synchronisation merges.
+    String? lastContentSha256,
     DateTime? lastSyncAt,
 
     /// True when a local change has not been sent to the server yet.

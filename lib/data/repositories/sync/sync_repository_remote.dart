@@ -26,14 +26,15 @@ class SyncRepositoryRemote {
     return VaultDto.fromJson(await vaultApiClient.createVault(name, bytes));
   }
 
-  /// Throws [VaultVersionConflictException] when the server holds another version.
+  /// Throws [VaultVersionConflictException] when the server no longer holds the bytes
+  /// whose SHA-256 is [expectedContentSha256].
   Future<VaultDto> uploadContent(
     String id,
     Uint8List bytes,
-    int expectedVersion,
+    String expectedContentSha256,
   ) async {
     return VaultDto.fromJson(
-      await vaultApiClient.uploadContent(id, bytes, expectedVersion),
+      await vaultApiClient.uploadContent(id, bytes, expectedContentSha256),
     );
   }
 

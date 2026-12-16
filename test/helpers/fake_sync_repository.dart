@@ -6,6 +6,7 @@ import 'package:subrosa_app/data/repositories/sync/sync_repository.dart';
 import 'package:subrosa_app/domain/models/sync/remote_vault.dart';
 import 'package:subrosa_app/domain/models/sync/sync_exceptions.dart';
 import 'package:subrosa_app/domain/models/sync/sync_metadata.dart';
+import 'package:subrosa_app/utils/envelope_sha256.dart';
 
 /// A vault stored by the fake server.
 class StoredVault {
@@ -23,15 +24,28 @@ class StoredVault {
   final DateTime createdAt = DateTime.now();
   DateTime updatedAt = DateTime.now();
 
+  /// SHA-256 of the bytes, as subrosa-api computes it when it stores them.
+  String get contentSha256 => envelopeSha256(bytes);
+
   RemoteVault toRemote() {
     return RemoteVault(
       id: id,
       name: name,
       sizeBytes: bytes.length,
-      contentSha256: '',
+      contentSha256: contentSha256,
       version: version,
       createdAt: createdAt,
       updatedAt: updatedAt,
+    );
+  }
+
+  /// A copy that the changes of this vault leave untouched.
+  StoredVault copy() {
+    return StoredVault(
+      id: id,
+      name: name,
+      bytes: Uint8List.fromList(bytes),
+      version: version,
     );
   }
 }
@@ -40,6 +54,19 @@ class StoredVault {
 class FakeSyncServer {
   final Map<String, StoredVault> vaults = {};
   int _nextId = 1;
+
+  /// Copies the vaults, like a backup of the database.
+  Map<String, StoredVault> backUp() {
+    return vaults.map((id, vault) => MapEntry(id, vault.copy()));
+  }
+
+  /// Puts the vaults of [backup] back, like a restoration of the database: what was
+  /// sent since the backup is lost, and the versions go back to the ones it holds.
+  void restore(Map<String, StoredVault> backup) {
+    vaults
+      ..clear()
+      ..addAll(backup.map((id, vault) => MapEntry(id, vault.copy())));
+  }
 
   /// When set, an upload waits for this completer before being applied: the test can
   /// act on the device while the upload is "on the network".
@@ -197,15 +224,17 @@ class FakeSyncRepository implements SyncRepository {
     return vault.toRemote();
   }
 
+  /// Like subrosa-api, refuses the upload when the vault no longer holds the bytes whose
+  /// SHA-256 is [expectedContentSha256], whatever its version.
   @override
   Future<RemoteVault> uploadRemoteVault(
     String id,
     Uint8List bytes,
-    int expectedVersion,
+    String expectedContentSha256,
   ) async {
     await server.waitForUploadGate();
     final vault = _stored(id);
-    if (vault.version != expectedVersion) {
+    if (vault.contentSha256 != expectedContentSha256) {
       throw SyncConflictException(vault.toRemote());
     }
 

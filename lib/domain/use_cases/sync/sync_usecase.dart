@@ -26,6 +26,7 @@ import 'package:subrosa_app/domain/models/sync/sync_exceptions.dart';
 import 'package:subrosa_app/domain/models/sync/sync_metadata.dart';
 import 'package:subrosa_app/domain/models/sync/sync_state.dart';
 import 'package:subrosa_app/domain/models/vault/vault_exceptions.dart';
+import 'package:subrosa_app/utils/envelope_sha256.dart';
 import 'package:subrosa_app/utils/vault_file_digest.dart';
 import 'package:subrosa_app/utils/vault_file_name.dart';
 
@@ -56,8 +57,13 @@ final syncUseCaseProvider = Provider<SyncUseCase>((ref) {
 /// sent back to the server.
 enum SyncOutcome { skipped, upToDate, uploaded, downloaded, merged, created }
 
-/// An envelope ready to be sent, with the salt of the key that sealed it.
-typedef _SealedVault = ({Uint8List envelope, String envelopeSalt});
+/// An envelope ready to be sent, with the salt of the key that sealed it and the SHA-256
+/// of its bytes.
+typedef _SealedVault = ({
+  Uint8List envelope,
+  String envelopeSalt,
+  String contentSha256,
+});
 
 /// What the user answered for a synchronisation: the master password of the remote
 /// file, the password the merged vault keeps, and whether a vault linked to none of the
@@ -68,15 +74,17 @@ typedef _SyncRequest = ({
   bool createRemoteVault,
 });
 
-/// An envelope downloaded from the server, with the vault and the version it holds.
+/// An envelope downloaded from the server, with the vault it belongs to and the SHA-256
+/// of its bytes.
 typedef _DownloadedEnvelope = ({
   String remoteVaultId,
-  int version,
+  String contentSha256,
   Uint8List envelope,
 });
 
 /// A vault of the server downloaded to be used on this device, opened with the password
-/// the user typed. [remote] carries the version the envelope was sealed as.
+/// the user typed. [remote] carries the version the envelope was sealed as, and the
+/// SHA-256 of the envelope.
 typedef _AdoptedVault = ({
   RemoteVault remote,
   Uint8List bytes,
@@ -96,10 +104,12 @@ enum RemoteVaultAdoption {
 }
 
 /// What the merge of the server file decided: the credentials that opened it, the salt
-/// of the key that opened its envelope, and the master password the merged vault keeps.
+/// of the key that opened its envelope, the SHA-256 of that envelope, and the master
+/// password the merged vault keeps.
 typedef _RemoteMerge = ({
   Credentials remoteCredentials,
   String remoteEnvelopeSalt,
+  String remoteEnvelopeSha256,
   bool adoptsRemotePassword,
   bool keepsLocalPassword,
 });
@@ -300,10 +310,12 @@ class SyncUseCase {
   /// The envelope stays sealed, since only the master password opens it: the
   /// synchronisation that follows the unlock merges it without downloading it again.
   ///
-  /// The versions are compared rather than dates: a version only grows on the server,
-  /// whatever the clocks of the devices say. When nothing changed, the only exchange is
-  /// the request of the version, a few hundred bytes. The result is shown on the unlock
-  /// screen through [remoteVersionCheckProvider].
+  /// The version and the SHA-256 of the bytes are compared rather than dates: a version
+  /// only grows on the server, whatever the clocks of the devices say, and the SHA-256
+  /// tells apart the bytes of two devices that a server restored from a backup gave the
+  /// same version. When nothing changed, the only exchange is the request of the
+  /// version, a few hundred bytes. The result is shown on the unlock screen through
+  /// [remoteVersionCheckProvider].
   Future<RemoteVersionCheck> checkRemoteVersion() {
     final running = _runningCheck;
     if (running != null) {
@@ -332,10 +344,7 @@ class SyncUseCase {
       }
 
       _applyCheck(checkNumber, RemoteVersionCheck.checking);
-      final answer = await _askNewerVersion(
-        remoteVaultId,
-        metadata.lastVersion,
-      );
+      final answer = await _askNewerVersion(remoteVaultId, metadata);
       return _applyCheck(
         checkNumber,
         answer.check,
@@ -347,15 +356,16 @@ class SyncUseCase {
     }
   }
 
-  /// Asks the version of the server, and downloads the vault when this version is newer
-  /// than the last one this device synchronised. An older version is left to the
+  /// Asks the version of the server, and downloads the vault when the server holds other
+  /// bytes than the ones this device synchronised last. An older version is left to the
   /// synchronisation, which refuses it and tells the user why.
   Future<({RemoteVersionCheck check, _DownloadedEnvelope? downloaded})>
-  _askNewerVersion(String remoteVaultId, int? lastVersion) async {
+  _askNewerVersion(String remoteVaultId, SyncMetadata metadata) async {
     final remote = await syncRepository.getRemoteVault(remoteVaultId);
-    if (remote.version == lastVersion) {
+    if (_serverIsUnchanged(remote, metadata)) {
       return (check: RemoteVersionCheck.upToDate, downloaded: null);
     }
+    final lastVersion = metadata.lastVersion;
     if (lastVersion != null && remote.version < lastVersion) {
       return (check: RemoteVersionCheck.notChecked, downloaded: null);
     }
@@ -365,7 +375,7 @@ class SyncUseCase {
       check: RemoteVersionCheck.newerVersionDownloaded,
       downloaded: (
         remoteVaultId: remote.id,
-        version: remote.version,
+        contentSha256: envelopeSha256(envelope),
         envelope: envelope,
       ),
     );
@@ -408,15 +418,16 @@ class SyncUseCase {
     await running;
   }
 
-  /// The envelope of [remote]: the one downloaded before the unlock when it holds this
-  /// version, downloaded now otherwise. The envelope downloaded before the unlock serves
-  /// once at most.
+  /// The envelope of [remote]: the one downloaded before the unlock when it holds the
+  /// same bytes, downloaded now otherwise. The bytes are compared rather than the
+  /// versions: a server restored from a backup in between gives a version again, to
+  /// other bytes. The envelope downloaded before the unlock serves once at most.
   Future<Uint8List> _envelopeOf(RemoteVault remote) async {
     final downloaded = _envelopeDownloadedBeforeUnlock;
     _envelopeDownloadedBeforeUnlock = null;
     if (downloaded != null &&
         downloaded.remoteVaultId == remote.id &&
-        downloaded.version == remote.version) {
+        downloaded.contentSha256 == remote.contentSha256) {
       return downloaded.envelope;
     }
 
@@ -538,11 +549,12 @@ class SyncUseCase {
     _refuseUnlinkedLocalVault(vault, link);
     for (var attempt = 1; attempt <= Constantes.maxSyncAttempts; attempt++) {
       final remote = await syncRepository.getRemoteVault(remoteVaultId);
+      await _resendVersionLostByServer(remote);
       final latestMetadata = await syncRepository.getMetadata();
       _refuseOlderVersion(remote, latestMetadata);
 
       try {
-        if (_canUploadWithoutMerge(remote, latestMetadata)) {
+        if (_serverIsUnchanged(remote, latestMetadata)) {
           return await _uploadLocalChanges(vault, remote, latestMetadata);
         }
 
@@ -571,10 +583,35 @@ class SyncUseCase {
     throw const SyncUnrelatedVaultException();
   }
 
-  /// The server did not change since the last synchronisation: the local changes are
-  /// sent as they are.
-  bool _canUploadWithoutMerge(RemoteVault remote, SyncMetadata metadata) {
-    return remote.version == metadata.lastVersion;
+  /// The server did not change since the last synchronisation: it still holds the very
+  /// bytes this device synchronised last, so the local changes can be sent as they are.
+  /// The version alone is not enough: a server restored from a backup gives the same
+  /// version again, to the bytes of another device, which a device comparing versions
+  /// only would overwrite without ever merging them.
+  bool _serverIsUnchanged(RemoteVault remote, SyncMetadata metadata) {
+    return remote.version == metadata.lastVersion &&
+        remote.contentSha256 == metadata.lastContentSha256;
+  }
+
+  /// The server holds other bytes under the version this device synchronised last: it
+  /// was restored from a backup and lost that version, which the vault of this device
+  /// still holds. It counts as a change not sent yet, so that the merge sends it back to
+  /// the server instead of keeping it on this device only.
+  Future<void> _resendVersionLostByServer(RemoteVault remote) async {
+    final metadata = await syncRepository.getMetadata();
+    final lastContentSha256 = metadata.lastContentSha256;
+    final serverLostLastVersion =
+        lastContentSha256 != null &&
+        remote.version == metadata.lastVersion &&
+        remote.contentSha256 != lastContentSha256;
+    if (!serverLostLastVersion) {
+      return;
+    }
+
+    _logger.warning(
+      'The server lost the version synchronised last: it is sent back',
+    );
+    await syncRepository.markLocalChanges();
   }
 
   /// The version of a vault only grows on the server: an older one means a restored
@@ -647,12 +684,7 @@ class SyncUseCase {
       sealed.envelope,
     );
     _refuseUnexpectedVersion(remote, expectedVersion: _firstRemoteVersion);
-    await _saveSynchronised(
-      vault,
-      remote,
-      revisionBeforeUpload,
-      sealed.envelopeSalt,
-    );
+    await _saveSynchronised(vault, remote, revisionBeforeUpload, sealed);
 
     return SyncOutcome.created;
   }
@@ -714,28 +746,30 @@ class SyncUseCase {
 
     final revisionBeforeUpload = session.revision;
     final sealed = await _sealForUpload(vault, asVersion: remote.version + 1);
-    final uploaded = await _uploadAsNextVersion(remote, sealed.envelope);
-    await _saveSynchronised(
-      vault,
-      uploaded,
-      revisionBeforeUpload,
-      sealed.envelopeSalt,
+    final uploaded = await _uploadAsNextVersion(
+      remote,
+      sealed.envelope,
+      expectedContentSha256: remote.contentSha256,
     );
+    await _saveSynchronised(vault, uploaded, revisionBeforeUpload, sealed);
 
     return SyncOutcome.uploaded;
   }
 
-  /// Sends [envelope] as the version following [remote]. The answer of the server is
-  /// checked before the device remembers it: it must describe the same vault, at the
-  /// version the envelope was sealed as.
+  /// Sends [envelope] as the version following [remote], in place of the bytes whose
+  /// SHA-256 is [expectedContentSha256]: the bytes this device knows, which the server
+  /// must still hold, or it refuses the upload. The answer of the server is checked
+  /// before the device remembers it: it must describe the same vault, at the version
+  /// the envelope was sealed as.
   Future<RemoteVault> _uploadAsNextVersion(
     RemoteVault remote,
-    Uint8List envelope,
-  ) async {
+    Uint8List envelope, {
+    required String expectedContentSha256,
+  }) async {
     final uploaded = await syncRepository.uploadRemoteVault(
       remote.id,
       envelope,
-      remote.version,
+      expectedContentSha256,
     );
     if (uploaded.id != remote.id) {
       throw const SyncServerException(
@@ -844,6 +878,9 @@ class SyncUseCase {
     return (
       remoteCredentials: remoteCredentials,
       remoteEnvelopeSalt: remoteEnvelopeSalt,
+      /* The bytes merged here: the server must still hold them for the merged vault to
+         replace them, whatever version it announces */
+      remoteEnvelopeSha256: envelopeSha256(remoteEnvelope),
       adoptsRemotePassword: passwordChoice.adoptsRemotePassword,
       keepsLocalPassword:
           !usesLocalCredentials && !passwordChoice.adoptsRemotePassword,
@@ -889,7 +926,8 @@ class SyncUseCase {
     }
   }
 
-  /// Sends the merged vault back to the server, as the version following [remote].
+  /// Sends the merged vault back to the server, as the version following [remote], in
+  /// place of the bytes that were merged.
   Future<SyncOutcome> _sendMergedVault(
     OpenVault vault,
     RemoteVault remote,
@@ -899,13 +937,12 @@ class SyncUseCase {
     final sealed = await _sealForUpload(vault, asVersion: remote.version + 1);
     await _deleteBackupOfOldPassword(vault, merge);
 
-    final uploaded = await _uploadAsNextVersion(remote, sealed.envelope);
-    await _saveSynchronised(
-      vault,
-      uploaded,
-      revisionBeforeUpload,
-      sealed.envelopeSalt,
+    final uploaded = await _uploadAsNextVersion(
+      remote,
+      sealed.envelope,
+      expectedContentSha256: merge.remoteEnvelopeSha256,
     );
+    await _saveSynchronised(vault, uploaded, revisionBeforeUpload, sealed);
 
     return SyncOutcome.merged;
   }
@@ -927,6 +964,7 @@ class SyncUseCase {
     await syncRepository.saveMetadataKeepingLocalChanges(
       _metadataOf(
         remote,
+        contentSha256: merge.remoteEnvelopeSha256,
         envelopeSalt: merge.remoteEnvelopeSalt,
         localVaultUuid: vault.rootGroup.uuid.uuid,
       ),
@@ -1081,10 +1119,12 @@ class SyncUseCase {
   }) async {
     final bytes = await _writeVault(vault);
     final key = await _sealingKeyOf(vault);
+    final envelope = envelopeService.seal(bytes, key, vaultVersion: asVersion);
 
     return (
-      envelope: envelopeService.seal(bytes, key, vaultVersion: asVersion),
+      envelope: envelope,
       envelopeSalt: key.saltBase64,
+      contentSha256: envelopeSha256(envelope),
     );
   }
 
@@ -1295,9 +1335,12 @@ class SyncUseCase {
       final kdbxFile = await kdbxService.open(opened.vaultBytes, credentials);
 
       return (
-        /* The version sealed in the envelope is the one the device now holds: the list
-           the user chose the vault in may be a few minutes old */
-        remote: remote.copyWith(version: opened.vaultVersion),
+        /* The version sealed in the envelope, and its bytes, are the ones the device now
+           holds: the list the user chose the vault in may be a few minutes old */
+        remote: remote.copyWith(
+          version: opened.vaultVersion,
+          contentSha256: envelopeSha256(envelope),
+        ),
         bytes: opened.vaultBytes,
         kdbxFile: kdbxFile,
         credentials: credentials,
@@ -1350,6 +1393,7 @@ class SyncUseCase {
     await _saveSynchronisedMetadata(
       adopted.remote,
       hasLocalChanges: false,
+      contentSha256: adopted.remote.contentSha256,
       envelopeSalt: adopted.envelopeKey.saltBase64,
       localVaultUuid: adoptedVaultUuid,
     );
@@ -1470,17 +1514,21 @@ class SyncUseCase {
   /// saved while the upload was running is not on the server yet: it stays pending and
   /// another synchronisation is scheduled. The revision of the session never goes back,
   /// so a change saved just before the vault was locked is never taken for sent.
+  /// The SHA-256 remembered is the one of the envelope [sent], computed on this device
+  /// rather than read in the answer of the server: bytes the server would hold instead
+  /// are merged before anything replaces them.
   Future<void> _saveSynchronised(
     OpenVault vault,
     RemoteVault remote,
     int revisionBeforeUpload,
-    String envelopeSalt,
+    _SealedVault sent,
   ) async {
     final changedMeanwhile = session.revision != revisionBeforeUpload;
     await _saveSynchronisedMetadata(
       remote,
       hasLocalChanges: changedMeanwhile,
-      envelopeSalt: envelopeSalt,
+      contentSha256: sent.contentSha256,
+      envelopeSalt: sent.envelopeSalt,
       localVaultUuid: vault.rootGroup.uuid.uuid,
     );
 
@@ -1493,6 +1541,7 @@ class SyncUseCase {
   Future<void> _saveSynchronisedMetadata(
     RemoteVault remote, {
     required bool hasLocalChanges,
+    required String contentSha256,
     required String envelopeSalt,
     required String localVaultUuid,
   }) {
@@ -1500,15 +1549,18 @@ class SyncUseCase {
       _metadataOf(
         remote,
         hasLocalChanges: hasLocalChanges,
+        contentSha256: contentSha256,
         envelopeSalt: envelopeSalt,
         localVaultUuid: localVaultUuid,
       ),
     );
   }
 
-  /// What the device remembers once its vault holds the version [remote] of the server.
+  /// What the device remembers once its vault holds the version [remote] of the server,
+  /// whose envelope has the SHA-256 [contentSha256].
   SyncMetadata _metadataOf(
     RemoteVault remote, {
+    required String contentSha256,
     required String envelopeSalt,
     required String localVaultUuid,
     bool hasLocalChanges = false,
@@ -1516,6 +1568,7 @@ class SyncUseCase {
     return SyncMetadata(
       remoteVaultId: remote.id,
       lastVersion: remote.version,
+      lastContentSha256: contentSha256,
       lastSyncAt: DateTime.now(),
       hasLocalChanges: hasLocalChanges,
       envelopeSalt: envelopeSalt,

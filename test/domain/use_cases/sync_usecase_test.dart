@@ -1262,6 +1262,82 @@ void main() {
     );
   });
 
+  group('A server restored from a backup', () {
+    List<String> titlesOf(ProviderContainer device) {
+      final allEntries = entries(device).getAllEntries();
+      return allEntries.map((entry) => entry.title).toList();
+    }
+
+    /// A and B share the vault at version 1. A sends version 2, which the restoration
+    /// of a backup taken before erases, then B sends its own version 2: other bytes
+    /// under the version A synchronised last. Returns the uuid of the root folder.
+    Future<String> restoreServerThenLetBSendTheSameVersion() async {
+      final root = await createVaultOnA();
+      expect(await sync(deviceA).synchronize(), SyncOutcome.created);
+      await sync(deviceB).adoptRemoteVault(
+        (await sync(deviceB).listRemoteVaults()).single,
+        masterPassword,
+      );
+      final backup = server.backUp();
+
+      await at(const Duration(hours: 1), () {
+        return entries(
+          deviceA,
+        ).createEntry(draft(root, title: 'Lost by the server'));
+      });
+      expect(await sync(deviceA).synchronize(), SyncOutcome.uploaded);
+      server.restore(backup);
+
+      await at(
+        const Duration(hours: 2),
+        () => entries(deviceB).createEntry(draft(root, title: 'From B')),
+      );
+      expect(await sync(deviceB).synchronize(), SyncOutcome.uploaded);
+      expect(server.vaults.values.single.version, 2);
+
+      return root;
+    }
+
+    test(
+      'a device merges the bytes another device sent under its last version, instead of overwriting them',
+      () async {
+        final root = await restoreServerThenLetBSendTheSameVersion();
+
+        await at(const Duration(hours: 3), () {
+          return entries(
+            deviceA,
+          ).createEntry(draft(root, title: 'Second from A'));
+        });
+        expect(await sync(deviceA).synchronize(), SyncOutcome.merged);
+
+        expect(server.vaults.values.single.version, 3);
+        expect(
+          titlesOf(deviceA),
+          containsAll(['Lost by the server', 'From B', 'Second from A']),
+        );
+        expect(await sync(deviceB).synchronize(), SyncOutcome.downloaded);
+        expect(
+          titlesOf(deviceB),
+          containsAll(['Lost by the server', 'From B', 'Second from A']),
+          reason: 'the server holds the changes of both devices',
+        );
+      },
+    );
+
+    test(
+      'a device sends back the version the server lost, even without any new change',
+      () async {
+        await restoreServerThenLetBSendTheSameVersion();
+
+        expect(await sync(deviceA).synchronize(), SyncOutcome.merged);
+
+        expect(server.vaults.values.single.version, 3);
+        expect(await sync(deviceB).synchronize(), SyncOutcome.downloaded);
+        expect(titlesOf(deviceB), contains('Lost by the server'));
+      },
+    );
+  });
+
   group('Getting a vault of the server on a device that already has it', () {
     /// Opens on device B a copy of the file of device A, got outside of the application
     /// (USB key, cloud folder): the same vault, linked to nothing on B.

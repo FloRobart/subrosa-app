@@ -8,7 +8,7 @@ import 'package:subrosa_app/domain/models/sync/sync_metadata.dart';
 final _logger = Logger('SyncLinkArchiveLocal');
 
 /// The links with the server of the vaults this device used before the open one, kept in
-/// the shared preferences: ids, versions and salts of envelopes, never a secret.
+/// the shared preferences: ids, versions, SHA-256 and salts of envelopes, never a secret.
 ///
 /// The device follows a single link at a time, the one of the open vault. When the user
 /// opens another file, the link of the previous vault is set aside here, under the uuid
@@ -20,6 +20,7 @@ class SyncLinkArchiveLocal {
   /* Fields of a link in the JSON */
   static const String _remoteVaultIdField = 'remoteVaultId';
   static const String _lastVersionField = 'lastVersion';
+  static const String _lastContentSha256Field = 'lastContentSha256';
   static const String _lastSyncAtField = 'lastSyncAt';
   static const String _hasLocalChangesField = 'hasLocalChanges';
   static const String _envelopeSaltField = 'envelopeSalt';
@@ -107,6 +108,7 @@ class SyncLinkArchiveLocal {
     return {
       _remoteVaultIdField: link.remoteVaultId,
       _lastVersionField: link.lastVersion,
+      _lastContentSha256Field: link.lastContentSha256,
       _lastSyncAtField: link.lastSyncAt?.toIso8601String(),
       _hasLocalChangesField: link.hasLocalChanges,
       _envelopeSaltField: link.envelopeSalt,
@@ -122,6 +124,7 @@ class SyncLinkArchiveLocal {
     return SyncMetadata(
       remoteVaultId: json[_remoteVaultIdField] as String?,
       lastVersion: json[_lastVersionField] as int?,
+      lastContentSha256: json[_lastContentSha256Field] as String?,
       lastSyncAt: lastSyncAt == null ? null : DateTime.tryParse(lastSyncAt),
       /* A change of doubtful state is sent again: a merge costs less than a lost change */
       hasLocalChanges: json[_hasLocalChangesField] as bool? ?? true,

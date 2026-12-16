@@ -50,11 +50,13 @@ abstract class SyncRepository {
   Future<Uint8List> downloadRemoteVault(String id);
   Future<RemoteVault> createRemoteVault(String name, Uint8List bytes);
 
-  /// Throws [SyncConflictException] when the server version is not [expectedVersion].
+  /// Replaces the bytes of the vault [id], if the server still holds the bytes whose
+  /// SHA-256 is [expectedContentSha256]. Throws [SyncConflictException] when it holds
+  /// other bytes.
   Future<RemoteVault> uploadRemoteVault(
     String id,
     Uint8List bytes,
-    int expectedVersion,
+    String expectedContentSha256,
   );
 
   Future<void> deleteRemoteVault(String id);

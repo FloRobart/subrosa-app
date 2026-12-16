@@ -36,6 +36,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ### Fixed
 
+- Synchronisation : après la restauration d'une sauvegarde du serveur, un appareil pouvait écraser sans les voir les modifications envoyées depuis par un autre appareil, car le serveur redonnait le même numéro de version à un autre contenu. L'appareil désigne désormais le contenu dont il part par son empreinte SHA-256 (en-tête `If-Match`), et le serveur refuse tout envoi qui ne part pas de son contenu actuel. Un appareil dont la dernière version a été effacée par la restauration la renvoie au serveur après avoir fusionné le contenu actuel.
 - Après la connexion, l'écran « Compte et synchronisation » n'avait plus de bouton retour.
 - Ouvrir l'écran « Compte et synchronisation » effaçait l'erreur de synchronisation ou la demande du mot de passe du fichier du serveur, et avec elle le bouton pour le saisir.
 - Un paramètre enregistré avant le chargement des autres (connexion ou coffre récupéré depuis l'écran d'accueil) les remettait tous à leur valeur par défaut.

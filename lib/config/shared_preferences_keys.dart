@@ -35,6 +35,7 @@ class SharedPreferencesKeys {
   static const String syncPausedByLogout = 'sync_paused_by_logout';
   static const String syncVaultId = 'sync_vault_id';
   static const String syncLastVersion = 'sync_last_version';
+  static const String syncLastContentSha256 = 'sync_last_content_sha256';
   static const String syncLastAt = 'sync_last_at';
   static const String syncHasLocalChanges = 'sync_has_local_changes';
   static const String syncEnvelopeSalt = 'sync_envelope_salt';

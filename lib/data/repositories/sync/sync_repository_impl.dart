@@ -99,11 +99,15 @@ class SyncRepositoryImpl implements SyncRepository {
   Future<RemoteVault> uploadRemoteVault(
     String id,
     Uint8List bytes,
-    int expectedVersion,
+    String expectedContentSha256,
   ) {
     return _guard(() async {
       try {
-        final vault = await remote.uploadContent(id, bytes, expectedVersion);
+        final vault = await remote.uploadContent(
+          id,
+          bytes,
+          expectedContentSha256,
+        );
         return vault.toDomain();
       } on VaultVersionConflictException catch (conflict) {
         throw SyncConflictException(

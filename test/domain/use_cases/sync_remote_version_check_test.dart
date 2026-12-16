@@ -322,6 +322,43 @@ void main() {
     );
 
     test(
+      'downloads the bytes a restored server gave the version of this device, instead of saying it is up to date',
+      () async {
+        final root = await shareVault();
+        final backup = server.backUp();
+        await at(
+          const Duration(hours: 2),
+          () => entries(deviceA).createEntry(draft(root, 'Lost by the server')),
+        );
+        expect(await sync(deviceA).synchronize(), SyncOutcome.uploaded);
+        await vault(deviceA).lock();
+
+        /* The server is restored from the backup, then B sends its own version 2 */
+        server.restore(backup);
+        await sendAccountFromB(root, 'From B', const Duration(hours: 3));
+        final downloadsBefore = server.downloads;
+
+        expect(
+          await sync(deviceA).checkRemoteVersion(),
+          RemoteVersionCheck.newerVersionDownloaded,
+        );
+        expect(server.downloads, downloadsBefore + 1);
+
+        await vault(deviceA).unlock(masterPassword);
+        expect(await sync(deviceA).synchronize(), SyncOutcome.merged);
+        expect(
+          titles(deviceA),
+          containsAll(['Site', 'Lost by the server', 'From B']),
+        );
+        expect(
+          server.downloads,
+          downloadsBefore + 1,
+          reason: 'the bytes downloaded before the unlock served',
+        );
+      },
+    );
+
+    test(
       'forgets what the check found once the device uses another file',
       () async {
         final root = await shareVault();

@@ -12,8 +12,8 @@ final vaultApiClientProvider = Provider<VaultApiClient>((ref) {
   return VaultApiClient(apiClient: ref.read(apiClientProvider));
 });
 
-/// Thrown by [VaultApiClient.uploadContent] when the server holds a newer version.
-/// [currentVault] is the metadata of the version on the server.
+/// Thrown by [VaultApiClient.uploadContent] when the server no longer holds the bytes the
+/// upload replaces. [currentVault] is the metadata of the bytes on the server.
 class VaultVersionConflictException implements Exception {
   const VaultVersionConflictException(this.currentVault);
 
@@ -86,19 +86,20 @@ class VaultApiClient {
   /*========*/
   /* UPDATE */
   /*========*/
-  /// Replaces the content of a vault. The server refuses the upload with a 409 when
-  /// [expectedVersion] is not its current version: another device saved in between.
+  /// Replaces the content of a vault, if the server still holds the bytes whose SHA-256
+  /// is [expectedContentSha256]. The server refuses the upload with a 409 when it holds
+  /// other bytes: another device saved in between.
   Future<Map<String, dynamic>> uploadContent(
     String id,
     Uint8List bytes,
-    int expectedVersion,
+    String expectedContentSha256,
   ) async {
     try {
       final response = await apiClient.uploadBytes(
         HttpMethod.put,
         '$_baseUrl/$id/content',
         bytes,
-        headers: {'If-Match': '"$expectedVersion"'},
+        headers: {'If-Match': '"$expectedContentSha256"'},
       );
 
       return Map<String, dynamic>.from(response.data as Map);

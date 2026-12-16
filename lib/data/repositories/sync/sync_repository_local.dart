@@ -24,6 +24,9 @@ class SyncRepositoryLocal {
       lastVersion: sharedPreferences.getInt(
         SharedPreferencesKeys.syncLastVersion,
       ),
+      lastContentSha256: sharedPreferences.getString(
+        SharedPreferencesKeys.syncLastContentSha256,
+      ),
       lastSyncAt: lastSyncAt == null ? null : DateTime.tryParse(lastSyncAt),
       hasLocalChanges:
           sharedPreferences.getBool(
@@ -71,6 +74,11 @@ class SyncRepositoryLocal {
       sharedPreferences,
       SharedPreferencesKeys.syncLocalVaultUuid,
       metadata.localVaultUuid,
+    );
+    await _setOrRemoveString(
+      sharedPreferences,
+      SharedPreferencesKeys.syncLastContentSha256,
+      metadata.lastContentSha256,
     );
 
     await _setOrRemoveInt(

@@ -10,6 +10,8 @@ void main() {
   final linkOfFirstVault = SyncMetadata(
     remoteVaultId: 'vault-1',
     lastVersion: 4,
+    lastContentSha256:
+        'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
     lastSyncAt: DateTime.utc(2026, 11, 25, 10),
     hasLocalChanges: true,
     envelopeSalt: 'c2FsdA==',
