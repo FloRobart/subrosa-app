@@ -81,6 +81,22 @@ a self-test comparing its Argon2d and Argon2id hashes with the pure Dart impleme
 (`lib/data/services/kdbx/native_argon2_self_test.dart`); on a mismatch it falls back to
 the Dart implementation.
 
+7. `android/build.gradle`: the Android build asks for CMake `3.22.1`, the version that the
+   Android Gradle plugin installs by default, instead of `3.10.2`. The Android Gradle plugin
+   requires the exact version it is given, and a CI runner no longer has 3.10.2, so
+   the build failed with `[CXX1300] CMake '3.10.2' was not found in SDK, PATH, or by
+   cmake.dir property`. The upstream comment about the CMake of F-Droid (3.7) is removed: it
+   no longer applies. `CMakeLists.txt` (`cmake_minimum_required(VERSION 3.4.1)`) is
+   unchanged and accepted by CMake 3.22.
+8. `android/build.gradle`: the native library is compiled with the NDK of the application
+   (`flutter.ndkVersion`, read from the `:app` project, which the root project of SubRosa
+   evaluates before the plugins), instead of the NDK `27.0.12077973` of upstream. The CI and
+   the F-Droid recipe (`fdroid/fr.subrosa.app.yml`, `ndk:`) install this single NDK: with
+   upstream's own NDK, the build needed a second one, missing on the F-Droid build server,
+   and the library of the release would not match the one described by the recipe.
+   `-Ddesign.codeux.ndkVersion=...` still overrides it, as upstream; `27.0.12077973` remains
+   the fallback when the plugin is built on its own, outside of an application.
+
 ## Upgrading
 
 Download the new upstream version, apply the patches above again (unless upstream has

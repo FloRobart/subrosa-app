@@ -28,10 +28,26 @@ kotlin {
     jvmToolchain(17)
 }
 
+// SubRosa patch: the native library is compiled with the NDK of the application
+// (flutter.ndkVersion in android/app/build.gradle.kts), the single NDK that the CI and the
+// F-Droid recipe install (fdroid/fr.subrosa.app.yml, "ndk:"). Upstream used its own NDK,
+// so the build needed a second one, missing on the F-Droid build server.
+// The root project of the application evaluates :app before the plugins
+// (evaluationDependsOn(":app") in android/build.gradle.kts), so its NDK is already set here.
+def applicationProject = rootProject.findProject(':app')
+def applicationNdkVersion = applicationProject?.extensions?.findByName('android')?.ndkVersion
+
+// Used only when the plugin is built on its own, outside of an application
+def upstreamDefaultNdkVersion = "27.0.12077973"
+
 android {
     namespace "design.codeux.argon2_ffi"
     compileSdkVersion 34
-    ndkVersion System.getProperty("design.codeux.ndkVersion", "27.0.12077973")
+    // An explicit -Ddesign.codeux.ndkVersion=... still wins, as upstream
+    ndkVersion System.getProperty(
+        "design.codeux.ndkVersion",
+        applicationNdkVersion ?: upstreamDefaultNdkVersion
+    )
 
     sourceSets {
         main.java.srcDirs += 'src/main/kotlin'
@@ -47,9 +63,13 @@ android {
     externalNativeBuild {
         // Encapsulates your CMake build configurations.
         cmake {
-            version "3.10.2"
-            // f-droid uses 3.7, let's hope it works this way.
-            //version "3.6.0+"
+            // SubRosa patch: the Android Gradle plugin needs this exact CMake version, from the
+            // Android SDK (it downloads it when missing), from PATH or from cmake.dir.
+            // 3.22.1 is the version that the Android Gradle plugin installs by default.
+            // Upstream asked for 3.10.2, which a CI runner does not have any more, so the
+            // build failed with "[CXX1300] CMake '3.10.2' was not found".
+            // Changing it changes the native library: the F-Droid build must use the same one.
+            version "3.22.1"
             // Provides a relative path to your CMake build script.
             path "CMakeLists.txt"
         }
