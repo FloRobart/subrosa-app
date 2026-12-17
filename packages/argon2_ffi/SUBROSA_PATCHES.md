@@ -96,6 +96,12 @@ the Dart implementation.
    and the library of the release would not match the one described by the recipe.
    `-Ddesign.codeux.ndkVersion=...` still overrides it, as upstream; `27.0.12077973` remains
    the fallback when the plugin is built on its own, outside of an application.
+9. `android/build.gradle`: Java 17 bytecode (`compileOptions` and the Kotlin `jvmTarget`),
+   compiled by the JDK that runs Gradle, like the application and the other plugins, instead
+   of upstream's `kotlin { jvmToolchain(17) }`. A toolchain makes Gradle look for a JDK 17
+   installed on the machine: the image of the F-Droid build server, where the CI builds the
+   release, has another JDK, and Gradle may not download one, so the build failed with
+   `Cannot find a Java installation on your machine ... matching: {languageVersion=17 ...}`.
 
 ## Upgrading
 
