@@ -109,7 +109,7 @@ class _AdvancedSettingsScreenState
           keyboardType: TextInputType.number,
           decoration: const InputDecoration(
             labelText: 'Tours de chiffrement',
-            helperText: 'Recommandé : 600000',
+            helperText: 'Recommandé : ${Constantes.defaultAesKdfRounds}',
           ),
           validator: _viewModel.validateAesRounds,
         ),
@@ -123,7 +123,8 @@ class _AdvancedSettingsScreenState
         decoration: const InputDecoration(
           labelText: 'Mémoire (Mio)',
           helperText:
-              'Recommandé : 64, minimum ${Constantes.minKdfMemoryMebibytes}',
+              'Recommandé : ${Constantes.defaultKdfMemoryMebibytes}, '
+              'minimum ${Constantes.minKdfMemoryMebibytes}',
         ),
         validator: _viewModel.validateMemory,
       ),
@@ -133,7 +134,7 @@ class _AdvancedSettingsScreenState
         keyboardType: TextInputType.number,
         decoration: const InputDecoration(
           labelText: 'Itérations',
-          helperText: 'Recommandé : 3',
+          helperText: 'Recommandé : ${Constantes.defaultKdfIterations}',
         ),
         validator: _viewModel.validateIterations,
       ),
@@ -143,7 +144,7 @@ class _AdvancedSettingsScreenState
         keyboardType: TextInputType.number,
         decoration: const InputDecoration(
           labelText: 'Parallélisme',
-          helperText: 'Recommandé : 2',
+          helperText: 'Recommandé : ${Constantes.defaultKdfParallelism}',
         ),
         validator: _viewModel.validateParallelism,
       ),

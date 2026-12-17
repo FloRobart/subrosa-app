@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:subrosa_app/config/constantes.dart';
 import 'package:subrosa_app/domain/models/vault/vault_security_settings.dart';
 import 'package:subrosa_app/domain/use_cases/vault/vault_usecase.dart';
+import 'package:subrosa_app/utils/argon2_cost_limit.dart';
 
 /// ViewModel of the advanced KeePass settings form.
 class AdvancedSettingsViewModel extends ChangeNotifier {
@@ -57,13 +58,19 @@ class AdvancedSettingsViewModel extends ChangeNotifier {
   }
 
   /// Error message of a numeric field, null when its value is within the limits.
-  String? validateRange(String? value, int minimum, int maximum) {
+  /// [rangeDetail] ends the message of a value out of the limits, to say what they depend on.
+  String? validateRange(
+    String? value,
+    int minimum,
+    int maximum, {
+    String rangeDetail = '',
+  }) {
     final number = int.tryParse(value?.trim() ?? '');
     if (number == null) {
       return 'Nombre entier attendu';
     }
     if (number < minimum || number > maximum) {
-      return 'Entre $minimum et $maximum';
+      return 'Entre $minimum et $maximum$rangeDetail';
     }
 
     return null;
@@ -75,11 +82,32 @@ class AdvancedSettingsViewModel extends ChangeNotifier {
     Constantes.maxKdfMemoryMebibytes,
   );
 
-  String? validateIterations(String? value) => validateRange(
-    value,
-    Constantes.minKdfIterations,
-    Constantes.maxKdfIterations,
-  );
+  /// The more memory, the fewer iterations: their product is limited by
+  /// [Constantes.maxKdfCostMebibyteIterations].
+  String? validateIterations(String? value) {
+    final memoryMebibytes = _typedMemoryWithinLimits();
+
+    return validateRange(
+      value,
+      Constantes.minKdfIterations,
+      maxArgon2IterationsForMebibytes(memoryMebibytes),
+      rangeDetail: ' avec $memoryMebibytes Mio de mémoire',
+    );
+  }
+
+  /// The memory typed in its field, brought back within its limits. A memory out of
+  /// its limits shows its own error: the iterations are checked against the closest
+  /// valid memory instead.
+  int _typedMemoryWithinLimits() {
+    final typedMemory =
+        int.tryParse(memoryController.text.trim()) ??
+        Constantes.minKdfMemoryMebibytes;
+
+    return typedMemory.clamp(
+      Constantes.minKdfMemoryMebibytes,
+      Constantes.maxKdfMemoryMebibytes,
+    );
+  }
 
   String? validateParallelism(String? value) => validateRange(
     value,
