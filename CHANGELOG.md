@@ -19,6 +19,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ### Changed
 
+- Dérivation de clé des nouveaux coffres : Argon2id avec 10 itérations par défaut au lieu de 3 (64 Mio, parallélisme 2 inchangés). Les coffres existants gardent leurs réglages ; « Revenir aux valeurs recommandées » dans les options avancées propose les nouveaux.
+- Synchronisation : la clé de l'enveloppe est dérivée avec les paramètres par défaut des coffres (Argon2id, 64 Mio, 10 itérations au lieu de 3), pour qu'une copie volée du serveur soit aussi dure à forcer qu'un coffre par défaut. Les enveloppes envoyées par une version de développement ne sont plus lisibles : le coffre doit être supprimé du serveur puis renvoyé.
 - Remplissage automatique : un compte n'est plus proposé parce que le nom de l'application ressemble à son site ; seuls les comptes du site vérifié ou liés à l'application (`androidapp://`) le sont.
 - « Utiliser un autre fichier » n'est plus proposé dans la fenêtre de remplissage automatique, et son message dit où retrouver le coffre.
 - Synchronisation : un nom déjà pris sur le serveur crée le coffre sous un nom numéroté ; un serveur occupé (`429`, `503`) est réessayé plus tard, avec un délai qui double à chaque refus, sans être signalé comme une erreur.
@@ -36,6 +38,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ### Fixed
 
+- Un fichier KeePass avec plus de 100 itérations Argon2 (64 Mio et 125 itérations, écrit par KeePassDX par exemple) était refusé à l'ouverture (« Ce fichier ne peut pas être ouvert. »). La limite porte désormais sur la mémoire × les itérations, plafonnée au coût de 512 Mio avec 100 itérations : moins de mémoire autorise plus d'itérations (800 avec 64 Mio), plus de mémoire en autorise moins (50 avec 1024 Mio, le maximum de mémoire). Les options avancées suivent la même règle.
 - Synchronisation : après la restauration d'une sauvegarde du serveur, un appareil pouvait écraser sans les voir les modifications envoyées depuis par un autre appareil, car le serveur redonnait le même numéro de version à un autre contenu. L'appareil désigne désormais le contenu dont il part par son empreinte SHA-256 (en-tête `If-Match`), et le serveur refuse tout envoi qui ne part pas de son contenu actuel. Un appareil dont la dernière version a été effacée par la restauration la renvoie au serveur après avoir fusionné le contenu actuel.
 - Après la connexion, l'écran « Compte et synchronisation » n'avait plus de bouton retour.
 - Ouvrir l'écran « Compte et synchronisation » effaçait l'erreur de synchronisation ou la demande du mot de passe du fichier du serveur, et avec elle le bouton pour le saisir.

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:kdbx/kdbx.dart';
 import 'package:kdbx/kdbx_advanced.dart';
 import 'package:subrosa_app/config/constantes.dart';
+import 'package:subrosa_app/utils/argon2_cost_limit.dart';
 
 /// Thrown before any key derivation when the header of a file asks for more memory or
 /// time than the application allows: such a file would freeze or crash the device.
@@ -18,6 +19,8 @@ class KdbxUnsafeHeaderException implements KdbxException {
 /// Checks the key derivation parameters announced by a file against the limits of the
 /// application, so that a crafted file (for example from a compromised server) cannot
 /// make the device derive a key with gigabytes of memory or billions of rounds.
+/// The Argon2 iterations are limited together with the memory, by the cost of the
+/// derivation: a file with little memory may use many iterations.
 ///
 /// The lower bounds matter as much as the upper ones: a UInt64 above 2^63 reads as a
 /// negative Dart integer, and the native Argon2 library receives the parameters as
@@ -82,11 +85,14 @@ class KdbxHeaderLimits {
       _minMemoryBytes,
       _maxMemoryBytes,
     );
+
+    /* Checked after the memory, which is now known to be positive: the limit of the
+       iterations depends on it (see Constantes.maxKdfCostMebibyteIterations) */
     _requireWithin(
-      'Argon2 iterations',
+      'Argon2 iterations with $memoryBytes bytes of memory',
       iterations,
       1,
-      Constantes.maxKdfIterations,
+      maxArgon2IterationsFor(memoryBytes: memoryBytes),
     );
     _requireWithin(
       'Argon2 parallelism',

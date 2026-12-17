@@ -6,6 +6,7 @@ import 'package:kdbx/kdbx_advanced.dart';
 import 'package:subrosa_app/config/constantes.dart';
 import 'package:subrosa_app/data/services/kdbx/kdbx_header_limits.dart';
 import 'package:subrosa_app/data/services/kdbx/kdbx_service.dart';
+import 'package:subrosa_app/utils/argon2_cost_limit.dart';
 
 import '../../../helpers/test_container.dart';
 
@@ -61,42 +62,87 @@ void main() {
     test('accepts a file within the limits', () async {
       final bytes = await saveSmallVault();
 
-      expect(() => KdbxHeaderLimits.check(bytes), returnsNormally);
+      for (final withinLimits in [
+        bytes,
+        headerWithArgon2(bytes, memoryBytes: 512 * mebibyte, iterations: 100),
+        headerWithArgon2(
+          bytes,
+          memoryBytes: Constantes.maxKdfMemoryMebibytes * mebibyte,
+          iterations: maxArgon2IterationsForMebibytes(
+            Constantes.maxKdfMemoryMebibytes,
+          ),
+        ),
+      ]) {
+        expect(() => KdbxHeaderLimits.check(withinLimits), returnsNormally);
+      }
+    });
+
+    /* KeePassDX writes such files: refused while the iterations had a limit of their own */
+    test('accepts many iterations with a moderate memory', () async {
+      final bytes = await saveSmallVault();
+
+      expect(
+        () => KdbxHeaderLimits.check(
+          headerWithArgon2(bytes, memoryBytes: 64 * mebibyte, iterations: 125),
+        ),
+        returnsNormally,
+      );
       expect(
         () => KdbxHeaderLimits.check(
           headerWithArgon2(
             bytes,
-            memoryBytes: Constantes.maxKdfMemoryMebibytes * mebibyte,
+            memoryBytes: 64 * mebibyte,
+            iterations: maxArgon2IterationsForMebibytes(64),
           ),
         ),
         returnsNormally,
       );
     });
 
+    test('refuses a header asking for more memory than allowed', () async {
+      final bytes = await saveSmallVault();
+
+      expect(
+        () => KdbxHeaderLimits.check(
+          headerWithArgon2(
+            bytes,
+            memoryBytes: (Constantes.maxKdfMemoryMebibytes + 1) * mebibyte,
+          ),
+        ),
+        throwsA(isA<KdbxUnsafeHeaderException>()),
+      );
+    });
+
     test(
-      'refuses a header asking for more memory or iterations than allowed',
+      'refuses a header whose memory times iterations is above the limit',
       () async {
         final bytes = await saveSmallVault();
 
-        expect(
-          () => KdbxHeaderLimits.check(
-            headerWithArgon2(
-              bytes,
-              memoryBytes: (Constantes.maxKdfMemoryMebibytes + 1) * mebibyte,
-            ),
+        for (final crafted in [
+          headerWithArgon2(bytes, memoryBytes: 512 * mebibyte, iterations: 101),
+          headerWithArgon2(
+            bytes,
+            memoryBytes: Constantes.maxKdfMemoryMebibytes * mebibyte,
+            iterations: 51,
           ),
-          throwsA(isA<KdbxUnsafeHeaderException>()),
-        );
-        expect(
-          () => KdbxHeaderLimits.check(
-            headerWithArgon2(
-              bytes,
-              memoryBytes: 8 * mebibyte,
-              iterations: Constantes.maxKdfIterations + 1,
-            ),
+          headerWithArgon2(
+            bytes,
+            memoryBytes: 64 * mebibyte,
+            iterations: maxArgon2IterationsForMebibytes(64) + 1,
           ),
-          throwsA(isA<KdbxUnsafeHeaderException>()),
-        );
+
+          /* The limit is computed without multiplying the iterations: no overflow */
+          headerWithArgon2(
+            bytes,
+            memoryBytes: 8 * mebibyte,
+            iterations: 1 << 62,
+          ),
+        ]) {
+          expect(
+            () => KdbxHeaderLimits.check(crafted),
+            throwsA(isA<KdbxUnsafeHeaderException>()),
+          );
+        }
       },
     );
 

@@ -23,7 +23,7 @@ class Constantes {
 
   /* Key derivation function defaults (Argon2id, as strong as the KeePassDX defaults) */
   static const int defaultKdfMemoryMebibytes = 64;
-  static const int defaultKdfIterations = 3;
+  static const int defaultKdfIterations = 10;
   static const int defaultKdfParallelism = 2;
   static const int defaultAesKdfRounds = 600000;
   static const int minKdfMemoryMebibytes = 32;
@@ -32,7 +32,15 @@ class Constantes {
   /// Above this memory, a phone with little RAM may fail to open the file: the user confirms.
   static const int kdfMemoryConfirmationMebibytes = 256;
   static const int minKdfIterations = 2;
-  static const int maxKdfIterations = 100;
+
+  /// Limit of the Argon2 cost, the memory in mebibytes times the iterations: the time of
+  /// the derivation grows with this product. The iterations have no limit of their own,
+  /// so a file with less memory may use more of them, as KeePassDX does (64 MiB and 125
+  /// iterations). The value is the cost of 512 MiB with 100 iterations, far above any
+  /// legitimate setting: from 30 seconds to one minute on a recent computer depending on
+  /// the parallelism, several minutes on a phone. The largest memory is still accepted,
+  /// with fewer iterations.
+  static const int maxKdfCostMebibyteIterations = 512 * 100;
   static const int minKdfParallelism = 1;
   static const int maxKdfParallelism = 16;
   static const int minAesKdfRounds = 10000;
@@ -92,15 +100,17 @@ class Constantes {
 
   /* Envelope wrapping the vault sent to the server (see VaultEnvelopeService).
      The key derivation parameters are fixed by the version of the envelope: the server
-     never sees which parameters protect a vault. They match the default KDF of a vault:
-     a vault whose KDF the user strengthened is better protected than its envelope. */
+     never sees which parameters protect a vault. They match the default KDF of a vault
+     (a test checks it): a vault whose KDF the user strengthened is better protected than
+     its envelope. Once the application is released, changing them makes the envelopes
+     already on the server unreadable: the envelope version must change with them. */
   static const int envelopeVersion = 2;
   static const int envelopeSaltLength = 32;
   static const int envelopeNonceLength = 12;
   static const int envelopeTagLength = 16;
   static const int envelopePaddingBlockBytes = 64 * 1024;
   static const int envelopeKdfMemoryMebibytes = 64;
-  static const int envelopeKdfIterations = 3;
+  static const int envelopeKdfIterations = 10;
   static const int envelopeKdfParallelism = 2;
 
   /* Autofill: the longest wait for the server before the window closes, once an account

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:subrosa_app/config/constantes.dart';
 import 'package:subrosa_app/data/services/kdbx/kdbx_service.dart';
 import 'package:subrosa_app/data/services/security/vault_envelope_service.dart';
+import 'package:subrosa_app/domain/models/vault/vault_security_settings.dart';
 
 import '../../../helpers/test_container.dart';
 
@@ -202,6 +203,18 @@ void main() {
       expect(key.key.every((byte) => byte == 0), isTrue);
       expect(key.salt.every((byte) => byte == 0), isTrue);
       expect(key.credentialsHash.every((byte) => byte == 0), isTrue);
+    });
+
+    /* A stolen copy of the server must be as hard to attack as a vault with the default
+       settings. Once released, the envelope version changes with these parameters */
+    test('derives its key with the default key derivation of a vault', () {
+      const production = VaultEnvelopeKdfParameters.production;
+      const vaultDefaults = VaultSecuritySettings();
+
+      expect(vaultDefaults.keyDerivation, KeyDerivationKind.argon2id);
+      expect(production.memoryMebibytes, vaultDefaults.memoryMebibytes);
+      expect(production.iterations, vaultDefaults.iterations);
+      expect(production.parallelism, vaultDefaults.parallelism);
     });
   });
 }
