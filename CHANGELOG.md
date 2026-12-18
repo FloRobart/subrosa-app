@@ -41,6 +41,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ### Fixed
 
+- Environ un dossier ou un compte sur quatre ne s'ouvrait pas et ramenait à l'accueil : son identifiant KeePass, écrit en base64, peut contenir un « / » qui coupait l'adresse de l'écran. Il y est désormais encodé, comme le « + » qui faisait créer à la racine du coffre un compte ajouté depuis un dossier.
 - Un fichier KeePass avec plus de 100 itérations Argon2 (64 Mio et 125 itérations, écrit par KeePassDX par exemple) était refusé à l'ouverture (« Ce fichier ne peut pas être ouvert. »). La limite porte désormais sur la mémoire × les itérations, plafonnée au coût de 512 Mio avec 100 itérations : moins de mémoire autorise plus d'itérations (800 avec 64 Mio), plus de mémoire en autorise moins (50 avec 1024 Mio, le maximum de mémoire). Les options avancées suivent la même règle.
 - Synchronisation : après la restauration d'une sauvegarde du serveur, un appareil pouvait écraser sans les voir les modifications envoyées depuis par un autre appareil, car le serveur redonnait le même numéro de version à un autre contenu. L'appareil désigne désormais le contenu dont il part par son empreinte SHA-256 (en-tête `If-Match`), et le serveur refuse tout envoi qui ne part pas de son contenu actuel. Un appareil dont la dernière version a été effacée par la restauration la renvoie au serveur après avoir fusionné le contenu actuel.
 - Après la connexion, l'écran « Compte et synchronisation » n'avait plus de bouton retour.
