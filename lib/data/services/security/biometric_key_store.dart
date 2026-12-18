@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +7,7 @@ import 'package:subrosa_app/config/secure_storage_keys.dart';
 import 'package:subrosa_app/data/services/security/biometric_key_channel.dart';
 import 'package:subrosa_app/data/services/security/biometric_service.dart';
 import 'package:subrosa_app/domain/models/vault/vault_exceptions.dart';
+import 'package:subrosa_app/utils/platform_info.dart';
 
 /// Provides an instance of [BiometricKeyStore].
 final biometricKeyStoreProvider = Provider<BiometricKeyStore>((ref) {
@@ -57,7 +57,7 @@ class BiometricKeyStore {
   /// Throws [BiometricCancelledException] when the user does not authenticate and
   /// [BiometricUnavailableException] when the platform cannot protect the key.
   Future<void> storeKey(Uint8List keyHash, {required String reason}) async {
-    if (Platform.isAndroid) {
+    if (PlatformInfo.isAndroid) {
       return _androidKeyChannel.storeKey(keyHash, _androidPromptTexts);
     }
 
@@ -79,7 +79,7 @@ class BiometricKeyStore {
   /// [BiometricKeyInvalidatedException] when the key cannot be used any more, for
   /// example because the enrolled biometrics changed.
   Future<Uint8List> readKey({required String reason}) async {
-    if (Platform.isAndroid) {
+    if (PlatformInfo.isAndroid) {
       return _androidKeyChannel.readKey(_androidPromptTexts);
     }
 
@@ -100,7 +100,7 @@ class BiometricKeyStore {
   /*========*/
   /// Forgets the key. A key that cannot be reached any more is as good as deleted.
   Future<void> deleteKey() async {
-    if (Platform.isAndroid) {
+    if (PlatformInfo.isAndroid) {
       return _androidKeyChannel.deleteKey();
     }
 

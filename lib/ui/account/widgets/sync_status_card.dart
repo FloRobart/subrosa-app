@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:subrosa_app/config/app_mode.dart';
 import 'package:subrosa_app/domain/models/settings/app_settings.dart';
 import 'package:subrosa_app/domain/models/sync/sync_exceptions.dart';
 import 'package:subrosa_app/domain/models/sync/sync_state.dart';
@@ -207,6 +208,10 @@ class SyncStatusCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final state = ref.watch(syncStateProvider);
+
+    /* The vault of the web version only outlives its page on the server: its
+       synchronisation can be neither turned off nor unlinked */
+    final canStopSynchronising = ref.read(appModeProvider) != AppMode.web;
     final settings =
         ref.watch(appSettingsProvider).value ?? const AppSettings();
     final isSyncing = state.status == SyncStatus.syncing;
@@ -220,17 +225,18 @@ class SyncStatusCard extends ConsumerWidget {
             title: 'Synchronisation',
           ),
 
-          SwitchListTile.adaptive(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Synchroniser ce coffre'),
-            subtitle: const Text(
-              'Le fichier chiffré est envoyé après chaque modification, et les modifications '
-              'de vos autres appareils sont récupérées à chaque ouverture',
+          if (canStopSynchronising)
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Synchroniser ce coffre'),
+              subtitle: const Text(
+                'Le fichier chiffré est envoyé après chaque modification, et les modifications '
+                'de vos autres appareils sont récupérées à chaque ouverture',
+              ),
+              value: settings.syncEnabled,
+              onChanged: (enabled) =>
+                  ref.read(accountViewModelProvider).setSyncEnabled(enabled),
             ),
-            value: settings.syncEnabled,
-            onChanged: (enabled) =>
-                ref.read(accountViewModelProvider).setSyncEnabled(enabled),
-          ),
 
           if (settings.syncEnabled) ...[
             Row(
@@ -283,7 +289,7 @@ class SyncStatusCard extends ConsumerWidget {
               ),
             ],
 
-            if (state.remoteVaultId != null) ...[
+            if (canStopSynchronising && state.remoteVaultId != null) ...[
               const SizedBox(height: 8),
               TextButton.icon(
                 onPressed: () => _unlink(context, ref),

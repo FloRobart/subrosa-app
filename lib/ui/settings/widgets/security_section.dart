@@ -240,17 +240,22 @@ class SecuritySection extends ConsumerWidget {
 
           const SizedBox(height: 8),
 
-          SwitchListTile.adaptive(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Déverrouillage biométrique'),
-            subtitle: Text(
-              _biometricsDescription(viewModel, available: biometricsAvailable),
+          /* A browser gives no access to the biometrics of the device */
+          if (!viewModel.isWeb)
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Déverrouillage biométrique'),
+              subtitle: Text(
+                _biometricsDescription(
+                  viewModel,
+                  available: biometricsAvailable,
+                ),
+              ),
+              value: settings.biometricUnlockEnabled,
+              onChanged: biometricsAvailable
+                  ? (enable) => _toggleBiometrics(context, ref, enable)
+                  : null,
             ),
-            value: settings.biometricUnlockEnabled,
-            onChanged: biometricsAvailable
-                ? (enable) => _toggleBiometrics(context, ref, enable)
-                : null,
-          ),
 
           if (viewModel.isAndroid)
             SwitchListTile.adaptive(

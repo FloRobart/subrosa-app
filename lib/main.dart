@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -15,11 +14,14 @@ import 'package:subrosa_app/data/services/autofill/domain_matching_providers.dar
 import 'package:subrosa_app/domain/use_cases/auth/login/login_usecase.dart';
 import 'package:subrosa_app/domain/use_cases/autofill/autofill_usecase.dart';
 import 'package:subrosa_app/domain/use_cases/settings/settings_usecase.dart';
+import 'package:subrosa_app/domain/use_cases/web/web_session_usecase.dart';
+import 'package:subrosa_app/utils/platform_info.dart';
 
 final _logger = Logger('main');
 
 void main() {
-  runSubRosa(AppMode.standard);
+  /* The same code runs in a browser, where the vault comes from the server */
+  runSubRosa(kIsWeb ? AppMode.web : AppMode.standard);
 }
 
 /// Entry point used by the Android autofill service (see AutofillActivity.kt).
@@ -35,11 +37,14 @@ void runSubRosa(AppMode mode) {
     () async {
       WidgetsFlutterBinding.ensureInitialized();
 
-      /// Set system UI mode to manual to control status bar and navigation bar visibility
-      SystemChrome.setEnabledSystemUIMode(
-        SystemUiMode.manual,
-        overlays: [SystemUiOverlay.top, SystemUiOverlay.bottom],
-      );
+      /// Set system UI mode to manual to control status bar and navigation bar visibility.
+      /// A browser has no such bars, and does not answer this call.
+      if (!kIsWeb) {
+        SystemChrome.setEnabledSystemUIMode(
+          SystemUiMode.manual,
+          overlays: [SystemUiOverlay.top, SystemUiOverlay.bottom],
+        );
+      }
 
       /// The logs of the services (for example a native Argon2 library that fails its
       /// self-test and is replaced by the pure Dart one) are printed in debug builds only:
@@ -95,6 +100,13 @@ Future<void> _applyStartupSettings(
 ) async {
   await container.read(settingsUseCaseProvider).applyPlatformSettings();
 
+  /* A browser keeps no vault from one visit to the next: the web version starts
+     every visit from the account */
+  if (mode == AppMode.web) {
+    await container.read(webSessionUseCaseProvider).startVisit();
+    return;
+  }
+
   /* The autofill window starts while the application may be waiting for a login code:
      the user fills the password of the mailbox with SubRosa to read that code. The
      pending login belongs to the application, which is the only one to forget it */
@@ -102,7 +114,7 @@ Future<void> _applyStartupSettings(
     await container.read(loginUseCaseProvider).discardPendingLogin();
   }
 
-  if (!Platform.isAndroid) {
+  if (!PlatformInfo.isAndroid) {
     return;
   }
   try {

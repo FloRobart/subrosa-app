@@ -15,3 +15,18 @@ String useAnotherFileMessage(VaultFileInfo? file) {
   return 'Le coffre actuel reste dans le stockage privé de l\'application : vous pourrez '
       'le rouvrir depuis l\'écran d\'accueil, dans « Coffres de cet appareil ». $consequences';
 }
+
+/// Explains what happens to the vault of the web version when the user opens another
+/// one: the page forgets it, the server keeps it with the changes it received.
+String openAnotherVaultOnWebMessage({required bool hasUnsentChanges}) {
+  const keptOnServer =
+      'Ce coffre est fermé dans ce navigateur. Il reste sur le serveur : vous pourrez le '
+      'rouvrir depuis la liste de vos coffres.';
+  if (!hasUnsentChanges) {
+    return keptOnServer;
+  }
+
+  return '$keptOnServer Attention : des modifications ne sont pas encore envoyées au '
+      'serveur, elles seront perdues. Déverrouillez le coffre et attendez leur envoi '
+      'pour les garder.';
+}

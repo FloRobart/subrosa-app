@@ -155,6 +155,9 @@ class VaultUseCase {
       kdbxFile = await kdbxService.open(bytes, credentials);
     } on KdbxInvalidKeyException {
       throw const InvalidMasterPasswordException();
+    } on Argon2UnavailableException {
+      /* The browser cannot derive the key: the file itself is fine */
+      rethrow;
     } on Object catch (error) {
       /* A damaged or unsupported file raises all kinds of errors, all shown the same way */
       throw VaultOpenException(error.toString());
@@ -276,6 +279,7 @@ class VaultUseCase {
   /// The file holds changes the server does not have: they are sent in a few seconds.
   Future<void> _announceWrittenChanges() async {
     await _markLocalChanges();
+    syncUseCase.showLocalChanges();
     syncUseCase.scheduleSynchronisation();
   }
 

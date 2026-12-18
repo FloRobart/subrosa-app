@@ -1,6 +1,6 @@
 # Politique de confidentialité de SubRosa
 
-*Dernière mise à jour : 10 décembre 2026 — version 1.2 de cette politique.*
+*Dernière mise à jour : 18 décembre 2026 — version 1.3 de cette politique.*
 *[English version](PRIVACY_POLICY.en.md).*
 
 SubRosa est un gestionnaire de mots de passe libre (licence GPL-3.0), compatible avec le format KeePass. Cette politique décrit ce que l'application fait des données qu'elle manipule. Elle est courte parce que l'application en fait peu : **aucune donnée n'est vendue, louée ni partagée** avec qui que ce soit, et **votre mot de passe principal ne quitte jamais votre appareil**.
@@ -14,6 +14,7 @@ Le code source est public et vérifiable : <https://github.com/FloRobart/subrosa
 - [Données traitées sur votre appareil](#données-traitées-sur-votre-appareil)
 - [Données envoyées à des serveurs (compte optionnel)](#données-envoyées-à-des-serveurs-compte-optionnel)
 - [Icônes des sites (optionnelles)](#icônes-des-sites-optionnelles)
+- [Version web](#version-web)
 - [Durées de conservation](#durées-de-conservation)
 - [Supprimer vos données](#supprimer-vos-données)
 - [Permissions Android](#permissions-android)
@@ -34,13 +35,14 @@ SubRosa est développée et publiée par Floris Robart, développeur indépendan
 | Votre coffre (comptes, mots de passe, notes) | Un fichier KeePass chiffré (`.kdbx`) dans le stockage privé de l'application, exclu des sauvegardes Android. |
 | Compte et synchronisation | **Optionnels.** Sans compte, l'application ne se connecte à aucun serveur (sauf aux sites de vos comptes si vous activez leurs icônes). |
 | Avec un compte | Votre adresse email sert à vous connecter ; le serveur de synchronisation reçoit **uniquement votre coffre enfermé dans une enveloppe chiffrée sur votre appareil**, qu'il ne peut pas lire. |
+| Version web | **Compte obligatoire.** Le coffre est téléchargé chiffré depuis le serveur et ouvert dans le navigateur, qui n'en garde aucune copie. Le jeton de session et votre adresse email restent dans le navigateur. |
 | Icônes des sites | **Optionnelles, désactivées par défaut.** Si vous les activez, l'application demande l'icône de chaque site directement à ce site, sans aucun serveur intermédiaire. |
 | Pistage, publicité, statistiques | Aucun. Aucun SDK tiers, aucun rapport de plantage, aucun journal en version publiée. |
 | Vente ou partage de données | Jamais. |
 
 # Données traitées sur votre appareil
 
-Tout ce qui suit reste sur votre appareil et n'est envoyé nulle part, sauf la synchronisation optionnelle décrite plus bas.
+Tout ce qui suit reste sur votre appareil et n'est envoyé nulle part, sauf la synchronisation optionnelle décrite plus bas. La version web, dans un navigateur, fonctionne autrement : voir [Version web](#version-web).
 
 - **Le coffre.** Vos comptes (identifiant, mot de passe, site, notes, champs supplémentaires, historique des modifications) sont enregistrés dans un fichier au format KeePass 4, chiffré avec AES-256 (ou ChaCha20) à partir d'une clé dérivée de votre mot de passe principal (Argon2id par défaut). Le fichier est rangé dans le stockage privé de l'application : les autres applications ne peuvent pas le lire, et il est exclu des sauvegardes Android et des transferts entre appareils (`allowBackup="false"`). Sur ordinateur, vous pouvez aussi utiliser un fichier KeePass à l'emplacement de votre choix.
 - **Le mot de passe principal.** Il n'est jamais enregistré. Il reste en mémoire le temps que le coffre est déverrouillé, et la clé qui en est dérivée est effacée (remplie de zéros) au verrouillage.
@@ -55,12 +57,12 @@ Tout ce qui suit reste sur votre appareil et n'est envoyé nulle part, sauf la s
 
 # Données envoyées à des serveurs (compte optionnel)
 
-L'application ne se connecte à aucun serveur tant que vous ne créez pas de compte. Si vous le faites, deux serveurs interviennent, toujours en HTTPS (une version publiée de l'application refuse de démarrer avec une adresse non chiffrée). Ils sont exploités par l'auteur de l'application (`<lieu d'hébergement des serveurs à préciser>`) :
+L'application ne se connecte à aucun serveur tant que vous ne créez pas de compte (la version web, elle, en demande un). Si vous le faites, deux serveurs interviennent, toujours en HTTPS (une version publiée de l'application refuse de démarrer avec une adresse non chiffrée). Ils sont exploités par l'auteur de l'application (`<lieu d'hébergement des serveurs à préciser>`) :
 
 - **FlorAccess** (serveur d'authentification, `https://api.floraccess.florobart.fr`) reçoit votre **adresse email** pour vous envoyer un code de connexion, puis délivre un jeton de session. C'est la seule donnée personnelle transmise. Code source : <https://github.com/FloRobart/FlorAccess_server>.
 - **SubRosa API** (serveur de synchronisation, `https://api.subrosa.florobart.fr`) reçoit **votre coffre enfermé dans une enveloppe chiffrée sur votre appareil** : avant l'envoi, l'application ajoute autour du fichier KeePass une seconde couche de chiffrement (AES-256-GCM, clé dérivée de votre mot de passe principal), de sorte que le serveur ne voit ni le fichier, ni son en-tête, ni sa taille exacte (arrondie à 64 Kio). Il enregistre, pour chaque coffre : votre identifiant d'utilisateur FlorAccess (un numéro), le nom du fichier (par défaut `subrosa_keepass_<date de création>.kdbx`), les octets de l'enveloppe, leur taille et leur empreinte SHA-256, un numéro de version, les dates de création et de modification. Il ne garde que la dernière version envoyée. Le serveur **ne connaît ni votre mot de passe principal, ni la clé de chiffrement, ni le contenu du coffre** : il ne peut pas le lire, et une fuite de sa base de données ne livrerait que des enveloppes chiffrées, que seul votre mot de passe principal ouvre : choisissez-le solide. Son journal d'accès enregistre chaque requête avec au plus votre identifiant d'utilisateur, jamais votre email ; votre adresse IP sert à limiter le nombre de requêtes. Quand la synchronisation est activée, l'application demande aussi au serveur la version du coffre à chaque ouverture et à chaque retour dans l'application : le serveur voit donc à quels moments vous l'utilisez, jamais ce que vous y faites. Code source : <https://github.com/FloRobart/subrosa-api> et <https://github.com/FloRobart/subrosa-database>.
 
-Aucune autre destination : en dehors de ces deux serveurs et, si vous activez leurs icônes, des sites de vos comptes, l'application n'appelle aucun autre service.
+Aucune autre destination : en dehors de ces deux serveurs, du serveur qui livre la version web et, si vous activez leurs icônes, des sites de vos comptes, l'application n'appelle aucun autre service.
 
 # Icônes des sites (optionnelles)
 
@@ -76,17 +78,30 @@ Quand elle est activée :
 
 Désactiver l'option efface aussitôt toutes les icônes gardées et leur clé.
 
+# Version web
+
+La version web (<https://app.subrosa.florobart.fr>) est la même application, ouverte dans un navigateur. Elle demande un compte : elle ne fonctionne qu'avec la synchronisation.
+
+- **Le coffre n'est jamais enregistré dans le navigateur.** Il est téléchargé depuis le serveur de synchronisation dans son enveloppe chiffrée, puis ouvert dans la page avec votre mot de passe principal. Chaque modification est renvoyée aussitôt au serveur, chiffrée de la même façon. Le coffre ne reste que dans la mémoire de la page : la fermer ou la recharger l'oublie. Le serveur de synchronisation ne reçoit rien de plus qu'avec l'application installée.
+- **Ce que garde le navigateur**, dans le stockage local du site : votre adresse email et le jeton de session, chiffrés avec une clé que le navigateur garde lui aussi ; vos préférences (thème, délais, options du générateur) ; l'état de la synchronisation du coffre ouvert et l'identifiant du dernier coffre ouvert, pour vous le proposer en premier. Ce chiffrement empêche de les lire à l'œil nu, pas à un programme qui s'exécuterait dans la page : n'utilisez la version web que sur un ordinateur de confiance.
+- **La déconnexion** efface du navigateur le jeton de session, le coffre ouvert et ce qui le reliait au serveur. Votre adresse email reste, pour pré-remplir la connexion suivante.
+- **Le serveur de la version web** (`app.subrosa.florobart.fr`) envoie le code de l'application au navigateur à chaque visite. Comme tout site, il voit votre adresse IP, l'heure, les fichiers demandés et le nom de votre navigateur, et les enregistre dans un journal d'accès limité en taille, qui ne garde que les requêtes les plus récentes. Il ne reçoit rien de votre coffre ni de votre compte : la page appelle elle-même FlorAccess et le serveur de synchronisation.
+- **Le code vient du serveur.** C'est le fonctionnement de tout site web : vous faites confiance à son auteur pour servir le code publié. L'application installée, elle, ne change qu'à ses mises à jour.
+- **Aucun cookie, aucune ressource d'un autre site** : la version web ne dépose aucun cookie et ne charge aucun script, aucune police et aucune image d'un autre site.
+
 # Durées de conservation
 
 - **Sur l'appareil** : tant que vous n'avez pas supprimé le coffre ou désinstallé l'application. La session du compte dure jusqu'à la déconnexion ou l'expiration du jeton.
+- **Dans le navigateur (version web)** : le coffre, jusqu'à la fermeture de la page ; le jeton de session, jusqu'à la déconnexion ou son expiration ; votre adresse email et vos préférences, jusqu'à la suppression du compte ou l'effacement des données du site dans le navigateur.
 - **Sur le serveur de synchronisation** : un coffre est conservé tant que vous ne le supprimez pas. Un coffre supprimé est effacé **immédiatement et définitivement** : le serveur n'en garde aucune copie, et il ne peut pas être restauré.
 - **Sur FlorAccess** : votre adresse email est conservée tant que votre compte existe.
 - **Icônes des sites** : dans le cache de l'application, redemandées au plus tard après 60 jours, et effacées dès que vous désactivez l'option (le système peut aussi vider ce cache pour libérer de l'espace).
 
 # Supprimer vos données
 
-- **Supprimer le coffre du serveur** : dans l'application, *Paramètres > Compte et synchronisation > Coffres sur le serveur*, menu du coffre, *Supprimer du serveur* (le coffre doit être déverrouillé). Le fichier de l'appareil n'est pas touché. L'effacement sur le serveur est immédiat et définitif.
+- **Supprimer le coffre du serveur** : dans l'application installée (la version web ne le propose pas), *Paramètres > Compte et synchronisation > Coffres sur le serveur*, menu du coffre, *Supprimer du serveur* (le coffre doit être déverrouillé). Le fichier de l'appareil n'est pas touché. L'effacement sur le serveur est immédiat et définitif.
 - **Se déconnecter** : *Paramètres > Compte et synchronisation > Se déconnecter*. Le jeton de session est supprimé de l'appareil et la synchronisation s'arrête ; le coffre reste sur l'appareil.
+- **Version web** : *Paramètres > Compte et synchronisation > Se déconnecter* efface du navigateur le jeton de session et le coffre ouvert. Effacer les données du site `app.subrosa.florobart.fr` dans les réglages du navigateur efface le reste (adresse email, préférences).
 - **Supprimer le coffre de l'appareil** : *Paramètres > Fichier KeePass > Supprimer le coffre de cet appareil* (irréversible, exportez une copie avant si besoin).
 - **Effacer les icônes des sites** : *Paramètres > Icônes des sites*, désactiver l'option.
 - **Désinstaller l'application** supprime tout ce qu'elle gardait sur l'appareil : le coffre, les préférences, les icônes des sites, la clé biométrique et les jetons. Comme les sauvegardes Android sont désactivées, il n'en reste aucune copie dans le cloud.
@@ -106,7 +121,8 @@ Désactiver l'option efface aussitôt toutes les icônes gardées et leur clé.
 - Aucune mesure d'audience, aucune publicité, aucun rapport de plantage, aucun SDK tiers.
 - Aucune donnée vendue, louée ni partagée avec des tiers.
 - Aucun accès aux contacts, à la position, à l'appareil photo, au micro ou aux SMS.
-- Aucune connexion réseau sans compte, sauf vers les sites de vos comptes si vous activez leurs icônes.
+- Aucune connexion réseau sans compte, sauf vers les sites de vos comptes si vous activez leurs icônes (la version web, elle, demande un compte).
+- Aucun cookie dans la version web.
 
 # Enfants
 

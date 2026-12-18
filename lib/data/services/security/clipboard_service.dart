@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
@@ -104,15 +105,24 @@ class ClipboardService {
 
   /// Removal of the platforms without the native one: empties the clipboard unless it
   /// can be read and holds something else. When it cannot be read, it is emptied anyway.
+  ///
+  /// A browser asks the user before a page reads the clipboard: the web version empties
+  /// it without reading. A browser also refuses to write to the clipboard while the page
+  /// is not in front: the secret then stays until the user empties it.
   Future<void> _clearFromDart(String copiedSecret) async {
     _secretCopied = false;
     _copiedSecret = null;
     _clearTimer = null;
 
-    if (await _clipboardHoldsAnotherValue(copiedSecret)) {
+    if (!kIsWeb && await _clipboardHoldsAnotherValue(copiedSecret)) {
       return;
     }
-    await Clipboard.setData(const ClipboardData(text: ''));
+
+    try {
+      await Clipboard.setData(const ClipboardData(text: ''));
+    } on PlatformException catch (error) {
+      _logger.warning('Clipboard not emptied: ${error.code}');
+    }
   }
 
   Future<bool> _clipboardHoldsAnotherValue(String copiedSecret) async {

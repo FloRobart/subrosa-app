@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:subrosa_app/config/app_mode.dart';
 import 'package:subrosa_app/data/services/auth/auth_manager.dart';
+import 'package:subrosa_app/data/services/sync/sync_state_notifier.dart';
 import 'package:subrosa_app/data/services/vault/vault_session_manager.dart';
 import 'package:subrosa_app/domain/models/auth/auth_exceptions.dart';
 import 'package:subrosa_app/domain/models/sync/sync_exceptions.dart';
@@ -37,12 +39,30 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     });
   }
 
+  bool get _isWeb => ref.read(appModeProvider) == AppMode.web;
+
+  /// What the logout does to the vault: the applications keep it in their file, the
+  /// web version forgets it with what it did not send yet.
+  String _logoutMessage() {
+    if (!_isWeb) {
+      return 'La synchronisation s\'arrête jusqu\'à la prochaine connexion. Le coffre reste sur l\'appareil.';
+    }
+
+    const forgotten =
+        'Le coffre ouvert est fermé et oublié par ce navigateur. Il reste sur le serveur.';
+    if (!ref.read(syncStateProvider).hasLocalChanges) {
+      return forgotten;
+    }
+
+    return '$forgotten Attention : des modifications ne sont pas encore envoyées au '
+        'serveur, elles seront perdues.';
+  }
+
   Future<void> _logout() async {
     final confirmed = await showConfirmationDialog(
       context,
       title: 'Se déconnecter',
-      message:
-          'La synchronisation s\'arrête jusqu\'à la prochaine connexion. Le coffre reste sur l\'appareil.',
+      message: _logoutMessage(),
       confirmLabel: 'Se déconnecter',
     );
     if (!confirmed) {
@@ -64,6 +84,13 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
   /// Deletes the account and the vaults it keeps on the server, after the confirmation of
   /// the user: the master password of the open vault, or a typed word without vault.
   Future<void> _deleteAccount() async {
+    if (_isWeb && !await _confirmLossOfWebVaults()) {
+      return;
+    }
+    if (!mounted) {
+      return;
+    }
+
     final isUnlocked =
         ref.read(vaultSessionProvider).status == VaultStatus.unlocked;
     final confirmation = await showAccountDeletionDialog(
@@ -83,7 +110,9 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       if (mounted) {
         showAppSnackBar(
           context,
-          'Compte supprimé. Les coffres de cet appareil sont toujours là.',
+          _isWeb
+              ? 'Compte supprimé.'
+              : 'Compte supprimé. Les coffres de cet appareil sont toujours là.',
         );
       }
     } on Object catch (error) {
@@ -99,6 +128,21 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
         setState(() => _isDeletingAccount = false);
       }
     }
+  }
+
+  /// In the web version, the vaults only exist on the server: the user is reminded to
+  /// download a copy of each one to keep, before they are gone for good.
+  Future<bool> _confirmLossOfWebVaults() {
+    return showConfirmationDialog(
+      context,
+      title: 'Supprimer mon compte',
+      message:
+          'Vos coffres ne sont gardés que sur le serveur : ils seront perdus avec votre '
+          'compte. Téléchargez d\'abord une copie de chaque coffre à garder, depuis les '
+          'paramètres (« Télécharger une copie »).',
+      confirmLabel: 'Continuer',
+      isDestructive: true,
+    );
   }
 
   /// What failed, and whether something was deleted: the vaults of the server go first.
@@ -182,7 +226,9 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
             const SyncStatusCard(),
           ],
 
-          if (isAuthenticated) ...[
+          /* The web version lists the vaults of the account on a screen of their own,
+             shown while no vault is open in the page */
+          if (isAuthenticated && !_isWeb) ...[
             const SizedBox(height: 12),
             const RemoteVaultsCard(),
           ],

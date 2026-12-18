@@ -53,4 +53,9 @@ class SharedPreferencesKeys {
   static const String websiteIconsEnabled = 'website_icons_enabled';
   static const String websiteIconsProposalAnswered =
       'website_icons_proposal_answered';
+
+  /* Web version */
+  /// The id of the vault of the server opened last in this browser, listed first after
+  /// a reload. The vault itself never stays in the browser.
+  static const String webLastOpenedVaultId = 'web_last_opened_vault_id';
 }

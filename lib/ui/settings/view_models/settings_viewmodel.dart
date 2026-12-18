@@ -1,16 +1,20 @@
-import 'dart:io';
-
 import 'package:flutter_autofill_service/flutter_autofill_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:subrosa_app/config/app_mode.dart';
 import 'package:subrosa_app/data/services/security/biometric_service.dart';
 import 'package:subrosa_app/domain/use_cases/autofill/autofill_usecase.dart';
 import 'package:subrosa_app/domain/use_cases/vault/vault_usecase.dart';
+import 'package:subrosa_app/domain/use_cases/web/web_session_usecase.dart';
+import 'package:subrosa_app/utils/platform_info.dart';
 
 /// Provides an instance of [SettingsViewModel].
 final settingsViewModelProvider = Provider<SettingsViewModel>((ref) {
+  final isWeb = ref.read(appModeProvider) == AppMode.web;
+
   return SettingsViewModel(
     vaultUseCase: ref.read(vaultUseCaseProvider),
     autofillUseCase: ref.read(autofillUseCaseProvider),
+    webSessionUseCase: isWeb ? ref.read(webSessionUseCaseProvider) : null,
   );
 });
 
@@ -21,7 +25,7 @@ final biometricAvailabilityProvider = FutureProvider<bool>((ref) {
 
 /// Provides the state of the Android autofill service, refreshed when asked.
 final autofillStatusProvider = FutureProvider<AutofillServiceStatus>((ref) {
-  if (!Platform.isAndroid) {
+  if (!PlatformInfo.isAndroid) {
     return AutofillServiceStatus.unsupported;
   }
 
@@ -33,14 +37,22 @@ class SettingsViewModel {
   SettingsViewModel({
     required this.vaultUseCase,
     required this.autofillUseCase,
+    this.webSessionUseCase,
   });
 
   final VaultUseCase vaultUseCase;
   final AutofillUseCase autofillUseCase;
 
-  bool get isAndroid => Platform.isAndroid;
+  /// The visits of the web version, null in the applications.
+  final WebSessionUseCase? webSessionUseCase;
 
-  bool get isWindows => Platform.isWindows;
+  /// True in the web version, where the vault comes from the server and lives in the
+  /// page: no biometrics, no icons of the websites, no file of the device.
+  bool get isWeb => webSessionUseCase != null;
+
+  bool get isAndroid => PlatformInfo.isAndroid;
+
+  bool get isWindows => PlatformInfo.isWindows;
 
   /// Throws [InvalidMasterPasswordException] when the password is wrong.
   Future<void> enableBiometrics(String masterPassword) {
@@ -73,9 +85,16 @@ class SettingsViewModel {
     return vaultUseCase.forgettingVaultEndsBiometricUnlock();
   }
 
-  /// Keeps the file on the device and goes back to the welcome screen.
+  /// Keeps the file on the device and goes back to the welcome screen. The web version
+  /// forgets the vault of the page with its link to the server, and goes back to the
+  /// vaults of the account.
   /// Throws [InvalidMasterPasswordException] when the password was needed and is wrong.
   Future<void> changeFile({String? masterPassword}) {
+    final webSession = webSessionUseCase;
+    if (webSession != null) {
+      return webSession.forgetVault();
+    }
+
     return vaultUseCase.forgetVault(masterPassword: masterPassword);
   }
 

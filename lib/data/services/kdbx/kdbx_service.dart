@@ -1,17 +1,23 @@
 import 'dart:typed_data';
 
 import 'package:argon2_ffi_base/argon2_ffi_base.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:kdbx/kdbx_advanced.dart';
 import 'package:subrosa_app/config/constantes.dart';
-import 'package:subrosa_app/data/services/kdbx/background_argon2.dart';
+import 'package:subrosa_app/data/services/kdbx/argon2_factory.dart'
+    if (dart.library.js_interop) 'package:subrosa_app/data/services/kdbx/web_argon2.dart';
 import 'package:subrosa_app/data/services/kdbx/kdbx_header_limits.dart';
 import 'package:subrosa_app/domain/models/vault/vault_security_settings.dart';
 
 /// Provides the single [KdbxService] of the application.
 final kdbxServiceProvider = Provider<KdbxService>((ref) {
-  return KdbxService(KdbxFormat(BackgroundArgon2.detect()));
+  /* A browser has neither the isolates, the gzip of dart:io nor the 64-bit integers the
+     kdbx package uses elsewhere: its pure Dart replacements are switched on */
+  KdbxFormat.dartWebWorkaround = kIsWeb;
+
+  return KdbxService(KdbxFormat(createPlatformArgon2()));
 });
 
 /// Creates, opens, saves and merges KeePass files through the kdbx package.
