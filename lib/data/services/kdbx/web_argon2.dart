@@ -21,7 +21,7 @@ Argon2 createPlatformArgon2() => WebArgon2(worker: Argon2WorkerClient());
 /// implementation on tiny parameters ([NativeArgon2SelfTest]): a wrong key would produce
 /// vaults that no other KeePass client can open.
 class WebArgon2 extends Argon2 {
-  WebArgon2({required Argon2WorkerClient worker}) : _worker = worker;
+  WebArgon2({required this._worker});
 
   final Argon2WorkerClient _worker;
 
