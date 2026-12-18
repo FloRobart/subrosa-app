@@ -1,12 +1,19 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:subrosa_app/data/repositories/vault_file/vault_file_repository_impl.dart';
 import 'package:subrosa_app/data/repositories/vault_file/vault_file_repository_local.dart';
+import 'package:subrosa_app/data/repositories/vault_file/vault_file_repository_web.dart';
 import 'package:subrosa_app/domain/models/vault/vault_file_info.dart';
 
-/// Provides an instance of [VaultFileRepository].
+/// Provides an instance of [VaultFileRepository]. A browser has no file system: the
+/// web version keeps the vault in the memory of the page only.
 final vaultFileRepositoryProvider = Provider<VaultFileRepository>((ref) {
+  if (kIsWeb) {
+    return VaultFileRepositoryWeb();
+  }
+
   return VaultFileRepositoryImpl(local: VaultFileRepositoryLocal());
 });
 

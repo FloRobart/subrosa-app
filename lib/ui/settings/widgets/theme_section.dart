@@ -8,6 +8,7 @@ import 'package:subrosa_app/ui/core/ui/utils/platform_messages.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/app_dialogs.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/card_container.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/section_title.dart';
+import 'package:subrosa_app/ui/settings/view_models/settings_viewmodel.dart';
 
 /// Choice of the theme mode and of the light and dark themes, import of JSON themes.
 class ThemeSection extends ConsumerWidget {
@@ -121,13 +122,16 @@ class ThemeSection extends ConsumerWidget {
             },
           ),
 
-          const SizedBox(height: 12),
+          /* The web version keeps no file in the browser, imported themes included */
+          if (!ref.read(settingsViewModelProvider).isWeb) ...[
+            const SizedBox(height: 12),
 
-          OutlinedButton.icon(
-            onPressed: () => _importTheme(context, ref),
-            icon: const Icon(Icons.file_upload_outlined),
-            label: const Text('Importer un thème (fichier JSON)'),
-          ),
+            OutlinedButton.icon(
+              onPressed: () => _importTheme(context, ref),
+              icon: const Icon(Icons.file_upload_outlined),
+              label: const Text('Importer un thème (fichier JSON)'),
+            ),
+          ],
         ],
       ),
     );

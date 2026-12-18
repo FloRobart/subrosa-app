@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:subrosa_app/config/constantes.dart';
 import 'package:subrosa_app/utils/public_suffix_list.dart';
 import 'package:subrosa_app/utils/punycode.dart';
@@ -58,8 +56,24 @@ class DomainMatcher {
     return registrableDomain(host) == registrableDomain(domain);
   }
 
-  static bool _isIpAddress(String host) =>
-      InternetAddress.tryParse(host) != null;
+  /// True for an IPv4 or an IPv6 address. [Uri] reads them rather than `dart:io`,
+  /// which does not exist in a browser.
+  static bool _isIpAddress(String host) {
+    return _isReadBy(Uri.parseIPv4Address, host) ||
+        _isReadBy(Uri.parseIPv6Address, host);
+  }
+
+  static bool _isReadBy(
+    List<int> Function(String address) parseAddress,
+    String host,
+  ) {
+    try {
+      parseAddress(host);
+      return true;
+    } on FormatException {
+      return false;
+    }
+  }
 
   /*==========*/
   /* WEBSITES */

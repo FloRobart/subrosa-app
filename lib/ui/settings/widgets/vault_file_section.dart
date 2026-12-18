@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:subrosa_app/data/services/sync/sync_state_notifier.dart';
 import 'package:subrosa_app/data/services/vault/vault_session_manager.dart';
 import 'package:subrosa_app/domain/models/platform/platform_exceptions.dart';
 import 'package:subrosa_app/domain/models/vault/vault_exceptions.dart';
+import 'package:subrosa_app/domain/models/vault/vault_file_info.dart';
 import 'package:subrosa_app/ui/core/ui/utils/platform_messages.dart';
 import 'package:subrosa_app/ui/core/ui/utils/vault_file_messages.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/app_dialogs.dart';
@@ -10,7 +12,9 @@ import 'package:subrosa_app/ui/core/ui/widgets/card_container.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/section_title.dart';
 import 'package:subrosa_app/ui/settings/view_models/settings_viewmodel.dart';
 
-/// The KeePass file: export a copy, use another file, delete it from the device.
+/// The KeePass file: export a copy, use another file, delete it from the device. In
+/// the web version the vault lives on the server: the page only downloads a copy of
+/// it, or opens another vault of the account.
 class VaultFileSection extends ConsumerWidget {
   const VaultFileSection({super.key});
 
@@ -29,7 +33,7 @@ class VaultFileSection extends ConsumerWidget {
           .read(settingsViewModelProvider)
           .exportVault(masterPassword);
       if (exported && context.mounted) {
-        showAppSnackBar(context, 'Copie du fichier enregistrée.');
+        showAppSnackBar(context, _exportedMessage(ref));
       }
     } on InvalidMasterPasswordException {
       if (context.mounted) {
@@ -50,11 +54,29 @@ class VaultFileSection extends ConsumerWidget {
     }
   }
 
+  static String _exportedMessage(WidgetRef ref) {
+    if (ref.read(settingsViewModelProvider).isWeb) {
+      return 'Copie du fichier téléchargée.';
+    }
+
+    return 'Copie du fichier enregistrée.';
+  }
+
+  static String _changeFileMessage(WidgetRef ref) {
+    if (ref.read(settingsViewModelProvider).isWeb) {
+      return openAnotherVaultOnWebMessage(
+        hasUnsentChanges: ref.read(syncStateProvider).hasLocalChanges,
+      );
+    }
+
+    return useAnotherFileMessage(ref.read(vaultSessionProvider).file);
+  }
+
   Future<void> _changeFile(BuildContext context, WidgetRef ref) async {
     final confirmed = await showConfirmationDialog(
       context,
-      title: 'Utiliser un autre fichier',
-      message: useAnotherFileMessage(ref.read(vaultSessionProvider).file),
+      title: _changeFileLabel(ref),
+      message: _changeFileMessage(ref),
       confirmLabel: 'Continuer',
     );
     if (!confirmed || !context.mounted) {
@@ -129,9 +151,23 @@ class VaultFileSection extends ConsumerWidget {
     );
   }
 
-  String _locationLabel(bool isExternal, String path) {
-    if (isExternal) {
-      return path;
+  static String _changeFileLabel(WidgetRef ref) {
+    if (ref.read(settingsViewModelProvider).isWeb) {
+      return 'Ouvrir un autre coffre';
+    }
+
+    return 'Utiliser un autre fichier';
+  }
+
+  String _locationText(VaultFileInfo? file, {required bool isWeb}) {
+    if (file == null) {
+      return '';
+    }
+    if (isWeb) {
+      return 'Sur le serveur, ouvert dans ce navigateur';
+    }
+    if (file.isExternal) {
+      return file.path;
     }
 
     return 'Dans le stockage privé de l\'application';
@@ -141,6 +177,7 @@ class VaultFileSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final file = ref.watch(vaultSessionProvider).file;
+    final isWeb = ref.read(settingsViewModelProvider).isWeb;
 
     return CardContainer(
       child: Column(
@@ -153,7 +190,7 @@ class VaultFileSection extends ConsumerWidget {
 
           Text(file?.name ?? '', style: theme.textTheme.titleSmall),
           Text(
-            file == null ? '' : _locationLabel(file.isExternal, file.path),
+            _locationText(file, isWeb: isWeb),
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -164,7 +201,11 @@ class VaultFileSection extends ConsumerWidget {
           OutlinedButton.icon(
             onPressed: () => _export(context, ref),
             icon: const Icon(Icons.save_alt_outlined),
-            label: const Text('Exporter une copie du fichier'),
+            label: Text(
+              isWeb
+                  ? 'Télécharger une copie (.kdbx)'
+                  : 'Exporter une copie du fichier',
+            ),
           ),
 
           const SizedBox(height: 8),
@@ -172,10 +213,11 @@ class VaultFileSection extends ConsumerWidget {
           OutlinedButton.icon(
             onPressed: () => _changeFile(context, ref),
             icon: const Icon(Icons.swap_horiz_outlined),
-            label: const Text('Utiliser un autre fichier'),
+            label: Text(_changeFileLabel(ref)),
           ),
 
-          if (file != null && !file.isExternal) ...[
+          /* The vault of the web version lives on the server, not on the device */
+          if (file != null && !file.isExternal && !isWeb) ...[
             const SizedBox(height: 8),
             TextButton.icon(
               onPressed: () => _deleteVault(context, ref),

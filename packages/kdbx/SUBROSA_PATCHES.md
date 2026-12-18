@@ -176,6 +176,13 @@ cannot open the databases created by recent versions of KeePassXC and KeePassDX.
       until the user moves one of the groups again.
     - Tests: `test/move_into_own_group_test.dart`.
 
+14. Attachments of the web version. With `KdbxFormat.dartWebWorkaround`, upstream already
+    reads and writes the body of a file with the pure Dart gzip of `package:archive`, but
+    the compressed attachments of a KDBX 3 file still went through the gzip of `dart:io`,
+    which throws in a browser.
+    - `lib/src/kdbx_binary.dart` (`_gzipDecode`, `_gzipEncode`): the same choice as
+      `KdbxFormat` between `package:archive` and `dart:io`.
+
 ## Prebuilt native library used by the tests
 
 `libargon2_ffi_plugin.so`, `argon2_ffi_plugin.dll` and `libargon2_ffi.dylib` come from the

@@ -1,0 +1,59 @@
+# Production only: the web version of the application, at https://app.subrosa.florobart.fr.
+# In development, run it in Chrome on the port the CORS of subrosa-api expects:
+#   flutter run -d chrome --web-port 26103 --dart-define-from-file=.env
+# No "build" section: a missing image must fail, not trigger a compilation on the server.
+services:
+  subrosa-app:
+    image: florobart/subrosa-app:${APP_VERSION:-latest}
+    restart: always
+
+    # No Docker healthcheck: the hardened image has neither a shell nor wget.
+    # Traefik checks the application over HTTP instead (dynamic/routes.yml of subrosa-proxy).
+
+    # No published port: the application is only reachable through Traefik
+    networks:
+      - subrosa-app-net
+
+    # ---- Privileges ----
+    user: "65532:65532"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ipc: none
+
+    # ---- Resource limits: a flood of requests must not affect the other containers ----
+    mem_limit: 128m
+    memswap_limit: 128m
+    cpus: 1
+    pids_limit: 64
+
+    # Access logs are driven by external requests: without rotation they could fill the disk
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+    # The only writable paths: nginx writes its PID file and its temporary folders here.
+    # The sizes prevent these in-memory mounts from filling up the memory.
+    tmpfs:
+      - /run/nginx:size=64k,mode=0700,uid=65532,gid=65532,noexec,nosuid,nodev
+      - /var/cache/nginx:size=1m,mode=0700,uid=65532,gid=65532,noexec,nosuid,nodev
+
+    # The addresses of the servers, read by the page when it starts (see .env.example).
+    # Anyone can download this file: it must never hold a secret.
+    volumes:
+      - type: bind
+        source: ./.env
+        target: /usr/share/nginx/html/assets/.env
+        read_only: true
+        bind:
+          create_host_path: false
+
+networks:
+  # No access to the outside: this container only serves static files to Traefik
+  subrosa-app-net:
+    name: subrosa-app-net
+    internal: true

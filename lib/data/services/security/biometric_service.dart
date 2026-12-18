@@ -1,8 +1,7 @@
-import 'dart:io';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:logging/logging.dart';
+import 'package:subrosa_app/utils/platform_info.dart';
 
 final _logger = Logger('BiometricService');
 
@@ -14,9 +13,9 @@ final biometricServiceProvider = Provider<BiometricService>((ref) {
 /// Fingerprint or face authentication of the device.
 ///
 /// The local_auth plugin has an implementation on Android, iOS, macOS and Windows
-/// (Windows Hello) but none on Linux: there, every call would raise instead of
-/// answering. The plugin is therefore never asked on an unsupported platform, and the
-/// biometric unlock is simply never offered.
+/// (Windows Hello) but none on Linux nor in a browser: there, every call would raise
+/// instead of answering. The plugin is therefore never asked on an unsupported platform,
+/// and the biometric unlock is simply never offered.
 class BiometricService {
   BiometricService(this._localAuthentication, {bool? platformSupported})
     : _platformSupported = platformSupported ?? platformSupportsBiometrics;
@@ -28,10 +27,10 @@ class BiometricService {
 
   /// True on the platforms where the local_auth plugin has an implementation.
   static bool get platformSupportsBiometrics {
-    return Platform.isAndroid ||
-        Platform.isIOS ||
-        Platform.isMacOS ||
-        Platform.isWindows;
+    return PlatformInfo.isAndroid ||
+        PlatformInfo.isIOS ||
+        PlatformInfo.isMacOS ||
+        PlatformInfo.isWindows;
   }
 
   /// True when the device has an enrolled biometric that the application can use.
@@ -73,7 +72,7 @@ class BiometricService {
         options: AuthenticationOptions(
           /* The Windows plugin throws on this option: Windows Hello always offers its
              PIN too, which is bound to the device like the face or the fingerprint */
-          biometricOnly: !Platform.isWindows,
+          biometricOnly: !PlatformInfo.isWindows,
           stickyAuth: true,
         ),
       );

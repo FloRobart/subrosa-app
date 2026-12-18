@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart' show GZipDecoder, GZipEncoder;
+import 'package:kdbx/src/kdbx_format.dart' show KdbxFormat;
 import 'package:kdbx/src/kdbx_header.dart';
 import 'package:kdbx/src/kdbx_xml.dart';
 import 'package:kdbx/src/utils/byte_utils.dart';
@@ -61,7 +63,7 @@ class KdbxBinary {
     final isCompressed = valueNode.getAttributeBool(KdbxXml.ATTR_COMPRESSED);
     var value = base64.decode(valueNode.text.trim());
     if (isCompressed) {
-      value = gzip.decode(value) as Uint8List;
+      value = _gzipDecode(value);
     }
     return KdbxBinary(
       isInline: isInline,
@@ -71,9 +73,25 @@ class KdbxBinary {
   }
 
   void saveToXml(XmlElement valueNode) {
-    final content = base64.encode(gzip.encode(value));
+    final content = base64.encode(_gzipEncode(value));
     valueNode.addAttributeBool(KdbxXml.ATTR_PROTECTED, isProtected);
     valueNode.addAttributeBool(KdbxXml.ATTR_COMPRESSED, true);
     valueNode.children.add(XmlText(content));
+  }
+
+  /// SubRosa patch: a browser has no gzip in dart:io. The web version uses the pure
+  /// Dart codec instead, like [KdbxFormat] does for the body of the file.
+  static Uint8List _gzipDecode(Uint8List bytes) {
+    if (KdbxFormat.dartWebWorkaround) {
+      return GZipDecoder().decodeBytes(bytes);
+    }
+    return gzip.decode(bytes) as Uint8List;
+  }
+
+  static List<int> _gzipEncode(Uint8List bytes) {
+    if (KdbxFormat.dartWebWorkaround) {
+      return GZipEncoder().encode(bytes);
+    }
+    return gzip.encode(bytes);
   }
 }

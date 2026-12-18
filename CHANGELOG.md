@@ -8,6 +8,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ### Added
 
+- Linux : chaque release publie le paquet Debian `subrosa-app-vX.Y.Z.deb` (amd64, Debian 12 et suivantes, Ubuntu 24.04 et suivantes), qui installe l'application dans `/opt/subrosa`, la commande `subrosa` et son entrée dans le menu des applications.
+- Version web, <https://app.subrosa.florobart.fr>, avec un compte : le coffre choisi est téléchargé dans son enveloppe chiffrée, déverrouillé et modifié dans le navigateur, et chaque modification repart aussitôt au serveur. Le navigateur n'en garde aucune copie : fermer la page oublie le coffre (le navigateur prévient si une modification n'est pas encore envoyée), et « Télécharger une copie (.kdbx) » l'enregistre sur l'ordinateur. Argon2 y est calculé en WebAssembly (hash-wasm, vendorisé) dans un Web Worker. Chaque release publie l'image Docker `florobart/subrosa-app` (nginx, Content-Security-Policy stricte).
 - Écran d'accueil : liste des « Coffres de cet appareil », pour rouvrir un coffre du stockage privé après avoir utilisé un autre fichier.
 - Synchronisation proposée une seule fois, par une carte en haut de la liste des comptes (« Activer » ou « Non merci ») ; « Activer » ouvre la connexion si besoin puis envoie le coffre, même vide. Si le compte a déjà un coffre sur le serveur, l'écran du compte laisse choisir au lieu d'en créer un second.
 - Synchronisation : avant le déverrouillage (démarrage, verrouillage, retour dans l'application), la version du serveur est vérifiée et une version plus récente téléchargée, encore chiffrée ; elle est fusionnée dès le déverrouillage. L'écran de déverrouillage indique si le coffre est à jour avec les autres appareils.
@@ -35,6 +37,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 - Synchronisation : enveloppe au format version 2, qui scelle le numéro de version du coffre. Les enveloppes de version 1, jamais publiées, ne sont plus lues : un coffre envoyé par une version de développement doit être supprimé du serveur puis renvoyé.
 - Serveur : un coffre supprimé du serveur l'est aussitôt et définitivement, et le serveur ne garde plus les versions précédentes (rien ne permettait de les récupérer). Un compte dispose d'un espace limité sur le serveur ; l'application explique quand il est atteint.
 - Politique de confidentialité : suppression immédiate sur le serveur, plus de versions précédentes conservées.
+- Politique de confidentialité 1.3 : version web (coffre jamais enregistré dans le navigateur, jeton de session et adresse email gardés dans le navigateur, code de l'application livré par le serveur à chaque visite).
 
 ### Fixed
 

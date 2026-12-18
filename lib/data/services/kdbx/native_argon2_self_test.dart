@@ -43,28 +43,64 @@ class NativeArgon2SelfTest {
     );
   }
 
+  /// The same check for an implementation that only derives asynchronously: the
+  /// WebAssembly build of the web version, which runs in a Web Worker.
+  Future<bool> passesAsync(
+    Future<Uint8List> Function(Argon2Arguments arguments) derive,
+  ) async {
+    for (final type in _checkedTypes) {
+      if (!await _derivesTheReferenceHashAsync(derive, type)) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
   bool _derivesTheReferenceHash(Argon2 candidate, int type) {
     final arguments = _argumentsFor(type);
-    final expectedHash = reference.argon2(arguments);
 
     try {
-      final candidateHash = candidate.argon2(arguments);
-      if (listEquals(candidateHash, expectedHash)) {
-        return true;
-      }
-
-      _logger.warning(
-        'Argon2 self-test failed: wrong hash for Argon2 type $type',
-      );
-      return false;
+      return _isReferenceHash(candidate.argon2(arguments), arguments);
     } catch (error, stackTrace) {
-      _logger.warning(
-        'Argon2 self-test failed for Argon2 type $type',
-        error,
-        stackTrace,
-      );
+      _logFailure(type, error, stackTrace);
       return false;
     }
+  }
+
+  Future<bool> _derivesTheReferenceHashAsync(
+    Future<Uint8List> Function(Argon2Arguments arguments) derive,
+    int type,
+  ) async {
+    final arguments = _argumentsFor(type);
+
+    try {
+      return _isReferenceHash(await derive(arguments), arguments);
+    } catch (error, stackTrace) {
+      _logFailure(type, error, stackTrace);
+      return false;
+    }
+  }
+
+  /// True when [candidateHash] is the hash the reference derives from [arguments].
+  bool _isReferenceHash(Uint8List candidateHash, Argon2Arguments arguments) {
+    final expectedHash = reference.argon2(arguments);
+    if (listEquals(candidateHash, expectedHash)) {
+      return true;
+    }
+
+    _logger.warning(
+      'Argon2 self-test failed: wrong hash for Argon2 type ${arguments.type}',
+    );
+    return false;
+  }
+
+  void _logFailure(int type, Object error, StackTrace stackTrace) {
+    _logger.warning(
+      'Argon2 self-test failed for Argon2 type $type',
+      error,
+      stackTrace,
+    );
   }
 
   /*===========*/

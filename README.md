@@ -19,6 +19,12 @@ SubRosa est un gestionnaire de mots de passe simple et sécurisé, compatible av
   - [Lancer en développement](#lancer-en-développement)
   - [Compiler](#compiler)
 - [Linux et Windows](#linux-et-windows)
+- [Version web](#version-web)
+  - [Ce que garde le navigateur](#ce-que-garde-le-navigateur)
+  - [Sécurité de la version web](#sécurité-de-la-version-web)
+  - [Différences avec l'application](#différences-avec-lapplication)
+  - [Développer la version web](#développer-la-version-web)
+  - [Déployer la version web](#déployer-la-version-web)
 - [Architecture](#architecture)
 - [Thèmes](#thèmes)
 - [Synchronisation](#synchronisation)
@@ -52,6 +58,7 @@ Android est la cible principale, Linux et Windows sont également supportés.
 - [x] Export d'une copie du fichier, changement du mot de passe principal
 - [x] Remplissage automatique des autres applications et navigateurs (Android 10+), avec comparaison des sites par la Public Suffix List
 - [x] Compte optionnel (FlorAccess) et synchronisation optionnelle avec `subrosa-api`
+- [x] Version web (<https://app.subrosa.florobart.fr>) avec un compte : le coffre est téléchargé chiffré, ouvert et modifié dans le navigateur, puis renvoyé au serveur ; rien n'en reste dans le navigateur
 - [ ] TOTP (volontairement hors périmètre)
 
 # Sécurité
@@ -81,7 +88,7 @@ Même stack technique qu'[Econoris](https://github.com/FloRobart/econoris-app) :
 
 - [Flutter](https://flutter.dev/) 3.44 / Dart 3.12
 - [flutter_riverpod](https://pub.dev/packages/flutter_riverpod) (état), [go_router](https://pub.dev/packages/go_router) (navigation), [dio](https://pub.dev/packages/dio) (HTTP), [freezed](https://pub.dev/packages/freezed) et [json_serializable](https://pub.dev/packages/json_serializable) (modèles)
-- [kdbx](https://github.com/authpass/kdbx.dart) + [argon2_ffi](https://pub.dev/packages/argon2_ffi) (format KeePass)
+- [kdbx](https://github.com/authpass/kdbx.dart) + [argon2_ffi](https://pub.dev/packages/argon2_ffi) (format KeePass), [hash-wasm](https://github.com/Daninet/hash-wasm) (Argon2 de la version web)
 - [flutter_secure_storage](https://pub.dev/packages/flutter_secure_storage), [local_auth](https://pub.dev/packages/local_auth), [file_picker](https://pub.dev/packages/file_picker), [path_provider](https://pub.dev/packages/path_provider)
 - [flutter_autofill_service](https://pub.dev/packages/flutter_autofill_service) (remplissage automatique Android)
 
@@ -93,6 +100,7 @@ Même stack technique qu'[Econoris](https://github.com/FloRobart/econoris-app) :
 - Android : SDK Android, NDK et CMake (compilation native d'Argon2), `minSdk` 29
 - Linux : `clang`, `cmake`, `ninja-build`, `pkg-config`, `libgtk-3-dev`, `libsecret-1-dev`
 - Windows : Visual Studio avec le workload « Desktop development with C++ »
+- Web : Chrome ou Chromium, et Docker pour construire l'image de production
 
 ## Configuration des environnements
 
@@ -105,7 +113,9 @@ La release Android est construite sans `--dart-define`, par la CI comme par F-Dr
 
 Pour viser les services locaux, copiez `.env.example` vers `.env` (ignoré par git) et passez-le à la compilation avec `--dart-define-from-file=.env`.
 
-Une version release refuse de démarrer si `AUTH_URL` ou `SYNC_URL` n'est pas une URL `https`.
+La version web lit aussi, à chaque ouverture de la page, le fichier `assets/.env` servi avec elle : ses valeurs remplacent celles de la compilation (voir [Déployer la version web](#déployer-la-version-web)).
+
+Une version release refuse de démarrer si `AUTH_URL` ou `SYNC_URL` n'est pas une URL `https`, sauf la version web servie depuis `localhost`.
 
 Variables supportées (voir `.env.example`) :
 
@@ -164,6 +174,10 @@ flutter build linux --release
 flutter build windows --release
 ```
 
+```bash
+flutter build web --release --no-web-resources-cdn --pwa-strategy=none
+```
+
 Pour viser les services locaux (en debug ou en profile : une version release refuse les URL `http` de `.env.example`) :
 
 ```bash
@@ -189,6 +203,21 @@ SubRosa se compile et fonctionne sur Linux et Windows avec le même code que sur
 Le verrouillage en arrière-plan se comporte un peu différemment sur ordinateur : la fenêtre qui perd le focus (par exemple pour coller un mot de passe dans un navigateur) ne verrouille pas le coffre ; le minuteur ne part que lorsque la fenêtre est réduite.
 
 ## Linux
+
+### Installation
+
+Chaque release attache le paquet Debian `subrosa-app-vX.Y.Z.deb` (amd64). Construit sur Debian 12, il s'installe sur Debian 12 et 13, Ubuntu 24.04 et suivantes :
+
+```bash
+sudo apt install ./subrosa-app-vX.Y.Z.deb
+```
+
+`apt` installe aussi `libgtk-3-0` et `libsecret-1-0`. L'application est rangée dans `/opt/subrosa/` et se lance par la commande `subrosa` ou depuis le menu des applications. Il n'y a pas de dépôt APT : une nouvelle version s'installe de la même façon, par-dessus l'ancienne.
+
+Le paquet est décrit par deux fichiers du dépôt, la CI y ajoute le bundle de `flutter build linux` (voir [Publication](#publication)) :
+
+- `DEBIAN/control` : le nom du paquet (`subrosa`), ses dépendances à l'exécution (`Depends`) et à la compilation (`Build-Depends: libsecret-1-dev`, sans lequel `flutter_secure_storage` ne se compile pas). Sa `Version` est écrite par la CI à chaque release, comme celle du `pubspec.yaml`.
+- `usr/share/applications/fr.subrosa.app.desktop` : l'entrée du menu. Le fichier porte l'identifiant de l'application (`APPLICATION_ID` de `linux/CMakeLists.txt`, donné à GTK par `g_set_prgname`) : c'est par lui que GNOME et KDE, sous Wayland comme sous X11, relient la fenêtre à son icône. L'icône est celle des assets Flutter, installée avec le bundle.
 
 ### Compilation
 
@@ -232,6 +261,71 @@ Le programme est créé dans `build\windows\x64\runner\Release\` : `subrosa_app.
 - Les coffres créés par l'application sont dans `%LOCALAPPDATA%\SubRosa\vaults\` (profil local, qui ne suit pas l'utilisateur sur un domaine). Un fichier KeePass ouvert depuis le sélecteur est utilisé en place.
 - Le jeton du compte, l'adresse email et le jeton de connexion sont chiffrés par DPAPI pour la session Windows courante.
 - Les thèmes importés et les préférences sont dans `%APPDATA%\Floris Robart\SubRosa\` (le chemin vient des métadonnées de `subrosa_app.exe`).
+
+# Version web
+
+La version web, <https://app.subrosa.florobart.fr>, est la même application compilée pour le navigateur. Elle demande un compte FlorAccess : le coffre vit sur le serveur de synchronisation, et le navigateur n'en garde aucune copie. Tout ce qui touche au coffre se passe dans la page, comme dans l'application : le serveur ne reçoit que l'enveloppe chiffrée (voir [Sécurité](#sécurité)).
+
+1. **Connexion** : un code de connexion est envoyé par email, comme dans l'application.
+2. **Vos coffres** : la liste des coffres du compte, le dernier ouvert dans ce navigateur en premier. « Créer un coffre » et « Envoyer un fichier KeePass (.kdbx) » en ajoutent un, qui part au serveur dès qu'il est ouvert.
+3. **Ouverture** : le coffre choisi est téléchargé dans son enveloppe, puis l'enveloppe et le fichier KeePass sont ouverts dans la page avec le mot de passe principal.
+4. **Modifications** : chaque modification part aussitôt au serveur, avec la même fusion qu'entre deux appareils (voir [Synchronisation](#synchronisation)). La synchronisation ne se désactive pas : c'est le seul moyen pour une modification de survivre à la page.
+5. **Fin de la visite** : fermer ou recharger la page oublie le coffre. Si une modification n'est pas encore sur le serveur, le navigateur demande d'abord confirmation. « Paramètres > Fichier KeePass > Télécharger une copie (.kdbx) » enregistre le fichier KeePass sur l'ordinateur, toujours chiffré par le mot de passe principal.
+
+## Ce que garde le navigateur
+
+- **Rien du coffre** : le fichier, l'enveloppe et les clés ne sont que dans la mémoire de la page (`lib/data/repositories/vault_file/vault_file_repository_web.dart`), jamais dans `localStorage`, IndexedDB ou le cache. La version web n'installe pas de service worker.
+- **La connexion** : le jeton de session (JWT) et l'adresse email, chiffrés par `flutter_secure_storage` dans `localStorage` avec une clé WebCrypto que le navigateur garde lui aussi. Cela empêche de les lire à l'œil nu, pas à un script qui s'exécuterait dans la page. La session dure jusqu'à la déconnexion ou l'expiration du jeton, comme dans l'application.
+- **Les préférences**, dans `localStorage` : thème, délais de verrouillage et d'effacement du presse-papiers, options du générateur, état de la synchronisation du coffre ouvert, et l'identifiant du dernier coffre ouvert, pour le proposer en premier. Le lien avec le serveur est oublié à chaque nouvelle visite (`lib/domain/use_cases/web/web_session_usecase.dart`).
+- **La déconnexion** oublie le jeton, le coffre ouvert, son lien avec le serveur et le dernier coffre ouvert. L'adresse email reste, pour pré-remplir la connexion suivante ; « Supprimer mon compte » l'efface. Des modifications pas encore envoyées seraient perdues : l'application prévient avant.
+- **Une session qui prend fin sans déconnexion** (jeton expiré, déconnexion depuis un autre appareil) verrouille le coffre ouvert : la personne qui se connecte ensuite dans ce navigateur doit connaître le mot de passe principal pour le revoir.
+
+## Sécurité de la version web
+
+- **Le code vient du serveur, à chaque visite.** C'est le modèle de confiance de toute application web : un serveur compromis pourrait servir un code qui lit le mot de passe principal pendant sa saisie. L'application installée n'a pas ce risque, son code ne change qu'à une mise à jour : pour un usage quotidien, elle reste le meilleur choix.
+- **Une faille XSS pourrait lire le jeton de session.** Elle donnerait accès aux enveloppes du compte (les télécharger, les remplacer, les supprimer), jamais à leur contenu sans le mot de passe principal. La parade est la `Content-Security-Policy` de `nginx.conf` : aucun script tiers ni inline (`script-src 'self' 'wasm-unsafe-eval'`), aucune connexion ailleurs qu'aux deux serveurs de SubRosa (`connect-src`), aucun formulaire envoyé, aucune intégration dans une autre page (`frame-ancestors 'none'`). nginx ajoute HSTS, `nosniff`, `Referrer-Policy: no-referrer`, COOP et CORP, demande aux moteurs de recherche de ne pas indexer l'application et ne répond qu'à `GET` et `HEAD`.
+- **Argon2id** est calculé par [hash-wasm](https://github.com/Daninet/hash-wasm) (WebAssembly), dans un Web Worker qui laisse la page répondre. La bibliothèque est vendorisée dans `web/argon2/`, avec sa version, son empreinte SHA-256 et sa licence (`web/argon2/VENDORED.md`) : aucun script ne vient d'un CDN. Au premier calcul, l'application vérifie qu'elle obtient les empreintes Argon2d et Argon2id attendues. Si ce n'est pas le cas, si le navigateur bloque WebAssembly ou s'il ne peut pas réserver la mémoire que demande le coffre, un message dit que ce navigateur ne peut pas l'ouvrir : l'implémentation Dart pure, qui prendrait plusieurs dizaines de secondes, n'est jamais utilisée.
+- **Le fichier KeePass** est lu et écrit par le même paquet `kdbx` que dans l'application. Dans un navigateur, sa compression gzip passe par `package:archive`, pièces jointes comprises (voir `packages/kdbx/SUBROSA_PATCHES.md`).
+- **Les adresses des serveurs** sont lues dans `assets/.env`, servi avec la page (voir [Déployer la version web](#déployer-la-version-web)). Une version release n'accepte que des adresses `https`, sauf quand la page elle-même vient de `localhost`.
+
+## Différences avec l'application
+
+- Pas d'écran d'accueil ni de fichier de l'appareil : un coffre est toujours un coffre du compte. « Ouvrir un autre coffre » remplace « Utiliser un autre fichier » : le coffre fermé reste sur le serveur.
+- Absents : déverrouillage biométrique, remplissage automatique, protection de l'écran, import d'un thème, icônes des sites (un site refuse en général de les donner à une autre page) et suppression d'un coffre du serveur, qui se fait depuis l'application. « Supprimer mon compte » reste disponible, et prévient qu'il efface tous les coffres du serveur.
+- **Verrouillage** : un onglet masqué (autre onglet, navigateur réduit) compte comme l'application en arrière-plan. Une fenêtre qui perd seulement le focus ne verrouille rien, comme sur ordinateur.
+- **Presse-papiers** : un navigateur ne laisse vider le presse-papiers qu'à une page qui a le focus. Si la page ne l'a plus au moment prévu, le mot de passe copié reste dans le presse-papiers. Les protections d'Android et de Windows (aperçu masqué, historique exclu) n'existent pas dans un navigateur.
+- **AES-KDF** : un coffre réglé sur cette ancienne dérivation de clé (dans les paramètres avancés, ou par un autre client KeePass) la calcule dans la page elle-même : l'onglet ne répond plus le temps du calcul. Argon2id, le réglage par défaut, passe par le Web Worker.
+- **Caractères** : pour les caractères absents de ses polices, Flutter télécharge d'ordinaire des polices de Google Fonts, ce que la CSP interdit. Les emojis et certaines écritures (chinois, arabe…) peuvent donc s'afficher en carrés ; le contenu du coffre n'est pas touché.
+
+## Développer la version web
+
+Avec les services locaux (FlorAccess sur le port 26001, `subrosa-api` sur le port 26102) et le `.env` de [Lancer en développement](#lancer-en-développement) :
+
+```bash
+flutter run -d chrome --web-port 26103 --dart-define-from-file=.env
+```
+
+Le port 26103 donne l'origine que le `.env.example` de `subrosa-api` autorise (`CORS_ALLOWED_ORIGINS`) ; FlorAccess doit l'autoriser aussi. `flutter run` ne sert ni `nginx.conf` ni sa CSP : une violation de la CSP ne se voit qu'avec l'image Docker.
+
+## Déployer la version web
+
+À chaque release, la CI publie l'image `florobart/subrosa-app` (Docker Hub, et `ghcr.io/florobart/subrosa-app`), construite par le `Dockerfile` : `flutter build web --release --no-web-resources-cdn --pwa-strategy=none`, puis les fichiers servis par nginx, avec un utilisateur non privilégié, sur le port 8080. `docker-compose.yml` la lance durcie (système de fichiers en lecture seule, aucune capacité, réseau sans accès à Internet) ; [`subrosa-wrapper`](../subrosa-wrapper) l'inclut, et [`subrosa-proxy`](../subrosa-proxy) la publie sur `app.subrosa.florobart.fr`.
+
+Le fichier `.env` posé à côté de `docker-compose.yml` est servi aux navigateurs comme `assets/.env` : **il ne doit contenir aucun secret.** Il donne les adresses des serveurs (`AUTH_URL`, `SYNC_URL`) ; sans lui, ce sont celles de production.
+
+Pour construire l'image et l'essayer avec les services locaux, sur <http://localhost:26103> :
+
+```bash
+docker build -t subrosa-app:local .
+```
+
+```bash
+docker run --rm -p 127.0.0.1:26103:8080 --mount type=bind,source="$PWD/.env",target=/usr/share/nginx/html/assets/.env,readonly subrosa-app:local
+```
+
+La construction télécharge des images de `dhi.io`, qui demandent un `docker login dhi.io` avec un compte Docker Hub.
+
+Héberger SubRosa avec d'autres serveurs demande aussi son propre `nginx.conf` : la CSP n'autorise que les serveurs de production, et `localhost` quand la page est servie depuis `localhost`. Les deux serveurs doivent enfin autoriser l'origine de la version web : `CORS_ALLOWED_ORIGINS` de `subrosa-api`, et la liste des origines de FlorAccess.
 
 # Architecture
 
@@ -296,12 +390,13 @@ Par prudence, SubRosa signale les sites qu'Android n'a pas pu vérifier, et les 
 
 # Publication
 
-SubRosa est publiée comme Econoris, par la CI commune [FloRobart/github-ci](https://github.com/FloRobart/github-ci) (`.github/workflows/ci.yml`) : git flow, qualité (`dart format`, `flutter analyze`, `flutter test`, build Android de contrôle) à chaque pull request, puis release à chaque merge sur `main`.
+SubRosa est publiée comme Econoris, par la CI commune [FloRobart/github-ci](https://github.com/FloRobart/github-ci) (`.github/workflows/ci.yml`) : git flow, qualité (`dart format`, `flutter analyze`, `flutter test`, builds Android et Linux de contrôle) à chaque pull request, puis release à chaque merge sur `main`.
 
 - **Version** : la CI calcule la version depuis les commits (Conventional Commits) et l'écrit dans `pubspec.yaml`, avec le `versionCode` Android en build number : `version: 1.0.0+1000000`, le `versionCode` valant `X × 1 000 000 + Y × 1 000 + Z`. La première version est `1.0.0`.
-- **GitHub Release** : la CI crée le tag `vX.Y.Z` et la release, avec ses notes, et y attache `subrosa-app-vX.Y.Z.apk` (et `subrosa-app-vX.Y.Z.aab`), signés avec la clé de release. Le bouton **Run workflow** publie une release candidate (`v1.0.0-rc.1`), en pre-release.
+- **GitHub Release** : la CI crée le tag `vX.Y.Z` et la release, avec ses notes, et y attache `subrosa-app-vX.Y.Z.apk` (et `subrosa-app-vX.Y.Z.aab`), signés avec la clé de release, ainsi que `subrosa-app-vX.Y.Z.deb`, le paquet Debian de la version Linux (voir [Linux](#linux)). Le bouton **Run workflow** publie une release candidate (`v1.0.0-rc.1`), en pre-release.
 - **F-Droid** : F-Droid reconstruit chaque tag et publie l'APK de la GitHub Release, signé avec la même clé. La CI vérifie avant chaque publication que F-Droid reconstruira un APK identique.
 - **Google Play** : l'AAB est envoyé par la CI une fois l'application créée dans la Play Console et le secret `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` ajouté.
+- **Version web** : la CI publie l'image Docker `ghcr.io/florobart/subrosa-app` et, avec les secrets Docker Hub, `florobart/subrosa-app`, sous le numéro de version et `latest` (voir [Déployer la version web](#déployer-la-version-web)).
 
 L'APK est construit sans `--dart-define`, dans l'image et le dossier de build de F-Droid : les adresses des serveurs de production sont les valeurs par défaut de `lib/config/app_config.dart`.
 
@@ -312,6 +407,7 @@ Secrets du dépôt GitHub (Settings → Secrets and variables → Actions) :
 | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | Clé de release : voir `docs/publication/SIGNATURE_ANDROID.md`. Sans eux, l'APK de la release est signé avec la clé de debug. |
 | `F_DROID_ENABLE` | `true` : clé de release obligatoire et contrôle de reproductibilité pour F-Droid. Voir `docs/publication/F_DROID.md`. |
 | `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | Facultatif : envoi de l'AAB sur Google Play. Voir `docs/publication/PLAY_STORE.md`. |
+| `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` | Compte Docker Hub : téléchargement des images de `dhi.io` sur lesquelles le `Dockerfile` est construit, et publication de l'image sur Docker Hub. Sans eux, l'image de la version web ne se construit pas. |
 
 Ce qui sert à la publication est versionné :
 
@@ -319,6 +415,8 @@ Ce qui sert à la publication est versionné :
 - `fastlane/metadata/android/` : les textes de la fiche (`fr-FR`, `en-US`), l'icône, la bannière, les captures d'écran et les notes de version (`changelogs/<versionCode>.txt`, par exemple `1000000.txt` pour `1.0.0`), lus par F-Droid et acceptés par la Play Console.
 - `android/key.properties.example` : le modèle de `android/key.properties`, pour signer un build sur son poste. La CI écrit ce fichier elle-même, à partir des secrets.
 - `fdroid/fr.subrosa.app.yml` : la recette de F-Droid, à soumettre une fois au dépôt fdroiddata. Voir `fdroid/README.md` et `docs/publication/F_DROID.md`.
+- `DEBIAN/control` et `usr/share/applications/fr.subrosa.app.desktop` : le paquet Debian de la version Linux, voir [Linux](#linux).
+- `Dockerfile`, `nginx.conf`, `docker-compose.yml` et `web/` : la version web, voir [Version web](#version-web).
 - `docs/publication/PLAY_STORE.md` : la liste de contrôle de la Play Console (formulaire de sécurité des données, classification, signature).
 - `CHANGELOG.md` : l'historique des versions, au format Keep a Changelog.
 

@@ -11,6 +11,9 @@ class AppRoutes {
   static const String createVault = '/create';
   static const String unlock = '/unlock';
 
+  /// The vaults of the account, from which the web version opens one.
+  static const String vaults = '/vaults';
+
   /* Vault */
   static const String group = '/groups/:uuid';
   static const String search = '/search';

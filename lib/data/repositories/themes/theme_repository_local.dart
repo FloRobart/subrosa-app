@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
@@ -42,8 +43,13 @@ class ThemeRepositoryLocal {
     return directory;
   }
 
-  /// The imported themes, a file that became unreadable is skipped.
+  /// The imported themes, a file that became unreadable is skipped. A browser keeps no
+  /// file: the web version has none.
   Future<List<ThemeDefinition>> loadImportedThemes() async {
+    if (kIsWeb) {
+      return const [];
+    }
+
     final directory = await _importedThemesDirectory();
     final themes = <ThemeDefinition>[];
 

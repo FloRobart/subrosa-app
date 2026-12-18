@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as path;
+import 'package:subrosa_app/config/app_mode.dart';
 import 'package:subrosa_app/config/constantes.dart';
 import 'package:subrosa_app/data/repositories/settings/settings_repository.dart';
 import 'package:subrosa_app/data/repositories/sync/sync_repository.dart';
@@ -46,6 +47,7 @@ final syncUseCaseProvider = Provider<SyncUseCase>((ref) {
     session: ref.read(vaultSessionProvider.notifier),
     syncState: ref.read(syncStateProvider.notifier),
     remoteVersionCheck: ref.read(remoteVersionCheckProvider.notifier),
+    sendsUnlinkedVaultWithoutAsking: ref.read(appModeProvider) == AppMode.web,
   );
   ref.onDispose(useCase.cancelScheduledSynchronisation);
 
@@ -152,6 +154,7 @@ class SyncUseCase {
     required this.session,
     required this.syncState,
     required this.remoteVersionCheck,
+    this.sendsUnlinkedVaultWithoutAsking = false,
   });
 
   final KdbxService kdbxService;
@@ -165,6 +168,11 @@ class SyncUseCase {
   final VaultSessionManager session;
   final SyncStateNotifier syncState;
   final RemoteVersionCheckNotifier remoteVersionCheck;
+
+  /// True in the web version: a vault linked to none of the server was created or
+  /// chosen on the screen of the vaults of the account, to be kept there. It is
+  /// sent at once, since the page keeps no copy of it.
+  final bool sendsUnlinkedVaultWithoutAsking;
 
   /// Beyond this number of refusals in a row, the delay before a new try stops growing.
   static const int _maxBusyDelayDoublings = 10;
@@ -196,6 +204,12 @@ class SyncUseCase {
   /// Synchronises a few seconds after the last change, so that a burst of edits
   /// results in a single exchange with the server.
   void scheduleSynchronisation() => _scheduleIn(Constantes.syncDebounce);
+
+  /// Shows at once that a change waits to be sent, without waiting for the next
+  /// synchronisation: the web version warns before its page closes on such a change.
+  void showLocalChanges() {
+    syncState.update(syncState.current.copyWith(hasLocalChanges: true));
+  }
 
   void cancelScheduledSynchronisation() {
     _scheduledSync?.cancel();
@@ -663,7 +677,7 @@ class SyncUseCase {
     OpenVault vault, {
     required bool createRemoteVault,
   }) async {
-    if (createRemoteVault) {
+    if (createRemoteVault || sendsUnlinkedVaultWithoutAsking) {
       return _createRemoteVault(vault);
     }
 
@@ -1350,6 +1364,10 @@ class SyncUseCase {
       envelopeKey.wipe();
       throw const InvalidMasterPasswordException();
     } on SyncReplayedVersionException {
+      envelopeKey.wipe();
+      rethrow;
+    } on Argon2UnavailableException {
+      /* The browser cannot derive the key of the file: the file itself is fine */
       envelopeKey.wipe();
       rethrow;
     } on Object catch (error) {
