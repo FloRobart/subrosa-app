@@ -1,5 +1,5 @@
 Package: subrosa
-Version: 1.1.0
+Version: 1.2.0
 Architecture: amd64
 Maintainer: Floris Robart <florobart.github@gmail.com>
 Depends: libgtk-3-0, libsecret-1-0
