@@ -163,14 +163,28 @@ class VaultUseCase {
       throw VaultOpenException(error.toString());
     }
 
-    await session.setUnlocked(
-      OpenVault(
-        kdbxFile: kdbxFile,
-        credentials: credentials,
-        file: file,
-        fileDigest: vaultFileDigest(bytes),
-      ),
+    final vault = OpenVault(
+      kdbxFile: kdbxFile,
+      credentials: credentials,
+      file: file,
+      fileDigest: vaultFileDigest(bytes),
     );
+    await _recordChangesMadeOutsideApp(vault);
+    await session.setUnlocked(vault);
+  }
+
+  /// Another KeePass application may have changed the file since SubRosa last wrote it:
+  /// nothing else would tell the synchronisation that the server misses these changes.
+  Future<void> _recordChangesMadeOutsideApp(OpenVault vault) async {
+    final changedOutsideApp = await fileRepository.wasChangedOutsideApp(
+      vault.file,
+      currentDigest: vault.fileDigest!,
+    );
+    if (!changedOutsideApp) {
+      return;
+    }
+
+    await syncUseCase.recordChangesMadeOutsideApp(vault);
   }
 
   VaultFileInfo _configuredFile() {
@@ -267,13 +281,49 @@ class VaultUseCase {
   /*======*/
   /* SAVE */
   /*======*/
-  /// Saves the open vault, then schedules a synchronisation. The revision of the
-  /// session grows before the write: a synchronisation running at the same time
-  /// knows that it may have missed this change.
-  Future<void> save() async {
-    session.markModified();
-    await writeToDisk();
+  /// Applies [change] to the open vault and saves it, then schedules a synchronisation.
+  /// Returns what [change] returned.
+  ///
+  /// When the file cannot be written, the change is taken back and the error thrown
+  /// again: the user is told that it failed, and trying again must not apply it twice.
+  /// [touchedObjects] are the accounts and folders that [change] modifies, moves or
+  /// deletes, with the folders that receive or lose one of them.
+  Future<T> saveChange<T>({
+    required Iterable<KdbxObject> touchedObjects,
+    required T Function() change,
+  }) async {
+    final undo = KdbxUndo.capture(session.openVault.kdbxFile, touchedObjects);
+
+    final T result;
+    try {
+      result = change();
+    } on Object {
+      undo.changeApplied();
+      undo.undo();
+      rethrow;
+    }
+
+    undo.changeApplied();
+    await _writeOrTakeBack(takeBack: undo.undo);
     await _announceWrittenChanges();
+
+    return result;
+  }
+
+  /// Writes the changes made to the open vault. When the file cannot be written,
+  /// [takeBack] undoes them and the error is thrown again.
+  ///
+  /// The revision of the session grows before the write: a synchronisation running at
+  /// the same time knows that it may have missed this change.
+  Future<void> _writeOrTakeBack({required void Function() takeBack}) async {
+    session.markModified();
+    try {
+      await writeToDisk();
+    } on Object {
+      takeBack();
+      session.markModified();
+      rethrow;
+    }
   }
 
   /// The file holds changes the server does not have: they are sent in a few seconds.
@@ -318,35 +368,20 @@ class VaultUseCase {
     final previousChangeDate = vault.kdbxFile.body.meta.masterKeyChanged.get();
     final newCredentials = KdbxService.buildCredentials(newPassword);
 
-    _setCredentials(vault, newCredentials, changedAt: clock.now().toUtc());
-    try {
-      session.markModified();
-      await writeToDisk();
-    } on Object {
-      _setCredentials(
-        vault,
-        previousCredentials,
-        changedAt: previousChangeDate,
-      );
-      newCredentials.wipe();
-      rethrow;
-    }
+    final masterKeyChanged = vault.kdbxFile.body.meta.masterKeyChanged;
+    vault.replaceCredentials(newCredentials);
+    masterKeyChanged.set(clock.now().toUtc());
+    await _writeOrTakeBack(
+      takeBack: () {
+        vault.restoreCredentials(previousCredentials);
+        masterKeyChanged.set(previousChangeDate);
+      },
+    );
 
-    previousCredentials.wipe();
+    vault.wipeReplacedCredentials();
     await _announceWrittenChanges();
     await fileRepository.deleteBackup(vault.file);
     await biometricUnlock.replaceKey(newCredentials);
-  }
-
-  /// The credentials the next write encrypts the file with, and the date of their change.
-  void _setCredentials(
-    OpenVault vault,
-    Credentials credentials, {
-    required DateTime? changedAt,
-  }) {
-    vault.kdbxFile.credentials = credentials;
-    vault.kdbxFile.body.meta.masterKeyChanged.set(changedAt);
-    vault.credentials = credentials;
   }
 
   /// Throws [InvalidMasterPasswordException] when [password] does not open the vault:
@@ -387,13 +422,23 @@ class VaultUseCase {
 
   /// Applies new key derivation settings, after checking the master password. The
   /// backup of the previous version is removed: no copy with the weaker settings stays behind.
+  /// When the file cannot be written, the vault keeps the previous settings.
   Future<void> updateSecuritySettings(
     VaultSecuritySettings security, {
     required String masterPassword,
   }) async {
     verifyMasterPassword(masterPassword);
-    kdbxService.applySecuritySettings(session.openVault.kdbxFile, security);
-    await _saveWithoutBackup();
+    final vault = session.openVault;
+    final previousSecurity = kdbxService.readSecuritySettings(vault.kdbxFile);
+
+    kdbxService.applySecuritySettings(vault.kdbxFile, security);
+    await _writeOrTakeBack(
+      takeBack: () =>
+          kdbxService.applySecuritySettings(vault.kdbxFile, previousSecurity),
+    );
+
+    await _announceWrittenChanges();
+    await fileRepository.deleteBackup(vault.file);
   }
 
   bool get usesNativeArgon2 => kdbxService.usesNativeArgon2;
@@ -401,12 +446,6 @@ class VaultUseCase {
   /*===========*/
   /* UTILITIES */
   /*===========*/
-  /// Saves the vault, then deletes the backup made of the previous version.
-  Future<void> _saveWithoutBackup() async {
-    await save();
-    await fileRepository.deleteBackup(session.openVault.file);
-  }
-
   /// A new file means a new biometric key, and its own link with the server. A
   /// synchronisation of the previous file ends first: it must not link the new file
   /// with the remote copy of the previous one. The link of the previous file is set

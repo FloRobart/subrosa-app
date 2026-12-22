@@ -238,6 +238,28 @@ class KdbxGroup extends KdbxObject {
 }
 
 extension KdbxGroupInternal on KdbxGroup {
+  List<KdbxObject> _siblingsOf(KdbxObject child) {
+    return child is KdbxGroup ? _groups : _entries;
+  }
+
+  /// Position of [child] among the groups or the entries of this group, -1 when it is
+  /// not here. SubRosa patch, for `KdbxUndo`.
+  int internalIndexOfChild(KdbxObject child) =>
+      _siblingsOf(child).indexOf(child);
+
+  /// Puts [child] back at [index], without dating a change of this group: only used to
+  /// take a change back. SubRosa patch, for `KdbxUndo`.
+  void internalAttachChild(KdbxObject child, int index) {
+    final siblings = _siblingsOf(child);
+    siblings.insert(index.clamp(0, siblings.length), child);
+  }
+
+  /// Takes [child] out, without dating a change of this group: only used to take a
+  /// change back. SubRosa patch, for `KdbxUndo`.
+  void internalDetachChild(KdbxObject child) {
+    _siblingsOf(child).remove(child);
+  }
+
   void internalRemoveGroup(KdbxGroup group) {
     modify(() {
       if (!_groups.remove(group)) {

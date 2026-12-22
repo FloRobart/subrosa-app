@@ -32,4 +32,5 @@ export 'src/kdbx_object.dart'
         Changeable,
         ChangeEvent,
         KdbxNodeContext;
+export 'src/kdbx_undo.dart' show KdbxUndo;
 export 'src/utils/byte_utils.dart' show ByteUtils;

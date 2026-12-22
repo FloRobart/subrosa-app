@@ -144,6 +144,15 @@ extension KdbxObjectInternal on KdbxObject {
     _uuid.set(uuid, force: true);
   }
 
+  /// When this object was last changed, null once saved. SubRosa patch, for `KdbxUndo`.
+  TimeSequence? get dirtySince => _isDirty;
+
+  /// Puts back a value of [dirtySince]. SubRosa patch, for `KdbxUndo`.
+  void restoreDirtySince(TimeSequence? dirtySince) => _isDirty = dirtySince;
+
+  /// Puts back the parent without dating a move. SubRosa patch, for `KdbxUndo`.
+  void restoreParent(KdbxGroup parent) => _parent = parent;
+
   void assertSameUuid(KdbxObject other, String debugAction) {
     if (uuid != other.uuid) {
       throw StateError(
@@ -264,6 +273,15 @@ abstract class KdbxObject extends KdbxNode {
   }
 
   void merge(MergeContext mergeContext, covariant KdbxObject other);
+
+  /// Remembers the content which is not in [node], and returns what puts it back.
+  /// SubRosa patch, for `KdbxUndo`.
+  @internal
+  void Function() captureContent() => () {};
+
+  /// Number of previous versions kept with this object. SubRosa patch, for `KdbxUndo`.
+  @internal
+  int get historyLength => 0;
 
   bool isInRecycleBin() {
     final targetGroup = file.recycleBin;

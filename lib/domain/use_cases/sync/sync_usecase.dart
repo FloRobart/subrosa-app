@@ -949,7 +949,7 @@ class SyncUseCase {
   ) async {
     final revisionBeforeUpload = session.revision;
     final sealed = await _sealForUpload(vault, asVersion: remote.version + 1);
-    await _deleteBackupOfOldPassword(vault, merge);
+    await _forgetOldPassword(vault, merge);
 
     final uploaded = await _uploadAsNextVersion(
       remote,
@@ -973,7 +973,7 @@ class SyncUseCase {
   ) async {
     final revisionBeforeWrite = session.revision;
     await _writeVault(vault);
-    await _deleteBackupOfOldPassword(vault, merge);
+    await _forgetOldPassword(vault, merge);
 
     await syncRepository.saveMetadataKeepingLocalChanges(
       _metadataOf(
@@ -992,16 +992,15 @@ class SyncUseCase {
     return SyncOutcome.downloaded;
   }
 
-  /// Once the vault adopted the password of the server file, the backup of the previous
-  /// version, which opens with the old password, is deleted.
-  Future<void> _deleteBackupOfOldPassword(
-    OpenVault vault,
-    _RemoteMerge merge,
-  ) async {
+  /// Once the file was written with the password of the server file, the old password
+  /// opens nothing any more: its key material is wiped, and the backup of the previous
+  /// version, which opens with it, is deleted.
+  Future<void> _forgetOldPassword(OpenVault vault, _RemoteMerge merge) async {
     if (!merge.adoptsRemotePassword) {
       return;
     }
 
+    vault.wipeReplacedCredentials();
     await fileRepository.deleteBackup(vault.file);
   }
 
@@ -1061,19 +1060,16 @@ class SyncUseCase {
   }
 
   /// The vault now opens with the password of the remote file. The previous key material
-  /// is wiped from memory.
+  /// is wiped from memory once the file was written with the new one.
   void _adoptCredentials(
     OpenVault vault,
     Credentials credentials,
     DateTime? keyChangedAt,
   ) {
-    final previousCredentials = vault.credentials;
-    vault.kdbxFile.credentials = credentials;
-    vault.credentials = credentials;
+    vault.replaceCredentials(credentials);
     if (keyChangedAt != null) {
       vault.kdbxFile.body.meta.masterKeyChanged.set(keyChangedAt);
     }
-    previousCredentials.wipe();
   }
 
   /// Opens the remote file. A vault locked meanwhile stops the synchronisation: the
@@ -1523,6 +1519,26 @@ class SyncUseCase {
     final link = await syncRepository.getMetadata();
     await syncRepository.archiveLink(link);
     await syncRepository.saveMetadata(const SyncMetadata());
+  }
+
+  /// The file of [vault] was changed by another application since SubRosa last wrote it.
+  /// The next synchronisation merges it with the vault of the server, then sends it.
+  ///
+  /// The SHA-256 synchronised last is forgotten to force the merge: the file may also
+  /// have been replaced by an older copy, which must not be sent over the newer accounts
+  /// of the server. A vault linked to none of the server has nothing to record.
+  Future<void> recordChangesMadeOutsideApp(OpenVault vault) async {
+    final metadata = await syncRepository.getMetadata();
+    final link = await _linkOf(vault, metadata);
+    if (link == null || link.localVaultUuid != vault.rootGroup.uuid.uuid) {
+      return;
+    }
+
+    _logger.info('The vault file was changed by another application');
+    await syncRepository.saveMetadataKeepingLocalChanges(
+      link.copyWith(lastContentSha256: null),
+    );
+    await syncRepository.markLocalChanges();
   }
 
   /*===========*/

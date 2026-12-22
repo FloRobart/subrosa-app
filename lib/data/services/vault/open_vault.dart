@@ -15,7 +15,7 @@ class OpenVault {
   final KdbxFile kdbxFile;
 
   /// Kept to save the file and to open the remote copy during a synchronisation.
-  /// Replaced when the user changes the master password.
+  /// Replaced through [replaceCredentials] when the master password changes.
   Credentials credentials;
   final VaultFileInfo file;
 
@@ -27,6 +27,17 @@ class OpenVault {
   /// Key of the envelope sent to the synchronisation server, derived once per session
   /// from the credentials (an Argon2 derivation). Null until the first synchronisation.
   VaultEnvelopeKey? envelopeKey;
+
+  /// The credentials replaced since the file was last known to open with [credentials],
+  /// the oldest first.
+  final List<Credentials> _replacedCredentials = [];
+
+  /// The credentials the file on the disk may open with, the most likely first: a new
+  /// master password only opens the file once a write succeeded.
+  List<Credentials> get possibleFileCredentials => [
+    credentials,
+    ..._replacedCredentials.reversed,
+  ];
 
   bool _isDisposed = false;
 
@@ -58,6 +69,36 @@ class OpenVault {
     return null;
   }
 
+  /// The next write encrypts the file with [newCredentials]. The previous ones are kept
+  /// until [wipeReplacedCredentials]: the file still opens with them.
+  void replaceCredentials(Credentials newCredentials) {
+    _replacedCredentials.add(credentials);
+    _useCredentials(newCredentials);
+  }
+
+  /// Goes back to [previousCredentials] and wipes the ones that replaced them, when the
+  /// file could not be written.
+  void restoreCredentials(Credentials previousCredentials) {
+    final abandonedCredentials = credentials;
+    _replacedCredentials.remove(previousCredentials);
+    _useCredentials(previousCredentials);
+    abandonedCredentials.wipe();
+  }
+
+  void _useCredentials(Credentials newCredentials) {
+    kdbxFile.credentials = newCredentials;
+    credentials = newCredentials;
+  }
+
+  /// Wipes the credentials that no longer open the file. Called once a write started
+  /// after [replaceCredentials] succeeded.
+  void wipeReplacedCredentials() {
+    for (final replaced in _replacedCredentials) {
+      replaced.wipe();
+    }
+    _replacedCredentials.clear();
+  }
+
   /// Forgets the decrypted content: the derived key, the protected values of the
   /// accounts and the key material of the credentials are overwritten with zeros, so
   /// that they do not stay in memory once the vault is locked. The Dart strings shown
@@ -68,6 +109,7 @@ class OpenVault {
   Future<void> dispose() async {
     _isDisposed = true;
     await kdbxFile.wipeSecretsAfterSaves();
+    wipeReplacedCredentials();
     _forgetEnvelopeKey();
   }
 

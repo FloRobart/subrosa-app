@@ -17,6 +17,10 @@ class FakeVaultFileRepository implements VaultFileRepository {
   final Map<String, Uint8List> files = {};
   VaultFileInfo? configured;
 
+  /// Digest of the bytes the application last wrote, by path: a test changing [files]
+  /// directly acts like another application.
+  final Map<String, String> _writtenDigests = {};
+
   /// When set, every write fails with it, like a full disk would.
   Exception? writeFailure;
 
@@ -102,7 +106,14 @@ class FakeVaultFileRepository implements VaultFileRepository {
       files[backupPathOf(file)] = previous;
     }
     files[file.path] = bytes;
+    _writtenDigests[file.path] = vaultFileDigest(bytes);
   }
+
+  @override
+  Future<bool> wasChangedOutsideApp(
+    VaultFileInfo file, {
+    required String currentDigest,
+  }) async => _writtenDigests[file.path] != currentDigest;
 
   @override
   Future<void> deleteBackup(VaultFileInfo file) async {
