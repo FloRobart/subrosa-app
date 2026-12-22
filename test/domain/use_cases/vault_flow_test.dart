@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:subrosa_app/data/repositories/sync/sync_repository.dart';
 import 'package:subrosa_app/data/repositories/vault_file/vault_file_repository.dart';
 import 'package:subrosa_app/data/services/kdbx/kdbx_service.dart';
 import 'package:subrosa_app/data/services/security/biometric_key_store.dart';
@@ -652,5 +653,145 @@ void main() {
         expect(status(), VaultStatus.unlocked);
       },
     );
+
+    test(
+      'changes the master password of a file another writer changed meanwhile',
+      () async {
+        await createVault();
+        await addAccountBehindTheSession('Saved by KeePassXC');
+
+        await vaultUseCase().changeMasterPassword(
+          currentPassword: masterPassword,
+          newPassword: 'new password',
+        );
+
+        await vaultUseCase().lock();
+        await expectLater(
+          vaultUseCase().unlock(masterPassword),
+          throwsA(isA<InvalidMasterPasswordException>()),
+        );
+        await vaultUseCase().unlock('new password');
+        expect(
+          entryUseCase().getAllEntries().single.title,
+          'Saved by KeePassXC',
+        );
+      },
+    );
+  });
+
+  group('A change that cannot be written is taken back', () {
+    FakeVaultFileRepository files() =>
+        container.read(vaultFileRepositoryProvider) as FakeVaultFileRepository;
+
+    /// Runs [action] while the disk is full, and expects it to fail.
+    Future<void> expectFailsOnFullDisk(Future<void> Function() action) async {
+      files().writeFailure = Exception('disk full');
+      await expectLater(action(), throwsException);
+      files().writeFailure = null;
+    }
+
+    Future<bool> hasLocalChanges() async {
+      final metadata = await container
+          .read(syncRepositoryProvider)
+          .getMetadata();
+      return metadata.hasLocalChanges;
+    }
+
+    test('trying to create an account again does not duplicate it', () async {
+      await createVault();
+      final root = entryUseCase().getGroupContent(null).group;
+
+      await expectFailsOnFullDisk(
+        () => entryUseCase().createEntry(draft(root.uuid)),
+      );
+      expect(entryUseCase().getAllEntries(), isEmpty);
+      expect(await hasLocalChanges(), isFalse);
+
+      await entryUseCase().createEntry(draft(root.uuid));
+      expect(entryUseCase().getAllEntries(), hasLength(1));
+      expect(await hasLocalChanges(), isTrue);
+    });
+
+    test('an account keeps its values and its folder', () async {
+      await createVault();
+      final root = entryUseCase().getGroupContent(null).group;
+      final folder = await groupUseCase().createGroup(
+        parentUuid: root.uuid,
+        name: 'Folder',
+      );
+      final created = await entryUseCase().createEntry(draft(root.uuid));
+
+      await expectFailsOnFullDisk(
+        () => entryUseCase().updateEntry(
+          created.uuid,
+          draft(folder.uuid).copyWith(password: 'second password'),
+        ),
+      );
+
+      final details = entryUseCase().getEntryDetails(created.uuid)!;
+      expect(details.password, 'first password');
+      expect(details.groupUuid, root.uuid);
+      expect(entryUseCase().getGroupContent(folder.uuid).entries, isEmpty);
+    });
+
+    test('a deleted account stays, in its folder then in the bin', () async {
+      await createVault();
+      final root = entryUseCase().getGroupContent(null).group;
+      final created = await entryUseCase().createEntry(draft(root.uuid));
+
+      await expectFailsOnFullDisk(
+        () => entryUseCase().deleteEntry(created.uuid),
+      );
+      final content = entryUseCase().getGroupContent(null);
+      expect(content.entries.single.uuid, created.uuid);
+      expect(content.groups, isEmpty);
+
+      await entryUseCase().deleteEntry(created.uuid);
+      final recycleBin = entryUseCase().getGroupContent(null).groups.single;
+      await expectFailsOnFullDisk(
+        () => entryUseCase().deleteEntry(created.uuid),
+      );
+      expect(
+        entryUseCase().getGroupContent(recycleBin.uuid).entries.single.uuid,
+        created.uuid,
+      );
+    });
+
+    test('a folder keeps its name and its place', () async {
+      await createVault();
+      final root = entryUseCase().getGroupContent(null).group;
+
+      await expectFailsOnFullDisk(
+        () => groupUseCase().createGroup(parentUuid: root.uuid, name: 'Folder'),
+      );
+      expect(entryUseCase().getGroupContent(null).groups, isEmpty);
+
+      final folder = await groupUseCase().createGroup(
+        parentUuid: root.uuid,
+        name: 'Folder',
+      );
+      await expectFailsOnFullDisk(
+        () => groupUseCase().renameGroup(folder.uuid, 'Renamed'),
+      );
+      await expectFailsOnFullDisk(
+        () => groupUseCase().deleteGroup(folder.uuid),
+      );
+      expect(entryUseCase().getGroupContent(null).groups.single.name, 'Folder');
+    });
+
+    test('the vault keeps its security settings', () async {
+      await createVault();
+
+      await expectFailsOnFullDisk(
+        () => vaultUseCase().updateSecuritySettings(
+          fastSecurity.copyWith(iterations: 2, cipher: VaultCipher.chaCha20),
+          masterPassword: masterPassword,
+        ),
+      );
+
+      final settings = vaultUseCase().getSecuritySettings();
+      expect(settings.iterations, fastSecurity.iterations);
+      expect(settings.cipher, fastSecurity.cipher);
+    });
   });
 }

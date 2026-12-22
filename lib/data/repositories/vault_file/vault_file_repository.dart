@@ -51,6 +51,13 @@ abstract class VaultFileRepository {
     String? expectedDigest,
   });
 
+  /// True when the content of [file], whose digest is [currentDigest], is not the one
+  /// SubRosa last wrote: another application changed it, or SubRosa never wrote it.
+  Future<bool> wasChangedOutsideApp(
+    VaultFileInfo file, {
+    required String currentDigest,
+  });
+
   /// Removes the backup of the previous version, after a change that must not leave an
   /// old copy behind: a new master password or weaker key derivation settings.
   Future<void> deleteBackup(VaultFileInfo file);

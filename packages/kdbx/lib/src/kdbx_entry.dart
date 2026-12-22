@@ -548,6 +548,28 @@ class KdbxEntry extends KdbxObject {
     mergeContext.markAsMerged(this);
   }
 
+  @override
+  void Function() captureContent() {
+    final strings = Map.of(_strings);
+    final binaries = Map.of(_binaries);
+    final previousVersions = List.of(history);
+
+    return () {
+      _strings
+        ..clear()
+        ..addAll(strings);
+      _binaries
+        ..clear()
+        ..addAll(binaries);
+      history
+        ..clear()
+        ..addAll(previousVersions);
+    };
+  }
+
+  @override
+  int get historyLength => history.length;
+
   String? debugLabel() => label ?? _plainValue(KdbxKeyCommon.USER_NAME);
 
   @override

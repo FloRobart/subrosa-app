@@ -11,6 +11,11 @@ class SharedPreferencesKeys {
   static const String vaultFilePath = 'vault_file_path';
   static const String vaultFileIsExternal = 'vault_file_is_external';
 
+  /// Start of the keys holding the digest of each vault file, as SubRosa last wrote it:
+  /// the path of the file follows.
+  static const String writtenVaultFileDigestPrefix =
+      'written_vault_file_digest:';
+
   /* Security */
   static const String lockAfterBackgroundSeconds =
       'lock_after_background_seconds';

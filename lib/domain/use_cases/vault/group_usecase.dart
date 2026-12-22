@@ -66,8 +66,11 @@ class GroupUseCase {
     final vault = session.openVault;
     final parent = vault.findGroup(parentUuid);
 
-    final group = vault.kdbxFile.createGroup(parent: parent, name: name.trim());
-    await vaultUseCase.save();
+    final group = await vaultUseCase.saveChange(
+      touchedObjects: [parent],
+      change: () =>
+          vault.kdbxFile.createGroup(parent: parent, name: name.trim()),
+    );
 
     return group.toSummary(recycleBinUuid: vault.kdbxFile.recycleBin?.uuid);
   }
@@ -77,8 +80,11 @@ class GroupUseCase {
   /*========*/
   Future<void> renameGroup(String uuid, String name) async {
     final group = _findGroup(session.openVault, uuid);
-    group.name.set(name.trim());
-    await vaultUseCase.save();
+
+    await vaultUseCase.saveChange(
+      touchedObjects: [group],
+      change: () => group.name.set(name.trim()),
+    );
   }
 
   /*========*/
@@ -100,12 +106,19 @@ class GroupUseCase {
   Future<void> deleteGroup(String uuid) async {
     final vault = session.openVault;
     final group = _findGroup(vault, uuid);
-    if (group.parent == null) {
+    final parent = group.parent;
+    if (parent == null) {
       throw StateError('The root folder cannot be deleted.');
     }
 
-    _deleteOrRecycle(vault, group);
-    await vaultUseCase.save();
+    await vaultUseCase.saveChange(
+      touchedObjects: [
+        group,
+        parent,
+        ...EntryUseCase.recycleBinObjectsOf(vault),
+      ],
+      change: () => _deleteOrRecycle(vault, group),
+    );
   }
 
   void _deleteOrRecycle(OpenVault vault, KdbxGroup group) {

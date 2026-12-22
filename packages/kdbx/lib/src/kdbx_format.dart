@@ -63,6 +63,9 @@ class KdbxReadWriteContext {
 
   Iterable<KdbxBinary> get binariesIterable => _binaries;
 
+  /// The records of the permanent deletions. SubRosa patch.
+  Iterable<KdbxDeletedObject> get deletedObjects => _deletedObjects;
+
   final KdbxHeader header;
 
   int get versionMajor => header.version.major;

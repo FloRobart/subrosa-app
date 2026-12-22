@@ -93,10 +93,16 @@ class EntryUseCase {
     final vault = session.openVault;
     final group = vault.findGroup(draft.groupUuid);
 
-    final entry = KdbxEntry.create(vault.kdbxFile, group);
-    group.addEntry(entry);
-    entry.applyDraft(draft);
-    await vaultUseCase.save();
+    final entry = await vaultUseCase.saveChange(
+      touchedObjects: [group],
+      change: () {
+        final entry = KdbxEntry.create(vault.kdbxFile, group);
+        group.addEntry(entry);
+        entry.applyDraft(draft);
+
+        return entry;
+      },
+    );
 
     return entry.toDetails();
   }
@@ -108,11 +114,17 @@ class EntryUseCase {
     final vault = session.openVault;
     final entry = _findEntry(vault, uuid);
 
-    entry.applyDraft(draft);
-    if (entry.parent?.uuid.uuid != draft.groupUuid) {
-      vault.kdbxFile.move(entry, vault.findGroup(draft.groupUuid));
-    }
-    await vaultUseCase.save();
+    final newGroup = vault.findGroup(draft.groupUuid);
+
+    await vaultUseCase.saveChange(
+      touchedObjects: [entry, ?entry.parent, newGroup],
+      change: () {
+        entry.applyDraft(draft);
+        if (entry.parent?.uuid.uuid != draft.groupUuid) {
+          vault.kdbxFile.move(entry, newGroup);
+        }
+      },
+    );
 
     return entry.toDetails();
   }
@@ -125,12 +137,16 @@ class EntryUseCase {
     final vault = session.openVault;
     final entry = _findEntry(vault, uuid);
 
-    if (entry.isInRecycleBin()) {
-      vault.kdbxFile.deletePermanently(entry);
-    } else {
-      vault.kdbxFile.move(entry, recycleBinOf(vault));
-    }
-    await vaultUseCase.save();
+    await vaultUseCase.saveChange(
+      touchedObjects: [entry, ?entry.parent, ...recycleBinObjectsOf(vault)],
+      change: () {
+        if (entry.isInRecycleBin()) {
+          vault.kdbxFile.deletePermanently(entry);
+        } else {
+          vault.kdbxFile.move(entry, recycleBinOf(vault));
+        }
+      },
+    );
   }
 
   /*===========*/
@@ -147,6 +163,14 @@ class EntryUseCase {
     recycleBin.name.set(Constantes.recycleBinGroupName);
 
     return recycleBin;
+  }
+
+  /// The folders a move to the recycle bin may change: the recycle bin and its parent,
+  /// or the root folder, which receives the recycle bin when it does not exist yet.
+  static List<KdbxGroup> recycleBinObjectsOf(OpenVault vault) {
+    final recycleBin = vault.kdbxFile.recycleBin;
+
+    return [vault.rootGroup, ?recycleBin, ?recycleBin?.parent];
   }
 
   KdbxEntry _findEntry(OpenVault vault, String uuid) {
