@@ -95,6 +95,14 @@ class VaultFileRepositoryImpl implements VaultFileRepository {
   }
 
   @override
+  Future<bool> wasChangedOutsideApp(
+    VaultFileInfo file, {
+    required String currentDigest,
+  }) {
+    return local.wasChangedOutsideApp(file, currentDigest: currentDigest);
+  }
+
+  @override
   Future<void> deleteBackup(VaultFileInfo file) {
     return local.deleteBackup(file);
   }

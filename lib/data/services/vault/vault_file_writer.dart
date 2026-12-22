@@ -95,14 +95,20 @@ class VaultFileWriter {
     session.markModified();
   }
 
+  /// While a new master password is being saved, the file still opens with the previous
+  /// one: another writer that changed the file does not know the new password.
   Future<KdbxFile> _openWithVaultCredentials(
     Uint8List bytes,
     OpenVault vault,
   ) async {
-    try {
-      return await kdbxService.open(bytes, vault.credentials);
-    } on KdbxInvalidKeyException {
-      throw const VaultFileReplacedException();
+    for (final credentials in vault.possibleFileCredentials) {
+      try {
+        return await kdbxService.open(bytes, credentials);
+      } on KdbxInvalidKeyException {
+        _logger.fine('The file does not open with these credentials');
+      }
     }
+
+    throw const VaultFileReplacedException();
   }
 }

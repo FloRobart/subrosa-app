@@ -125,6 +125,13 @@ class VaultFileRepositoryWeb implements VaultFileRepository {
     _contents[file.path] = Uint8List.fromList(bytes);
   }
 
+  /// No other application can reach the memory of the page.
+  @override
+  Future<bool> wasChangedOutsideApp(
+    VaultFileInfo file, {
+    required String currentDigest,
+  }) async => false;
+
   /// The page keeps no previous version: there is nothing to remove.
   @override
   Future<void> deleteBackup(VaultFileInfo file) async {}

@@ -245,7 +245,38 @@ class VaultFileRepositoryLocal {
     }
 
     await temporary.rename(storagePath);
+    await _rememberWrittenDigest(file, vaultFileDigest(bytes));
     await _deleteStaleTemporaryFiles(storagePath);
+  }
+
+  /// True when [currentDigest] is not the digest of the bytes SubRosa last wrote in
+  /// [file], or when it never wrote it. The preferences are read again from the device
+  /// first: on Android, the autofill window writes the file and them from its own copy
+  /// of the application.
+  Future<bool> wasChangedOutsideApp(
+    VaultFileInfo file, {
+    required String currentDigest,
+  }) async {
+    final sharedPreferences = await SharedPreferences.getInstance();
+    await sharedPreferences.reload();
+
+    return sharedPreferences.getString(_writtenDigestKeyOf(file)) !=
+        currentDigest;
+  }
+
+  /// The vault is already written: a failure here must not pass for a failed save. The
+  /// file would then look changed by another application, which only costs a merge.
+  Future<void> _rememberWrittenDigest(VaultFileInfo file, String digest) async {
+    try {
+      final sharedPreferences = await SharedPreferences.getInstance();
+      await sharedPreferences.setString(_writtenDigestKeyOf(file), digest);
+    } on Object catch (error) {
+      _logger.warning('Digest of the written file not remembered: $error');
+    }
+  }
+
+  static String _writtenDigestKeyOf(VaultFileInfo file) {
+    return '${SharedPreferencesKeys.writtenVaultFileDigestPrefix}${file.path}';
   }
 
   /// Copies the current content of the vault to its backup, once checked against the
@@ -288,6 +319,9 @@ class VaultFileRepositoryLocal {
         }
       }
       await _deleteStaleTemporaryFiles(storagePath);
+
+      final sharedPreferences = await SharedPreferences.getInstance();
+      await sharedPreferences.remove(_writtenDigestKeyOf(file));
     });
   }
 

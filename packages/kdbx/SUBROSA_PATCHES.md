@@ -183,6 +183,15 @@ cannot open the databases created by recent versions of KeePassXC and KeePassDX.
     - `lib/src/kdbx_binary.dart` (`_gzipDecode`, `_gzipEncode`): the same choice as
       `KdbxFormat` between `package:archive` and `dart:io`.
 
+15. Taking a change back. When the file could not be written, the application must forget the
+    change it announced as failed, without leaving a trace in the dates or in the history.
+    - `lib/src/kdbx_undo.dart` (`KdbxUndo`): remembers a few objects before a change and puts
+      back their fields, dates, history, place, deletion records and recycle bin. An object
+      changed or saved since is left as it is.
+    - `lib/src/kdbx_object.dart`, `lib/src/kdbx_entry.dart`, `lib/src/kdbx_group.dart`,
+      `lib/src/kdbx_format.dart`: the internal accessors it needs.
+    - Tests: `test/kdbx_undo_test.dart`.
+
 ## Prebuilt native library used by the tests
 
 `libargon2_ffi_plugin.so`, `argon2_ffi_plugin.dll` and `libargon2_ffi.dylib` come from the
