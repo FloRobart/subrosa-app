@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <!--
+    Replaced by the value of the `--base-href` argument of `flutter build web`.
+    It must start and end with a slash.
+  -->
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="SubRosa, le gestionnaire de mots de passe libre et compatible KeePass. Le coffre se déverrouille dans le navigateur : le serveur ne voit jamais votre mot de passe principal.">
+
+  <!-- The vault is private: search engines have nothing to index here -->
+  <meta name="robots" content="noindex, nofollow">
+
+  <!-- iOS and Android home screen -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="SubRosa">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <link rel="icon" type="image/png" href="favicon.png">
+
+  <title>SubRosa</title>
+  <link rel="manifest" href="manifest.json">
+</head>
+<body>
+  <!--
+    No inline script: the Content-Security-Policy of nginx.conf only allows the scripts
+    served by the application itself.
+    See https://docs.flutter.dev/platform-integration/web/initialization
+  -->
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

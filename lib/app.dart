@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:subrosa_app/config/app_config.dart';
+import 'package:subrosa_app/config/app_mode.dart';
 import 'package:subrosa_app/domain/models/themes/theme_definition.dart';
 import 'package:subrosa_app/domain/models/themes/theme_selection.dart';
 import 'package:subrosa_app/routing/router.dart';
@@ -9,6 +10,7 @@ import 'package:subrosa_app/ui/core/themes/theme.dart';
 import 'package:subrosa_app/ui/core/themes/theme_controller.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/auto_lock_observer.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/auto_sync_observer.dart';
+import 'package:subrosa_app/ui/core/ui/widgets/web_session_guard.dart';
 
 /// Root of the application.
 class App extends ConsumerWidget {
@@ -34,6 +36,7 @@ class App extends ConsumerWidget {
     final selection =
         ref.watch(themeControllerProvider).value ?? const ThemeSelection();
     final appLocale = _buildLocaleFromConfig(AppConfig.localization);
+    final isWeb = ref.read(appModeProvider) == AppMode.web;
 
     return MaterialApp.router(
       /* Title */
@@ -62,10 +65,18 @@ class App extends ConsumerWidget {
 
       /* Automatic lock and synchronisation around every screen. The lock observes the
          lifecycle first: at the return to the foreground, the vault is locked before the
-         synchronisation decides between checking the server and synchronising. */
-      builder: (context, child) => AutoLockObserver(
-        child: AutoSyncObserver(child: child ?? const SizedBox.shrink()),
-      ),
+         synchronisation decides between checking the server and synchronising. The web
+         version also guards the vault that only lives in its page. */
+      builder: (context, child) {
+        final screens = AutoLockObserver(
+          child: AutoSyncObserver(child: child ?? const SizedBox.shrink()),
+        );
+        if (!isWeb) {
+          return screens;
+        }
+
+        return WebSessionGuard(child: screens);
+      },
 
       /* Debug */
       debugShowCheckedModeBanner: false,

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:subrosa_app/domain/models/vault/vault_exceptions.dart';
 import 'package:subrosa_app/ui/core/ui/forms/password_field.dart';
 import 'package:subrosa_app/ui/core/ui/forms/submit_button.dart';
+import 'package:subrosa_app/ui/core/ui/utils/platform_messages.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/app_dialogs.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/password_strength_bar.dart';
 import 'package:subrosa_app/ui/create_vault/view_models/create_vault_viewmodel.dart';
@@ -44,6 +46,10 @@ class _CreateVaultFormState extends ConsumerState<CreateVaultForm> {
       await ref
           .read(createVaultViewModelProvider)
           .createVault(_passwordController.text);
+    } on Argon2UnavailableException {
+      if (mounted) {
+        showAppSnackBar(context, argon2UnavailableMessage, isError: true);
+      }
     } catch (error) {
       if (mounted) {
         showAppSnackBar(

@@ -11,6 +11,11 @@ class SharedPreferencesKeys {
   static const String vaultFilePath = 'vault_file_path';
   static const String vaultFileIsExternal = 'vault_file_is_external';
 
+  /// Start of the keys holding the digest of each vault file, as SubRosa last wrote it:
+  /// the path of the file follows.
+  static const String writtenVaultFileDigestPrefix =
+      'written_vault_file_digest:';
+
   /* Security */
   static const String lockAfterBackgroundSeconds =
       'lock_after_background_seconds';
@@ -53,4 +58,9 @@ class SharedPreferencesKeys {
   static const String websiteIconsEnabled = 'website_icons_enabled';
   static const String websiteIconsProposalAnswered =
       'website_icons_proposal_answered';
+
+  /* Web version */
+  /// The id of the vault of the server opened last in this browser, listed first after
+  /// a reload. The vault itself never stays in the browser.
+  static const String webLastOpenedVaultId = 'web_last_opened_vault_id';
 }

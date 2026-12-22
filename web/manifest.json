@@ -1,0 +1,35 @@
+{
+    "name": "SubRosa",
+    "short_name": "SubRosa",
+    "start_url": ".",
+    "display": "standalone",
+    "background_color": "#071F39",
+    "theme_color": "#071F39",
+    "description": "Gestionnaire de mots de passe libre et compatible KeePass. Le coffre se déverrouille dans le navigateur, jamais sur le serveur.",
+    "orientation": "any",
+    "prefer_related_applications": false,
+    "icons": [
+        {
+            "src": "icons/Icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-maskable-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "icons/Icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        }
+    ]
+}

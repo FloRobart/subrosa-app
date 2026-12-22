@@ -11,6 +11,9 @@ class AppRoutes {
   static const String createVault = '/create';
   static const String unlock = '/unlock';
 
+  /// The vaults of the account, from which the web version opens one.
+  static const String vaults = '/vaults';
+
   /* Vault */
   static const String group = '/groups/:uuid';
   static const String search = '/search';
@@ -61,17 +64,30 @@ class AppRoutes {
     return '$path?$enableSyncQueryParameter=true';
   }
 
-  static String groupPath(String uuid) => '/groups/$uuid';
+  static String groupPath(String uuid) => '/groups/${_encodeUuid(uuid)}';
 
-  static String entryDetailsPath(String uuid) => '/entries/$uuid';
+  static String entryDetailsPath(String uuid) =>
+      '/entries/${_encodeUuid(uuid)}';
 
-  static String editEntryPath(String uuid) => '/entries/$uuid/edit';
+  static String editEntryPath(String uuid) =>
+      '/entries/${_encodeUuid(uuid)}/edit';
 
   static String newEntryPath({String? groupUuid}) {
     if (groupUuid == null) {
       return newEntry;
     }
 
-    return '$newEntry?$groupQueryParameter=$groupUuid';
+    /* Built with Uri, which encodes the value: a raw "+" of the base64 uuid would be
+       read back as a space, and the account would be created in the root folder */
+    return Uri(
+      path: newEntry,
+      queryParameters: {groupQueryParameter: groupUuid},
+    ).toString();
   }
+
+  /// Encodes a KeePass uuid for a path. The uuids are written in base64, whose "/"
+  /// would cut the path in two: no route would match it, and the router would send
+  /// the user back to the home screen. go_router decodes the path parameters, so the
+  /// screens receive the uuid unchanged.
+  static String _encodeUuid(String uuid) => Uri.encodeComponent(uuid);
 }

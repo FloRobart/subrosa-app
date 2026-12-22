@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as path;
+import 'package:subrosa_app/config/app_mode.dart';
 import 'package:subrosa_app/config/constantes.dart';
 import 'package:subrosa_app/data/repositories/settings/settings_repository.dart';
 import 'package:subrosa_app/data/repositories/sync/sync_repository.dart';
@@ -46,6 +47,7 @@ final syncUseCaseProvider = Provider<SyncUseCase>((ref) {
     session: ref.read(vaultSessionProvider.notifier),
     syncState: ref.read(syncStateProvider.notifier),
     remoteVersionCheck: ref.read(remoteVersionCheckProvider.notifier),
+    sendsUnlinkedVaultWithoutAsking: ref.read(appModeProvider) == AppMode.web,
   );
   ref.onDispose(useCase.cancelScheduledSynchronisation);
 
@@ -152,6 +154,7 @@ class SyncUseCase {
     required this.session,
     required this.syncState,
     required this.remoteVersionCheck,
+    this.sendsUnlinkedVaultWithoutAsking = false,
   });
 
   final KdbxService kdbxService;
@@ -165,6 +168,11 @@ class SyncUseCase {
   final VaultSessionManager session;
   final SyncStateNotifier syncState;
   final RemoteVersionCheckNotifier remoteVersionCheck;
+
+  /// True in the web version: a vault linked to none of the server was created or
+  /// chosen on the screen of the vaults of the account, to be kept there. It is
+  /// sent at once, since the page keeps no copy of it.
+  final bool sendsUnlinkedVaultWithoutAsking;
 
   /// Beyond this number of refusals in a row, the delay before a new try stops growing.
   static const int _maxBusyDelayDoublings = 10;
@@ -196,6 +204,12 @@ class SyncUseCase {
   /// Synchronises a few seconds after the last change, so that a burst of edits
   /// results in a single exchange with the server.
   void scheduleSynchronisation() => _scheduleIn(Constantes.syncDebounce);
+
+  /// Shows at once that a change waits to be sent, without waiting for the next
+  /// synchronisation: the web version warns before its page closes on such a change.
+  void showLocalChanges() {
+    syncState.update(syncState.current.copyWith(hasLocalChanges: true));
+  }
 
   void cancelScheduledSynchronisation() {
     _scheduledSync?.cancel();
@@ -663,7 +677,7 @@ class SyncUseCase {
     OpenVault vault, {
     required bool createRemoteVault,
   }) async {
-    if (createRemoteVault) {
+    if (createRemoteVault || sendsUnlinkedVaultWithoutAsking) {
       return _createRemoteVault(vault);
     }
 
@@ -935,7 +949,7 @@ class SyncUseCase {
   ) async {
     final revisionBeforeUpload = session.revision;
     final sealed = await _sealForUpload(vault, asVersion: remote.version + 1);
-    await _deleteBackupOfOldPassword(vault, merge);
+    await _forgetOldPassword(vault, merge);
 
     final uploaded = await _uploadAsNextVersion(
       remote,
@@ -959,7 +973,7 @@ class SyncUseCase {
   ) async {
     final revisionBeforeWrite = session.revision;
     await _writeVault(vault);
-    await _deleteBackupOfOldPassword(vault, merge);
+    await _forgetOldPassword(vault, merge);
 
     await syncRepository.saveMetadataKeepingLocalChanges(
       _metadataOf(
@@ -978,16 +992,15 @@ class SyncUseCase {
     return SyncOutcome.downloaded;
   }
 
-  /// Once the vault adopted the password of the server file, the backup of the previous
-  /// version, which opens with the old password, is deleted.
-  Future<void> _deleteBackupOfOldPassword(
-    OpenVault vault,
-    _RemoteMerge merge,
-  ) async {
+  /// Once the file was written with the password of the server file, the old password
+  /// opens nothing any more: its key material is wiped, and the backup of the previous
+  /// version, which opens with it, is deleted.
+  Future<void> _forgetOldPassword(OpenVault vault, _RemoteMerge merge) async {
     if (!merge.adoptsRemotePassword) {
       return;
     }
 
+    vault.wipeReplacedCredentials();
     await fileRepository.deleteBackup(vault.file);
   }
 
@@ -1047,19 +1060,16 @@ class SyncUseCase {
   }
 
   /// The vault now opens with the password of the remote file. The previous key material
-  /// is wiped from memory.
+  /// is wiped from memory once the file was written with the new one.
   void _adoptCredentials(
     OpenVault vault,
     Credentials credentials,
     DateTime? keyChangedAt,
   ) {
-    final previousCredentials = vault.credentials;
-    vault.kdbxFile.credentials = credentials;
-    vault.credentials = credentials;
+    vault.replaceCredentials(credentials);
     if (keyChangedAt != null) {
       vault.kdbxFile.body.meta.masterKeyChanged.set(keyChangedAt);
     }
-    previousCredentials.wipe();
   }
 
   /// Opens the remote file. A vault locked meanwhile stops the synchronisation: the
@@ -1352,6 +1362,10 @@ class SyncUseCase {
     } on SyncReplayedVersionException {
       envelopeKey.wipe();
       rethrow;
+    } on Argon2UnavailableException {
+      /* The browser cannot derive the key of the file: the file itself is fine */
+      envelopeKey.wipe();
+      rethrow;
     } on Object catch (error) {
       envelopeKey.wipe();
       throw VaultOpenException(error.toString());
@@ -1505,6 +1519,26 @@ class SyncUseCase {
     final link = await syncRepository.getMetadata();
     await syncRepository.archiveLink(link);
     await syncRepository.saveMetadata(const SyncMetadata());
+  }
+
+  /// The file of [vault] was changed by another application since SubRosa last wrote it.
+  /// The next synchronisation merges it with the vault of the server, then sends it.
+  ///
+  /// The SHA-256 synchronised last is forgotten to force the merge: the file may also
+  /// have been replaced by an older copy, which must not be sent over the newer accounts
+  /// of the server. A vault linked to none of the server has nothing to record.
+  Future<void> recordChangesMadeOutsideApp(OpenVault vault) async {
+    final metadata = await syncRepository.getMetadata();
+    final link = await _linkOf(vault, metadata);
+    if (link == null || link.localVaultUuid != vault.rootGroup.uuid.uuid) {
+      return;
+    }
+
+    _logger.info('The vault file was changed by another application');
+    await syncRepository.saveMetadataKeepingLocalChanges(
+      link.copyWith(lastContentSha256: null),
+    );
+    await syncRepository.markLocalChanges();
   }
 
   /*===========*/

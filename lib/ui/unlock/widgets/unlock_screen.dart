@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:subrosa_app/config/app_mode.dart';
+import 'package:subrosa_app/data/services/sync/sync_state_notifier.dart';
 import 'package:subrosa_app/data/services/vault/vault_session_manager.dart';
 import 'package:subrosa_app/domain/models/vault/vault_exceptions.dart';
 import 'package:subrosa_app/ui/core/ui/forms/password_field.dart';
 import 'package:subrosa_app/ui/core/ui/forms/submit_button.dart';
+import 'package:subrosa_app/ui/core/ui/utils/platform_messages.dart';
 import 'package:subrosa_app/ui/core/ui/utils/vault_file_messages.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/app_dialogs.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/welcome_layout.dart';
@@ -80,6 +82,8 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
         'La biométrie de l\'appareil ou le mot de passe a changé. Déverrouillez avec le '
         'mot de passe, puis réactivez le déverrouillage biométrique dans les paramètres.',
       );
+    } on Argon2UnavailableException {
+      _showError(argon2UnavailableMessage);
     } on VaultOpenException {
       _showError('Ce fichier ne peut pas être ouvert.');
     } catch (error) {
@@ -97,11 +101,32 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
     }
   }
 
+  bool get _isWeb => ref.read(appModeProvider) == AppMode.web;
+
+  /// The web version opens another vault of the account, the applications another file.
+  String get _useAnotherFileLabel {
+    if (_isWeb) {
+      return 'Ouvrir un autre coffre';
+    }
+
+    return 'Utiliser un autre fichier';
+  }
+
+  String _useAnotherFileMessage() {
+    if (_isWeb) {
+      return openAnotherVaultOnWebMessage(
+        hasUnsentChanges: ref.read(syncStateProvider).hasLocalChanges,
+      );
+    }
+
+    return useAnotherFileMessage(ref.read(vaultSessionProvider).file);
+  }
+
   Future<void> _useAnotherFile() async {
     final confirmed = await showConfirmationDialog(
       context,
-      title: 'Utiliser un autre fichier',
-      message: useAnotherFileMessage(ref.read(vaultSessionProvider).file),
+      title: _useAnotherFileLabel,
+      message: _useAnotherFileMessage(),
       confirmLabel: 'Continuer',
     );
     if (!confirmed) {
@@ -123,7 +148,7 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
     final fileName = ref.watch(vaultSessionProvider).file?.name ?? '';
 
     /* The autofill window only fills or saves an account: it never changes the vault of the device */
-    final canUseAnotherFile = ref.read(appModeProvider) == AppMode.standard;
+    final canUseAnotherFile = ref.read(appModeProvider) != AppMode.autofill;
 
     return WelcomeLayout(
       title: 'Déverrouiller',
@@ -172,7 +197,7 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
             const SizedBox(height: 12),
             TextButton(
               onPressed: _isSubmitting ? null : _useAnotherFile,
-              child: const Text('Utiliser un autre fichier'),
+              child: Text(_useAnotherFileLabel),
             ),
           ],
         ],

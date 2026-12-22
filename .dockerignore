@@ -1,0 +1,18 @@
+# Rebuilt in the image from the sources, including inside the vendored packages/
+**/build
+**/.dart_tool
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# packages/ is not listed: kdbx and argon2_ffi are vendored there, and the build needs them
+
+.git
+.github
+.claude
+.vscode
+.idea
+*.iml
+*.log
+
+# Local configuration: it may name development servers
+.env*

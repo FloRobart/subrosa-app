@@ -31,6 +31,9 @@ class RecordingSyncUseCase implements SyncUseCase {
   Future<void> setAsideCurrentLink() async {}
 
   @override
+  void showLocalChanges() {}
+
+  @override
   void scheduleSynchronisation() {}
 
   @override

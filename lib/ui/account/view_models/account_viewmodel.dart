@@ -1,19 +1,24 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:subrosa_app/config/app_mode.dart';
 import 'package:subrosa_app/domain/models/sync/remote_vault.dart';
 import 'package:subrosa_app/domain/use_cases/auth/account_deletion/account_deletion_usecase.dart';
 import 'package:subrosa_app/domain/use_cases/auth/login/login_usecase.dart';
 import 'package:subrosa_app/domain/use_cases/sync/sync_usecase.dart';
 import 'package:subrosa_app/domain/use_cases/vault/vault_usecase.dart';
+import 'package:subrosa_app/domain/use_cases/web/web_session_usecase.dart';
 import 'package:subrosa_app/ui/core/settings/sync_activation.dart';
 
 /// Provides an instance of [AccountViewModel].
 final accountViewModelProvider = Provider<AccountViewModel>((ref) {
+  final isWeb = ref.read(appModeProvider) == AppMode.web;
+
   return AccountViewModel(
     loginUseCase: ref.read(loginUseCaseProvider),
     accountDeletionUseCase: ref.read(accountDeletionUseCaseProvider),
     syncUseCase: ref.read(syncUseCaseProvider),
     vaultUseCase: ref.read(vaultUseCaseProvider),
     syncActivation: ref.read(syncActivationProvider),
+    webSessionUseCase: isWeb ? ref.read(webSessionUseCaseProvider) : null,
   );
 });
 
@@ -32,6 +37,7 @@ class AccountViewModel {
     required this.syncUseCase,
     required this.vaultUseCase,
     required this.syncActivation,
+    this.webSessionUseCase,
   });
 
   final LoginUseCase loginUseCase;
@@ -40,10 +46,19 @@ class AccountViewModel {
   final VaultUseCase vaultUseCase;
   final SyncActivation syncActivation;
 
+  /// The visits of the web version, null in the applications.
+  final WebSessionUseCase? webSessionUseCase;
+
   /// Logs out. The synchronisation waits for the next login without asking for it,
-  /// since the user ended the session. Throws when the server could not be told, once
-  /// the device is logged out anyway.
+  /// since the user ended the session. The web version forgets the open vault too:
+  /// the browser keeps nothing. Throws when the server could not be told, once the
+  /// device is logged out anyway.
   Future<void> logout() async {
+    final webSession = webSessionUseCase;
+    if (webSession != null) {
+      return webSession.logout();
+    }
+
     try {
       await loginUseCase.logout();
     } finally {
@@ -52,10 +67,17 @@ class AccountViewModel {
   }
 
   /// Deletes the account and the vaults it keeps on the server: the synchronisation is
-  /// turned off, the vault of the device stays as it is. Throws the exceptions of
+  /// turned off, the vault of the device stays as it is. The web version forgets the
+  /// open vault instead: it only lived in the page. Throws the exceptions of
   /// [AccountDeletionUseCase.deleteAccount].
   Future<void> deleteAccount({String? masterPassword}) async {
     await accountDeletionUseCase.deleteAccount(masterPassword: masterPassword);
+
+    final webSession = webSessionUseCase;
+    if (webSession != null) {
+      return webSession.forgetVault();
+    }
+
     await syncActivation.setEnabled(false);
   }
 

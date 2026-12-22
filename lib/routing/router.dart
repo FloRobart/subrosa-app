@@ -2,9 +2,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:subrosa_app/config/app_mode.dart';
+import 'package:subrosa_app/data/services/auth/auth_manager.dart';
 import 'package:subrosa_app/data/services/vault/vault_session_manager.dart';
 import 'package:subrosa_app/domain/models/vault/vault_session.dart';
 import 'package:subrosa_app/routing/routes.dart';
+import 'package:subrosa_app/routing/web_redirect.dart';
 import 'package:subrosa_app/ui/account/widgets/account_screen.dart';
 import 'package:subrosa_app/ui/auth/code_entry/widgets/code_entry_screen.dart';
 import 'package:subrosa_app/ui/auth/login/widgets/login_screen.dart';
@@ -18,15 +20,18 @@ import 'package:subrosa_app/ui/settings/widgets/advanced_settings_screen.dart';
 import 'package:subrosa_app/ui/settings/widgets/settings_screen.dart';
 import 'package:subrosa_app/ui/unlock/widgets/unlock_screen.dart';
 import 'package:subrosa_app/ui/vault/widgets/vault_screen.dart';
+import 'package:subrosa_app/ui/vaults/widgets/vaults_screen.dart';
 import 'package:subrosa_app/ui/welcome/widgets/welcome_screen.dart';
 
-/// Tells the router to evaluate its redirections again when the vault status changes.
+/// Tells the router to evaluate its redirections again when the vault status changes,
+/// and in the web version when the login changes too.
 class _RouterRefreshNotifier extends ChangeNotifier {
   void refresh() => notifyListeners();
 }
 
 /// Provides the [GoRouter] of the application, with the redirections based on the
-/// state of the vault: no file, locked or unlocked.
+/// state of the vault: no file, locked or unlocked. The web version also depends on
+/// the login: the account comes first there (see [redirectForWeb]).
 final routerProvider = Provider<GoRouter>((ref) {
   final refreshNotifier = _RouterRefreshNotifier();
   ref.listen(
@@ -35,6 +40,9 @@ final routerProvider = Provider<GoRouter>((ref) {
   );
   ref.onDispose(refreshNotifier.dispose);
   final appMode = ref.read(appModeProvider);
+  if (appMode == AppMode.web) {
+    ref.listen(authNotifierProvider, (_, _) => refreshNotifier.refresh());
+  }
 
   return GoRouter(
     initialLocation: AppRoutes.splash,
@@ -47,6 +55,11 @@ final routerProvider = Provider<GoRouter>((ref) {
 
     redirect: (context, state) {
       final status = ref.read(vaultSessionProvider).status;
+      if (appMode == AppMode.web) {
+        final authStatus = ref.read(authNotifierProvider);
+        return redirectForWeb(authStatus, status, state.matchedLocation);
+      }
+
       return redirectFor(status, appMode, state.matchedLocation);
     },
 
@@ -62,6 +75,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const CreateVaultScreen(),
       ),
       GoRoute(path: AppRoutes.unlock, builder: (_, _) => const UnlockScreen()),
+      GoRoute(path: AppRoutes.vaults, builder: (_, _) => const VaultsScreen()),
       GoRoute(
         path: AppRoutes.group,
         builder: (_, state) =>

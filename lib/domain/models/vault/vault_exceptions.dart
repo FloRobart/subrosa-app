@@ -13,6 +13,12 @@ class VaultOpenException implements Exception {
   String toString() => 'VaultOpenException($message)';
 }
 
+/// The browser cannot derive the key of a vault: it has no WebAssembly, refused the
+/// memory Argon2 asks for, or its Argon2 failed the self-test (web version only).
+class Argon2UnavailableException implements Exception {
+  const Argon2UnavailableException();
+}
+
 /// The user cancelled or failed the biometric authentication.
 class BiometricCancelledException implements Exception {
   const BiometricCancelledException();

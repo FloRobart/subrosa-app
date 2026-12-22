@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/base_app.dart';
+import 'package:subrosa_app/ui/settings/view_models/settings_viewmodel.dart';
 import 'package:subrosa_app/ui/settings/widgets/about_section.dart';
 import 'package:subrosa_app/ui/settings/widgets/account_section.dart';
 import 'package:subrosa_app/ui/settings/widgets/autofill_section.dart';
@@ -9,11 +11,15 @@ import 'package:subrosa_app/ui/settings/widgets/vault_file_section.dart';
 import 'package:subrosa_app/ui/settings/widgets/website_icons_section.dart';
 
 /// Settings of the application.
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    /* A browser cannot ask the websites for their icons: they refuse to be read
+       by another page */
+    final showsWebsiteIcons = !ref.read(settingsViewModelProvider).isWeb;
+
     return BaseApp(
       title: 'Paramètres',
       body: GestureDetector(
@@ -21,21 +27,23 @@ class SettingsScreen extends StatelessWidget {
         onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
         child: ListView(
           padding: const EdgeInsets.all(12),
-          children: const [
-            ThemeSection(),
-            SizedBox(height: 12),
-            WebsiteIconsSection(),
-            SizedBox(height: 12),
-            SecuritySection(),
-            SizedBox(height: 12),
-            AutofillSection(),
-            SizedBox(height: 12),
-            VaultFileSection(),
-            SizedBox(height: 12),
-            AccountSection(),
-            SizedBox(height: 12),
-            AboutSection(),
-            SizedBox(height: 36),
+          children: [
+            const ThemeSection(),
+            const SizedBox(height: 12),
+            if (showsWebsiteIcons) ...[
+              const WebsiteIconsSection(),
+              const SizedBox(height: 12),
+            ],
+            const SecuritySection(),
+            const SizedBox(height: 12),
+            const AutofillSection(),
+            const SizedBox(height: 12),
+            const VaultFileSection(),
+            const SizedBox(height: 12),
+            const AccountSection(),
+            const SizedBox(height: 12),
+            const AboutSection(),
+            const SizedBox(height: 36),
           ],
         ),
       ),

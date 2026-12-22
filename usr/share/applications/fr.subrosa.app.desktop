@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=SubRosa
+GenericName=Password Manager
+GenericName[fr]=Gestionnaire de mots de passe
+Comment=Free KeePass-compatible password manager
+Comment[fr]=Gestionnaire de mots de passe libre, compatible KeePass
+Exec=subrosa
+Icon=/opt/subrosa/data/flutter_assets/assets/icons/icon-512.png
+Terminal=false
+Categories=Utility;
+Keywords=password;keepass;kdbx;vault;
+Keywords[fr]=mot de passe;keepass;kdbx;coffre;
+StartupWMClass=fr.subrosa.app

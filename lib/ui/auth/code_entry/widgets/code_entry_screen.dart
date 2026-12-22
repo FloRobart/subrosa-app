@@ -111,6 +111,17 @@ class _CodeEntryScreenState extends ConsumerState<CodeEntryScreen> {
     }
   }
 
+  /// Back to the login screen. After a reload of the web page, the code entry is the
+  /// only screen left: the login screen is opened instead.
+  void _goBack() {
+    if (context.canPop()) {
+      context.pop();
+      return;
+    }
+
+    context.go(AppRoutes.login);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -119,7 +130,7 @@ class _CodeEntryScreenState extends ConsumerState<CodeEntryScreen> {
       title: 'Code de connexion',
       appBar: AppBar(
         backgroundColor: Colors.transparent,
-        leading: BackButton(onPressed: () => context.pop()),
+        leading: BackButton(onPressed: _goBack),
       ),
       body: Column(
         mainAxisSize: MainAxisSize.min,

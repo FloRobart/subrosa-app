@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kdbx/kdbx.dart';
 import 'package:path/path.dart' as path;
 import 'package:subrosa_app/config/constantes.dart';
 import 'package:subrosa_app/data/repositories/sync/sync_repository.dart';
@@ -608,6 +609,113 @@ void main() {
         SyncOutcome.downloaded,
       );
       await expectOpensWith(deviceB, masterPassword, not: passwordB);
+    });
+  });
+
+  group('File changed by another application', () {
+    FakeVaultFileRepository filesOf(ProviderContainer device) =>
+        device.read(vaultFileRepositoryProvider) as FakeVaultFileRepository;
+
+    /// Adds an account to the file of [device], like KeePassXC would.
+    Future<void> addAccountOutsideApp(
+      ProviderContainer device,
+      String title,
+    ) async {
+      final files = filesOf(device);
+      final path = device.read(vaultSessionProvider).file!.path;
+      final kdbxService = createTestKdbxService();
+      final kdbxFile = await kdbxService.open(
+        files.files[path]!,
+        KdbxService.buildCredentials(masterPassword),
+      );
+      final root = kdbxFile.body.rootGroup;
+      final entry = KdbxEntry.create(kdbxFile, root);
+      root.addEntry(entry);
+      entry.setString(KdbxKeyCommon.TITLE, PlainValue(title));
+      files.files[path] = await kdbxService.save(kdbxFile);
+    }
+
+    Future<void> useVaultOfServerOnB() async {
+      final remote = (await sync(deviceB).listRemoteVaults()).single;
+      await sync(deviceB).adoptRemoteVault(remote, masterPassword);
+    }
+
+    Iterable<String> titlesOn(ProviderContainer device) =>
+        entries(device).getAllEntries().map((entry) => entry.title);
+
+    test('while the vault was locked, is sent after the unlock', () async {
+      await createVaultOnA();
+      await sync(deviceA).synchronize();
+      await useVaultOfServerOnB();
+
+      await deviceA.read(vaultUseCaseProvider).lock();
+      await addAccountOutsideApp(deviceA, 'Added in KeePassXC');
+      await deviceA.read(vaultUseCaseProvider).unlock(masterPassword);
+
+      expect(await sync(deviceA).synchronize(), SyncOutcome.merged);
+      expect(await sync(deviceA).synchronize(), SyncOutcome.upToDate);
+      await sync(deviceB).synchronize();
+      expect(titlesOn(deviceB), ['Added in KeePassXC']);
+
+      /* The file is the one SubRosa wrote: unlocking it again sends nothing */
+      await deviceA.read(vaultUseCaseProvider).lock();
+      await deviceA.read(vaultUseCaseProvider).unlock(masterPassword);
+      expect(await sync(deviceA).synchronize(), SyncOutcome.upToDate);
+    });
+
+    test('is sent too when the vault was set aside meanwhile', () async {
+      await createVaultOnA();
+      await sync(deviceA).synchronize();
+      final file = deviceA.read(vaultSessionProvider).file!;
+
+      await addAccountOutsideApp(deviceA, 'Added in KeePassXC');
+      await openOn(deviceA, await copyAnotherVaultTo(deviceA, file));
+      await openOn(deviceA, file);
+      await sync(deviceA).synchronize();
+
+      await useVaultOfServerOnB();
+      expect(titlesOn(deviceB), ['Added in KeePassXC']);
+    });
+
+    test('an older copy never erases the accounts of the server', () async {
+      final root = await createVaultOnA();
+      final path = deviceA.read(vaultSessionProvider).file!.path;
+      final olderCopy = filesOf(deviceA).files[path]!;
+      await entries(deviceA).createEntry(draft(root, title: 'Recent'));
+      await sync(deviceA).synchronize();
+
+      await deviceA.read(vaultUseCaseProvider).lock();
+      filesOf(deviceA).files[path] = olderCopy;
+      await deviceA.read(vaultUseCaseProvider).unlock(masterPassword);
+      await sync(deviceA).synchronize();
+
+      expect(titlesOn(deviceA), ['Recent']);
+      await useVaultOfServerOnB();
+      expect(titlesOn(deviceB), ['Recent']);
+    });
+
+    test('does not prevent from adopting the password of the server', () async {
+      const newPassword = 'another long password on B';
+      await createVaultOnA();
+      await sync(deviceA).synchronize();
+      await useVaultOfServerOnB();
+      await deviceB
+          .read(vaultUseCaseProvider)
+          .changeMasterPassword(
+            currentPassword: masterPassword,
+            newPassword: newPassword,
+          );
+      await sync(deviceB).synchronize();
+
+      await addAccountOutsideApp(deviceA, 'Added in KeePassXC');
+      await sync(
+        deviceA,
+      ).synchronize(remotePassword: newPassword, keepRemotePassword: true);
+
+      expect(deviceA.read(syncStateProvider).status, SyncStatus.idle);
+      await deviceA.read(vaultUseCaseProvider).lock();
+      await deviceA.read(vaultUseCaseProvider).unlock(newPassword);
+      expect(titlesOn(deviceA), ['Added in KeePassXC']);
     });
   });
 

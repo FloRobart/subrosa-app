@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as path;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:subrosa_app/config/constantes.dart';
 import 'package:subrosa_app/data/repositories/vault_file/vault_file_repository_local.dart';
 import 'package:subrosa_app/domain/models/vault/vault_exceptions.dart';
@@ -14,6 +15,7 @@ void main() {
   late Directory directory;
 
   setUp(() async {
+    SharedPreferences.setMockInitialValues({});
     directory = await Directory.systemTemp.createTemp('subrosa_vaults_');
   });
 
@@ -55,6 +57,23 @@ void main() {
         );
       },
     );
+
+    test('recognises a file changed by another application', () async {
+      final file = fileNamed('vault.kdbx');
+      Future<bool> wasChanged(int value) => repository.wasChangedOutsideApp(
+        file,
+        currentDigest: vaultFileDigest(bytesOf(value)),
+      );
+
+      expect(await wasChanged(1), isTrue, reason: 'never written by SubRosa');
+
+      await repository.writeBytes(file, bytesOf(1));
+      expect(await wasChanged(1), isFalse);
+      expect(await wasChanged(2), isTrue);
+
+      await repository.deleteFile(file);
+      expect(await wasChanged(1), isTrue, reason: 'forgotten with the file');
+    });
 
     test('serialises concurrent writes of the same file', () async {
       final file = fileNamed('vault.kdbx');
