@@ -158,6 +158,36 @@ void main() {
     );
   });
 
+  test(
+    'an entry moved on B after its deletion is kept on both devices, even when B then '
+    'receives the version that A had before',
+    () => withClock(fakeClock, () async {
+      final _TwoDevices(:deviceA, :deviceB) = await createTwoDevices();
+      final entryUuid = rootEntryOf(deviceA).uuid;
+
+      proceedSeconds(10);
+      deviceA.deleteEntry(rootEntryOf(deviceA));
+      final sentBeforeDeletion = await sentBy(deviceA);
+
+      proceedSeconds(10);
+      deviceA.deletePermanently(findEntry(deviceA, entryUuid)!);
+
+      /* Both versions have the same content: B takes the date of the one it receives */
+      proceedSeconds(10);
+      final subGroup = deviceB.body.rootGroup.groups.single;
+      deviceB.move(rootEntryOf(deviceB), subGroup);
+      deviceB.merge(sentBeforeDeletion);
+
+      deviceA.merge(await sentBy(deviceB));
+      deviceB.merge(await sentBy(deviceA));
+
+      for (final device in [deviceA, deviceB]) {
+        expect(findEntry(device, entryUuid)?.parent?.uuid, subGroup.uuid);
+        expect(device.body.deletedObjects, isEmpty);
+      }
+    }),
+  );
+
   group('group deleted permanently on device A', () {
     test(
       'nothing modified inside after the deletion: the group stays deleted '

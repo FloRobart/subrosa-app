@@ -15,7 +15,6 @@ import 'package:kdbx/src/internal/crypto_utils.dart';
 import 'package:kdbx/src/internal/extension_utils.dart';
 import 'package:kdbx/src/internal/pointycastle_argon2.dart';
 import 'package:kdbx/src/kdbx_deleted_object.dart';
-import 'package:kdbx/src/kdbx_entry.dart';
 import 'package:kdbx/src/kdbx_group.dart';
 import 'package:kdbx/src/kdbx_header.dart';
 import 'package:kdbx/src/kdbx_var_dictionary.dart';
@@ -254,18 +253,21 @@ class KdbxBody extends KdbxNode {
   );
 
   /// Merges [other] into this body following the KeePass synchronisation
-  /// rules: the most recent version of every object wins, and a permanent
-  /// deletion wins over an object which was not modified after it.
+  /// rules: the most recent version of every object wins, so does its last
+  /// move, and a permanent deletion wins over an object which was not modified
+  /// after it. An entry changed in both files keeps the changes of both
+  /// (SubRosa patch, see `KdbxEntry.merge`).
   ///
   /// The deleted objects of both files are merged first, so that the import
   /// of the objects of [other] can skip the ones deleted here. Once the tree
   /// is merged, every known deletion is applied to it, and the deletions
   /// which lost against a more recent modification are forgotten.
-  MergeContext merge(KdbxBody other) {
+  MergeContext merge(KdbxBody other, {bool hasOwnChanges = true}) {
     final mergeContext = MergeContext(
       localContext: ctx,
       objectIndex: _createObjectIndex(),
       deletedObjects: _deletedObjectsByUuid(),
+      hasOwnChanges: hasOwnChanges,
     );
 
     _mergeDeletedObjects(mergeContext, other);
@@ -480,6 +482,7 @@ class MergeContext implements OverwriteContext {
     required this.localContext,
     required this.objectIndex,
     required this.deletedObjects,
+    required this.hasOwnChanges,
   });
 
   /// Context of the file which receives the merge.
@@ -492,6 +495,9 @@ class MergeContext implements OverwriteContext {
   /// the other file. Deletions which lost against a more recent modification
   /// are removed from this map during the merge.
   final Map<KdbxUuid, KdbxDeletedObject> deletedObjects;
+
+  /// See [KdbxFile.merge].
+  final bool hasOwnChanges;
   final Map<KdbxUuid, KdbxObject> merged = {};
   final List<MergeChange> changes = [];
   final List<MergeWarning> warnings = [];
@@ -503,16 +509,25 @@ class MergeContext implements OverwriteContext {
   /// Whether a known deletion of [object] is more recent than its last
   /// modification, in which case the deletion wins over the object.
   ///
+  /// Moving an entry counts as a modification. Its last move is read apart:
+  /// the content may have kept the older date of the other file, see
+  /// `KdbxEntry.merge`.
+  ///
   /// A deletion only wins over a group when it also wins over every entry
   /// and every group inside it: content created or modified after the
-  /// deletion is kept, along with the group which holds it.
+  /// deletion is kept, along with the group which holds it. Moving a group
+  /// does not modify it.
   bool deletionWinsOver(KdbxObject object) {
     final deleted = deletedObjects[object.uuid];
     if (deleted == null) {
       return false;
     }
 
-    if (object.times.lastModificationTime.isAfter(deleted.deletionTime)) {
+    final lastChanges = [
+      object.times.lastModificationTime,
+      if (object is KdbxEntry) object.times.locationChanged,
+    ];
+    if (lastChanges.any((change) => change.isAfter(deleted.deletionTime))) {
       return false;
     }
 
@@ -603,8 +618,7 @@ class _KeysV4 {
 
 class KdbxFormat {
   KdbxFormat([Argon2? argon2])
-    : assert(kdbxKeyCommonAssertConsistency()),
-      argon2 = argon2 == null || !argon2.isImplemented
+    : argon2 = argon2 == null || !argon2.isImplemented
           ? const PointyCastleArgon2()
           : argon2;
 
@@ -1054,11 +1068,10 @@ class KdbxFormat {
             .findAllElements(KdbxXml.NODE_VALUE)
             .where((el) => el.getAttributeBool(KdbxXml.ATTR_PROTECTED))) {
       try {
-        final pw = gen.decryptBase64(el.text.trim());
-        if (pw == null) {
-          continue;
-        }
-        KdbxFile.protectedValues[el] = ProtectedValue.fromString(pw);
+        /* SubRosa patch: an empty value is protected like any other one. Upstream
+           skipped it, and the next save wrote it without its protection */
+        final text = gen.decryptBase64(el.text.trim()) ?? '';
+        KdbxFile.protectedValues[el] = ProtectedValue.fromString(text);
       } catch (e, stackTrace) {
         final stringKey = el.parentElement!
             .singleElement(KdbxXml.NODE_KEY)

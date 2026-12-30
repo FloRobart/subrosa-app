@@ -74,6 +74,10 @@ abstract class KdbxSubNode<T> {
 
   bool set(T value);
 
+  /// Whether the value was never set: some applications write an empty element for
+  /// it, others leave the element out (SubRosa patch).
+  bool get isUnset => node.node.getElement(name)?.innerText.isEmpty ?? true;
+
   void remove() {
     node.modify(() {
       node.node.children.removeElementsByName(name);
@@ -214,6 +218,13 @@ class KdbxColor {
   final String _rgb;
 
   bool get isNull => this == nullColor;
+
+  /* SubRosa patch: a color read twice is the same color */
+  @override
+  bool operator ==(Object other) => other is KdbxColor && other._rgb == _rgb;
+
+  @override
+  int get hashCode => _rgb.hashCode;
 }
 
 class ColorNode extends KdbxSubTextNode<KdbxColor> {
@@ -319,6 +330,74 @@ class DateTimeUtcNode extends KdbxSubTextNode<DateTime?> {
     }
     return DateTimeUtils.toIso8601StringSeconds(value);
   }
+}
+
+/// An element which holds other elements, and which this package only carries from one
+/// file to another. SubRosa patch.
+///
+/// Its value is its XML, without what depends on the application which wrote it: the
+/// indentation, which also changes with its depth in the file, and the way an empty
+/// element is closed.
+class XmlContentNode extends KdbxSubNode<String?> {
+  XmlContentNode(super.node, super.name);
+
+  XmlElement? get _element => node.node.getElement(name);
+
+  @override
+  bool get isUnset => _element?.childElements.isEmpty ?? true;
+
+  @override
+  String? get() {
+    if (isUnset) {
+      return null;
+    }
+
+    final content = _element!.copy();
+    for (final element in [content, ...content.descendantElements]) {
+      element.isSelfClosing = true;
+      if (element.childElements.isNotEmpty) {
+        element.children.removeWhere((child) => child is XmlText);
+      }
+    }
+    return content.toXmlString();
+  }
+
+  /// Replaces the whole element, never changed in place: `KdbxUndo` relies on it.
+  @override
+  bool set(String? value) {
+    if (get() == value) {
+      return false;
+    }
+
+    node.modify(() {
+      node.node.children.removeElementsByName(name);
+      if (value != null) {
+        node.node.children.add(XmlDocument.parse(value).rootElement.copy());
+      }
+    });
+    return true;
+  }
+}
+
+/// The Auto-Type settings of an entry: how KeePass and KeePassXC type it in a window.
+/// SubRosa patch.
+///
+/// The default settings count as missing: KeePassXC writes them in every entry, other
+/// applications leave them out.
+class AutoTypeNode extends XmlContentNode {
+  AutoTypeNode(KdbxNode node) : super(node, 'AutoType');
+
+  static const _defaultSettings = {
+    'Enabled': 'true',
+    'DataTransferObfuscation': '0',
+    'DefaultSequence': '',
+  };
+
+  @override
+  bool get isUnset => _element?.childElements.every(_isDefault) ?? true;
+
+  static bool _isDefault(XmlElement setting) =>
+      setting.innerText.toLowerCase() == _defaultSettings[setting.localName];
 }
 
 class XmlUtils {

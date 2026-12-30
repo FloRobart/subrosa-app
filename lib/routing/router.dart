@@ -15,6 +15,7 @@ import 'package:subrosa_app/ui/core/ui/widgets/splash_screen.dart';
 import 'package:subrosa_app/ui/create_vault/widgets/create_vault_screen.dart';
 import 'package:subrosa_app/ui/entries/widgets/entry_details_screen.dart';
 import 'package:subrosa_app/ui/entries/widgets/entry_form_screen.dart';
+import 'package:subrosa_app/ui/entries/widgets/entry_history_screen.dart';
 import 'package:subrosa_app/ui/search/widgets/search_screen.dart';
 import 'package:subrosa_app/ui/settings/widgets/advanced_settings_screen.dart';
 import 'package:subrosa_app/ui/settings/widgets/settings_screen.dart';
@@ -100,6 +101,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.editEntry,
         builder: (_, state) =>
             EntryFormScreen(entryUuid: state.pathParameters['uuid']),
+      ),
+      GoRoute(
+        path: AppRoutes.entryHistory,
+        builder: (_, state) =>
+            EntryHistoryScreen(uuid: state.pathParameters['uuid']!),
       ),
 
       GoRoute(

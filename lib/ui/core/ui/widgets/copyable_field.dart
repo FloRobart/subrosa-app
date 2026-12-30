@@ -14,6 +14,7 @@ class CopyableField extends ConsumerStatefulWidget {
     required this.label,
     required this.value,
     this.isSecret = false,
+    this.maxLines,
     this.trailing,
   });
 
@@ -21,6 +22,10 @@ class CopyableField extends ConsumerStatefulWidget {
   final String label;
   final String value;
   final bool isSecret;
+
+  /// Number of lines after which a value that is not secret is cut, null to show all of
+  /// it. The copy button always copies the whole value.
+  final int? maxLines;
 
   /// Extra action shown after the copy button, like opening a URL.
   final Widget? trailing;
@@ -45,12 +50,23 @@ class _CopyableFieldState extends ConsumerState<CopyableField> {
     }
   }
 
-  /// Only a value that is not secret can be selected, see the class documentation.
+  /// Only a whole value that is not secret can be selected, see the class documentation.
   Widget _buildValue(ThemeData theme, String displayedValue) {
     if (widget.isSecret) {
       return Text(
         displayedValue,
         style: theme.textTheme.bodyLarge?.copyWith(fontFamily: 'monospace'),
+      );
+    }
+
+    /* An ellipsis would be missing when the cut falls at the end of a line of the
+       value: the fade always tells that there is more to read */
+    if (widget.maxLines != null) {
+      return Text(
+        displayedValue,
+        maxLines: widget.maxLines,
+        overflow: TextOverflow.fade,
+        style: theme.textTheme.bodyLarge,
       );
     }
 

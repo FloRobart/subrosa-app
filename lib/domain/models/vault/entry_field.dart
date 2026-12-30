@@ -2,7 +2,8 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'entry_field.freezed.dart';
 
-/// An additional field of an account, like the custom fields of KeePass.
+/// A field of an account: an additional one, like the custom fields of KeePass, or a
+/// standard one, under a name of `StandardFieldNames`.
 @freezed
 abstract class EntryField with _$EntryField {
   const factory EntryField({

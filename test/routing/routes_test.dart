@@ -44,6 +44,10 @@ Future<void> _goTo(WidgetTester tester, String location) async {
         AppRoutes.editEntry,
         (state) => 'Modification ${state.pathParameters['uuid']}',
       ),
+      _describingRoute(
+        AppRoutes.entryHistory,
+        (state) => 'Historique ${state.pathParameters['uuid']}',
+      ),
     ],
   );
   addTearDown(vaultRouter.dispose);
@@ -71,6 +75,12 @@ void main() {
       await _goTo(tester, AppRoutes.editEntryPath(_uuidWithSlashAndPlus));
 
       expect(find.text('Modification $_uuidWithSlashAndPlus'), findsOneWidget);
+    });
+
+    testWidgets('opens the history of the account', (tester) async {
+      await _goTo(tester, AppRoutes.entryHistoryPath(_uuidWithSlashAndPlus));
+
+      expect(find.text('Historique $_uuidWithSlashAndPlus'), findsOneWidget);
     });
 
     testWidgets('creates the new account in that folder', (tester) async {

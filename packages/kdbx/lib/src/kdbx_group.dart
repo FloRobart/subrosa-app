@@ -4,6 +4,7 @@ import 'package:kdbx/src/kdbx_entry.dart';
 import 'package:kdbx/src/kdbx_format.dart';
 import 'package:kdbx/src/kdbx_xml.dart';
 import 'package:logging/logging.dart';
+import 'package:meta/meta.dart';
 import 'package:xml/xml.dart';
 
 import 'kdbx_object.dart';
@@ -79,7 +80,7 @@ class KdbxGroup extends KdbxObject {
       _entries.findByUuid(entry.uuid) == null,
       'must not already be in this group.',
     );
-    modify(() => _entries.add(entry));
+    _modifyKeepingDate(() => _entries.add(entry));
   }
 
   void addGroup(KdbxGroup group) {
@@ -88,7 +89,26 @@ class KdbxGroup extends KdbxObject {
         'Invalid operation. Trying to add group which is already in another group.',
       );
     }
-    modify(() => _groups.add(group));
+    _modifyKeepingDate(() => _groups.add(group));
+  }
+
+  /// SubRosa patch: a move has its own date, see [_modifyKeepingDate].
+  @override
+  @internal
+  void internalChangeParent(KdbxGroup? parent) =>
+      _modifyKeepingDate(() => super.internalChangeParent(parent));
+
+  /// Changes something which is not the content of this group: what it holds, or where
+  /// it is.
+  ///
+  /// SubRosa patch: the modification date only tells when the name, the notes, the icon
+  /// or the settings last changed, because the most recent ones win when two files are
+  /// merged. Upstream dated any change: a device which added an entry to this group, or
+  /// only received one, brought back its old name after another device renamed it.
+  void _modifyKeepingDate(void Function() change) {
+    final modificationTime = times.lastModificationTime.get();
+    modify(change);
+    times.lastModificationTime.set(modificationTime);
   }
 
   /// returns all parents recursively including this group.
@@ -110,14 +130,24 @@ class KdbxGroup extends KdbxObject {
 
   UuidNode get lastTopVisibleEntry => UuidNode(this, 'LastTopVisibleEntry');
 
+  /// Merges the version of another file into this group: the last change of its content
+  /// and its last move, which may come from two different files, then what it holds.
   @override
   void merge(MergeContext mergeContext, KdbxGroup other) {
     assertSameUuid(other, 'merge');
+    final lastMove = times.lastMoveWith(other.times);
 
-    if (other.wasModifiedAfter(this)) {
+    final isOtherMoreRecent = other.wasModifiedAfter(this);
+    if (isOtherMoreRecent) {
       _logger.finest('merge: other group was modified $uuid');
       _overwriteFrom(mergeContext, other);
     }
+    _mergeCarriedSettingsOf(other, isOtherMoreRecent: isOtherMoreRecent);
+
+    /* SubRosa patch: the most recent content may come with an older place. Upstream took
+       its date too: the move made in this file then looked old, and no other file
+       followed it */
+    times.locationChanged.set(lastMove);
     _mergeSubObjects<KdbxGroup>(
       mergeContext,
       _groups,
@@ -135,6 +165,32 @@ class KdbxGroup extends KdbxObject {
       importToHere: (other) => other.cloneInto(this),
     );
     mergeContext.markAsMerged(this);
+  }
+
+  /// Merges what other applications attach to a group and SubRosa only carries from one
+  /// file to another: its tags and its custom data. The most recent version wins, except
+  /// when it has none.
+  ///
+  /// SubRosa patch: until patch 20, a device left them out of the groups it received. A
+  /// group has no history to tell whether they were lost or removed: they are kept.
+  void _mergeCarriedSettingsOf(
+    KdbxGroup other, {
+    required bool isOtherMoreRecent,
+  }) {
+    for (final (setting, otherSetting) in [
+      (StringNode(this, 'Tags'), StringNode(other, 'Tags')),
+      (
+        XmlContentNode(this, KdbxXml.NODE_CUSTOM_DATA),
+        XmlContentNode(other, KdbxXml.NODE_CUSTOM_DATA),
+      ),
+    ]) {
+      final isOtherWanted = isOtherMoreRecent || setting.isUnset;
+      if (isOtherWanted &&
+          !otherSetting.isUnset &&
+          setting.get() != otherSetting.get()) {
+        _modifyKeepingDate(() => setting.set(otherSetting.get()));
+      }
+    }
   }
 
   void _mergeSubObjects<T extends KdbxObject>(
@@ -180,13 +236,49 @@ class KdbxGroup extends KdbxObject {
     // SubRosa patch: two groups moved into each other in the two files cannot
     // both be followed. This file keeps its own move, the other file keeps its
     // one: the groups stay where each file put them, and nothing is lost.
-    if (otherObj.wasMovedAfter(movedObj) && file.canMove(movedObj, this)) {
+    if (_isPlaceToFollow(movedObj, otherObj) && file.canMove(movedObj, this)) {
       // item was moved in the other file, so we have to move it here.
-      file.move(movedObj, this);
+      _followMove(movedObj, otherObj);
       mergeContext.trackChange(movedObj, debug: 'moved to another group');
     }
     // otherwise the item was moved in this file, so nothing to do.
+
+    /* SubRosa patch: a move which is not followed does not give its date to the place
+       kept here. The two files would hold the same date for two places, and never agree
+       again, even once the groups are no longer moved into each other */
+    final placeDate = movedObj.times.locationChanged.get();
     movedObj.merge(mergeContext, otherObj);
+    movedObj.times.locationChanged.set(placeDate);
+  }
+
+  /// Whether the place of [otherObj], in the other file, wins over the one that
+  /// [movedObj] has in this file: the last move does.
+  ///
+  /// SubRosa patch: upstream could give the same date to two places. An object deleted
+  /// on one device and changed later on another one then stayed in the recycle bin of the
+  /// first one only. It leaves the recycle bin: emptying it would delete the object on
+  /// every device.
+  static bool _isPlaceToFollow(KdbxObject movedObj, KdbxObject otherObj) {
+    if (movedObj.wasMovedAfter(otherObj)) {
+      return false;
+    }
+
+    final isOnlyDeletedHere =
+        movedObj.isInRecycleBin() && !otherObj.isInRecycleBin();
+
+    return otherObj.wasMovedAfter(movedObj) || isOnlyDeletedHere;
+  }
+
+  /// Moves [movedObj] into this group, like the other file did with [otherObj].
+  ///
+  /// SubRosa patch: the move keeps the date it has in the other file, and does not
+  /// count as a change of the content made here. Upstream dated both from the merge:
+  /// [movedObj] then looked more recent than [otherObj], whose content was dropped.
+  void _followMove(KdbxObject movedObj, KdbxObject otherObj) {
+    final contentDate = movedObj.times.lastModificationTime.get();
+    file.move(movedObj, this);
+    movedObj.times.lastModificationTime.set(contentDate);
+    movedObj.times.locationChanged.set(otherObj.times.locationChanged.get());
   }
 
   /// Imports [otherObj], which this file does not contain, unless this file
@@ -261,7 +353,7 @@ extension KdbxGroupInternal on KdbxGroup {
   }
 
   void internalRemoveGroup(KdbxGroup group) {
-    modify(() {
+    _modifyKeepingDate(() {
       if (!_groups.remove(group)) {
         throw StateError('Unable to remove $group from $this (Not found)');
       }
@@ -269,7 +361,7 @@ extension KdbxGroupInternal on KdbxGroup {
   }
 
   void internalRemoveEntry(KdbxEntry entry) {
-    modify(() {
+    _modifyKeepingDate(() {
       if (!_entries.remove(entry)) {
         throw StateError('Unable to remove $entry from $this (Not found)');
       }

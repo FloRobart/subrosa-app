@@ -98,11 +98,18 @@ class KdbxService {
   /*=======*/
   /* MERGE */
   /*=======*/
-  /// Merges [incoming] into [local], account by account: for each account the most
-  /// recently modified version wins and the other one is kept in its history.
+  /// Merges [incoming] into [local]. An account changed in both files keeps what was
+  /// typed in each of them; for a value changed in both, the last one typed wins and
+  /// the other one stays in the history of the account.
   /// Both files must come from the same database (same root folder).
-  MergeContext merge(KdbxFile local, KdbxFile incoming) {
-    return local.merge(incoming);
+  ///
+  /// [hasLocalChanges] is false when [local] holds nothing that [incoming] never had.
+  MergeContext merge(
+    KdbxFile local,
+    KdbxFile incoming, {
+    bool hasLocalChanges = true,
+  }) {
+    return local.merge(incoming, hasOwnChanges: hasLocalChanges);
   }
 
   /*===================*/
