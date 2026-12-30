@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:subrosa_app/domain/models/vault/entry_details.dart';
 import 'package:subrosa_app/domain/models/vault/entry_draft.dart';
 import 'package:subrosa_app/domain/models/vault/entry_field.dart';
+import 'package:subrosa_app/domain/use_cases/vault/entry_usecase.dart';
 import 'package:subrosa_app/domain/use_cases/vault/group_usecase.dart';
 
 /// A custom field being edited.
@@ -16,6 +17,9 @@ class CustomFieldEditor {
   final TextEditingController nameController;
   final TextEditingController valueController;
   bool isProtected;
+
+  /// The name as it is saved, without the spaces typed around it.
+  String get name => nameController.text.trim();
 
   void dispose() {
     nameController.dispose();
@@ -102,6 +106,29 @@ class EntryFormViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Error shown under the name of a custom field, null when the name can be saved.
+  ///
+  /// An account holds one value per name: a name used twice would silently lose one of
+  /// the two values. Names that only differ by their case are different names.
+  String? validateCustomFieldName(CustomFieldEditor field) {
+    if (field.name.isEmpty) {
+      return null;
+    }
+
+    if (EntryUseCase.isStandardFieldName(field.name)) {
+      return 'Nom réservé par KeePass, choisissez-en un autre';
+    }
+
+    final isUsedByAnotherField = customFields.any(
+      (other) => other != field && other.name == field.name,
+    );
+    if (isUsedByAnotherField) {
+      return 'Un autre champ porte déjà ce nom';
+    }
+
+    return null;
+  }
+
   /// Builds the values to save. Custom fields without a name are ignored.
   EntryDraft buildDraft() {
     return EntryDraft(
@@ -112,9 +139,9 @@ class EntryFormViewModel extends ChangeNotifier {
       notes: notesController.text,
       customFields: [
         for (final field in customFields)
-          if (field.nameController.text.trim().isNotEmpty)
+          if (field.name.isNotEmpty)
             EntryField(
-              name: field.nameController.text.trim(),
+              name: field.name,
               value: field.valueController.text,
               isProtected: field.isProtected,
             ),

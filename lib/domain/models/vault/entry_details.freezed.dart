@@ -218,8 +218,8 @@ return $default(_that.uuid,_that.title,_that.username,_that.password,_that.url,_
 /// @nodoc
 
 
-class _EntryDetails implements EntryDetails {
-  const _EntryDetails({required this.uuid, required this.title, required this.username, required this.password, required this.url, required this.notes, required final  List<EntryField> customFields, required this.groupUuid, required this.groupName, required this.createdAt, required this.lastModified, required this.iconIndex, this.expiresAt}): _customFields = customFields;
+class _EntryDetails extends EntryDetails {
+  const _EntryDetails({required this.uuid, required this.title, required this.username, required this.password, required this.url, required this.notes, required final  List<EntryField> customFields, required this.groupUuid, required this.groupName, required this.createdAt, required this.lastModified, required this.iconIndex, this.expiresAt}): _customFields = customFields,super._();
   
 
 @override final  String uuid;

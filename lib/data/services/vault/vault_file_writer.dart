@@ -75,8 +75,8 @@ class VaultFileWriter {
     });
   }
 
-  /// Merges the content of the file into the open vault. The most recently modified
-  /// version of each account wins, the other one goes to its history.
+  /// Merges the content of the file into the open vault, which keeps the changes of
+  /// both (see [KdbxService.merge]).
   Future<void> _mergeFileIntoVault(OpenVault vault) async {
     final diskBytes = await fileRepository.readBytes(vault.file);
     final diskFile = await _openWithVaultCredentials(diskBytes, vault);

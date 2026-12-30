@@ -77,4 +77,11 @@ class KdbxTimes extends KdbxNode implements KdbxNodeContext {
       me.set(other.get());
     }
   }
+
+  /// When the object was last moved, according to two files (SubRosa patch).
+  DateTime? lastMoveWith(KdbxTimes other) {
+    return locationChanged.isAfter(other.locationChanged)
+        ? locationChanged.get()
+        : other.locationChanged.get();
+  }
 }

@@ -3,14 +3,18 @@ import 'package:kdbx/kdbx.dart';
 import 'package:subrosa_app/config/constantes.dart';
 import 'package:subrosa_app/data/models/vault/kdbx_entry_mapper.dart';
 import 'package:subrosa_app/data/models/vault/kdbx_group_mapper.dart';
+import 'package:subrosa_app/data/models/vault/kdbx_keys.dart';
 import 'package:subrosa_app/data/services/vault/open_vault.dart';
 import 'package:subrosa_app/data/services/vault/vault_session_manager.dart';
 import 'package:subrosa_app/domain/models/vault/entry_details.dart';
 import 'package:subrosa_app/domain/models/vault/entry_draft.dart';
 import 'package:subrosa_app/domain/models/vault/entry_summary.dart';
+import 'package:subrosa_app/domain/models/vault/entry_version.dart';
 import 'package:subrosa_app/domain/models/vault/group_content.dart';
 import 'package:subrosa_app/domain/models/vault/group_summary.dart';
 import 'package:subrosa_app/domain/models/vault/vault_exceptions.dart';
+import 'package:subrosa_app/domain/use_cases/vault/entry_draft_merge.dart';
+import 'package:subrosa_app/domain/use_cases/vault/entry_history.dart';
 import 'package:subrosa_app/domain/use_cases/vault/vault_usecase.dart';
 
 /// Provides an instance of [EntryUseCase].
@@ -86,6 +90,19 @@ class EntryUseCase {
     return session.openVault.findEntry(uuid)?.toDetails();
   }
 
+  /// The previous versions of an account, the most recent first. Empty when the account
+  /// was never changed, or does not exist.
+  List<EntryVersion> getPreviousVersions(String uuid) {
+    final entry = session.openVault.findEntry(uuid);
+    if (entry == null) {
+      return [];
+    }
+
+    return previousVersionsOf([
+      for (final state in [...entry.history, entry]) state.toDetails(),
+    ]);
+  }
+
   /*========*/
   /* CREATE */
   /*========*/
@@ -110,23 +127,64 @@ class EntryUseCase {
   /*========*/
   /* UPDATE */
   /*========*/
-  Future<EntryDetails> updateEntry(String uuid, EntryDraft draft) async {
+  /// Saves [draft] into the account. [initialEntry] is the account as the form showed
+  /// it when it opened: only what the user changed since then is written, and what a
+  /// synchronisation brought meanwhile is kept. Without it, the draft replaces every
+  /// value of the account.
+  Future<EntryDetails> updateEntry(
+    String uuid,
+    EntryDraft draft, {
+    EntryDetails? initialEntry,
+  }) async {
     final vault = session.openVault;
     final entry = _findEntry(vault, uuid);
 
-    final newGroup = vault.findGroup(draft.groupUuid);
+    final draftToSave = initialEntry == null
+        ? draft
+        : _bringUpToDate(draft, entry, initialEntry);
+    final newGroup = vault.findGroup(draftToSave.groupUuid);
 
     await vaultUseCase.saveChange(
       touchedObjects: [entry, ?entry.parent, newGroup],
       change: () {
-        entry.applyDraft(draft);
-        if (entry.parent?.uuid.uuid != draft.groupUuid) {
+        entry.applyDraft(draftToSave);
+        if (entry.parent?.uuid.uuid != draftToSave.groupUuid) {
           vault.kdbxFile.move(entry, newGroup);
         }
       },
     );
 
     return entry.toDetails();
+  }
+
+  /// An account deleted while the user was editing it comes back to the folder shown
+  /// in the form, instead of being saved in the recycle bin.
+  EntryDraft _bringUpToDate(
+    EntryDraft draft,
+    KdbxEntry entry,
+    EntryDetails initialEntry,
+  ) {
+    final merged = draft.mergedWith(entry.toDetails(), initial: initialEntry);
+    if (entry.isInRecycleBin()) {
+      return merged.copyWith(groupUuid: draft.groupUuid);
+    }
+
+    return merged;
+  }
+
+  /// Gives back to an account every field it had in [version]. What it holds now goes to
+  /// its history, from which it can be restored too.
+  ///
+  /// The rest stays as it is now: the folder, and what SubRosa does not show with the
+  /// fields (icon, attachments, tags...). The user would not see that it changed too.
+  /// A field that is masked now stays masked, see [previousVersionsOf].
+  Future<void> restoreVersion(String uuid, EntryVersion version) async {
+    final entry = _findEntry(session.openVault, uuid);
+
+    await vaultUseCase.saveChange(
+      touchedObjects: [entry],
+      change: () => entry.applyDraft(version.details.toDraft()),
+    );
   }
 
   /*========*/
@@ -152,6 +210,12 @@ class EntryUseCase {
   /*===========*/
   /* UTILITIES */
   /*===========*/
+  /// True when a standard field of KeePass has this exact name, like `Password` or
+  /// `Notes`: a custom field with the same name would replace its value.
+  static bool isStandardFieldName(String name) {
+    return KdbxKeys.standardKeys.contains(KdbxKey(name));
+  }
+
   /// The recycle bin of the vault, created with a French name when it does not exist.
   static KdbxGroup recycleBinOf(OpenVault vault) {
     final existing = vault.kdbxFile.recycleBin;

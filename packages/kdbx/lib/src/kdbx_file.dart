@@ -12,6 +12,7 @@ import 'package:kdbx/src/kdbx_format.dart';
 import 'package:kdbx/src/kdbx_group.dart';
 import 'package:kdbx/src/kdbx_header.dart';
 import 'package:kdbx/src/kdbx_object.dart';
+import 'package:kdbx/src/kdbx_recycle_bin_merge.dart';
 import 'package:kdbx/src/utils/sequence.dart';
 import 'package:logging/logging.dart';
 import 'package:quiver/check.dart';
@@ -351,17 +352,25 @@ class KdbxFile {
   ///
   /// Upstream marks this merge as unfinished. SubRosa patched the handling
   /// of permanent deletions (see `SUBROSA_PATCHES.md`): a deletion wins over
-  /// an object which was not modified after it, in both directions.
-  MergeContext merge(KdbxFile other) {
+  /// an object which was not modified after it, in both directions. An entry changed
+  /// in both files keeps the changes of both, see [KdbxEntry.merge]. Only one recycle
+  /// bin remains when each file has its own, see [KdbxRecycleBinMerge].
+  ///
+  /// [hasOwnChanges] is false when this file holds nothing that [other] never had,
+  /// like the file of a device which already sent all its changes. It only matters
+  /// for an entry whose history is too short to tell what each file changed.
+  MergeContext merge(KdbxFile other, {bool hasOwnChanges = true}) {
     if (other.body.rootGroup.uuid != body.rootGroup.uuid) {
       throw KdbxUnsupportedException(
         'Root groups of source and dest file do not match.',
       );
     }
-    final mergeContext = body.merge(other.body);
+    final recycleBinMerge = KdbxRecycleBinMerge.prepare(this, other);
+    final mergeContext = body.merge(other.body, hasOwnChanges: hasOwnChanges);
 
     /* An incoming deletion may have removed the recycle bin */
     refreshRecycleBin();
+    recycleBinMerge.apply();
     return mergeContext;
   }
 }

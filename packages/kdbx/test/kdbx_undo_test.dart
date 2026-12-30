@@ -71,6 +71,40 @@ void main() {
     expect(file.body.meta.recycleBinUUID.get()!.isNil, isTrue);
   });
 
+  for (final isCreatedLast in [true, false]) {
+    final description = isCreatedLast ? 'an older' : 'a newer';
+
+    test(
+      'a first deletion is undone after a merge with a file which has $description '
+      'recycle bin',
+      () async {
+        final (file, entry) = await createSavedFile();
+        final root = file.body.rootGroup;
+        final other = await testUtil.saveAndRead(file);
+        final otherEntry = testUtil.createEntry(
+          other,
+          other.body.rootGroup,
+          'other user',
+          'first',
+        );
+        void deleteOtherEntry() => other.deleteEntry(otherEntry);
+        isCreatedLast ? deleteOtherEntry() : anHourLater(deleteOtherEntry);
+
+        final undo = KdbxUndo.capture(file, [entry, root]);
+        void deleteEntry() => file.deleteEntry(entry);
+        isCreatedLast ? anHourLater(deleteEntry) : deleteEntry();
+        undo.changeApplied();
+        file.merge(await testUtil.saveAndRead(other));
+        undo.undo();
+
+        /* The other file really has a recycle bin, with what was deleted there */
+        expect(entry.parent, root);
+        expect(root.groups, [file.recycleBin]);
+        expect(file.recycleBin!.entries.single.uuid, otherEntry.uuid);
+      },
+    );
+  }
+
   test('a permanent deletion leaves no record of it', () async {
     final (file, entry) = await createSavedFile();
     final root = file.body.rootGroup;

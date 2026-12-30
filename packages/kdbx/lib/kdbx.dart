@@ -34,3 +34,4 @@ export 'src/kdbx_object.dart'
         KdbxNodeContext;
 export 'src/kdbx_undo.dart' show KdbxUndo;
 export 'src/utils/byte_utils.dart' show ByteUtils;
+export 'src/utils/three_way_merge.dart' show mergeThreeWays;

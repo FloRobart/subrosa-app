@@ -16,6 +16,8 @@ class CustomFieldsEditor extends StatelessWidget {
       children: [
         for (final field in viewModel.customFields)
           Padding(
+            /* The error of a removed field must not move to the field that follows it */
+            key: ObjectKey(field),
             padding: const EdgeInsets.only(bottom: 12),
             child: Column(
               children: [
@@ -25,8 +27,12 @@ class CustomFieldsEditor extends StatelessWidget {
                       child: TextFormField(
                         controller: field.nameController,
                         textInputAction: TextInputAction.next,
+                        autovalidateMode: AutovalidateMode.onUnfocus,
+                        validator: (_) =>
+                            viewModel.validateCustomFieldName(field),
                         decoration: const InputDecoration(
                           labelText: 'Nom du champ',
+                          errorMaxLines: 2,
                         ),
                       ),
                     ),
