@@ -9,7 +9,7 @@ import 'package:subrosa_app/data/services/sync/sync_state_notifier.dart';
 import 'package:subrosa_app/ui/account/view_models/account_viewmodel.dart';
 import 'package:subrosa_app/ui/account/widgets/password_choice_dialog.dart';
 import 'package:subrosa_app/ui/core/settings/app_settings_controller.dart';
-import 'package:subrosa_app/ui/core/themes/theme.dart';
+import 'package:subrosa_app/ui/core/themes/status_colors.dart';
 import 'package:subrosa_app/ui/core/ui/utils/format_date.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/app_dialogs.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/card_container.dart';
@@ -43,22 +43,22 @@ class SyncStatusCard extends ConsumerWidget {
     }
   }
 
-  Color _statusColor(SyncStatus status) {
+  Color _statusColor(BuildContext context, SyncStatus status) {
     switch (status) {
       case SyncStatus.idle:
-        return AppTheme.successColor;
+        return StatusColors.of(context).success;
       case SyncStatus.syncing:
-        return AppTheme.infoColor;
+        return StatusColors.of(context).info;
       case SyncStatus.offline:
       case SyncStatus.serverBusy:
       case SyncStatus.needsLogin:
       case SyncStatus.needsRemotePassword:
       case SyncStatus.needsVaultChoice:
-        return AppTheme.warningColor;
+        return StatusColors.of(context).warning;
       case SyncStatus.error:
-        return AppTheme.errorColor;
+        return Theme.of(context).colorScheme.error;
       case SyncStatus.disabled:
-        return Colors.grey;
+        return Theme.of(context).colorScheme.outline;
     }
   }
 
@@ -241,7 +241,11 @@ class SyncStatusCard extends ConsumerWidget {
           if (settings.syncEnabled) ...[
             Row(
               children: [
-                Icon(Icons.circle, size: 12, color: _statusColor(state.status)),
+                Icon(
+                  Icons.circle,
+                  size: 12,
+                  color: _statusColor(context, state.status),
+                ),
                 const SizedBox(width: 8),
                 Expanded(child: Text(_statusLabel(state))),
               ],

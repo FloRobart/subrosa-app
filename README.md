@@ -357,13 +357,23 @@ Les thèmes sont des fichiers JSON (`assets/themes/`). L'utilisateur peut import
   "id": "mon_theme_sombre",
   "name": "Mon thème sombre",
   "brightness": "dark",
-  "colors": { "seed": "#7C4DFF", "primary": "#B39DFF", "secondary": "#64DDBB", "surface": "#15131F", "error": "#FF6B6B" },
+  "colors": { "seed": "#7C4DFF", "primary": "#B39DFF", "secondary": "#64DDBB", "tertiary": "#F2B84B", "surface": "#15131F", "error": "#FF6B6B" },
   "shape": { "borderRadius": 16 },
   "typography": { "fontFamily": "Roboto" }
 }
 ```
 
-Seule la couleur `seed` est obligatoire : les autres couleurs sont dérivées de la graine (Material 3) sauf si elles sont données. `brightness` vaut `light` ou `dark`.
+`brightness` vaut `light` ou `dark`. Seule la couleur `seed` est obligatoire ; chacune des autres a un seul rôle :
+
+| Couleur | Rôle | Si elle n'est pas donnée |
+| --- | --- | --- |
+| `primary` | Action principale d'un écran (« Déverrouiller », « Enregistrer », le bouton +) | Dérivée de `seed` (Material 3) |
+| `secondary` | Tout le reste de ce qui s'actionne (liens, interrupteurs, champ actif, boutons des dialogues) et icônes des sections | Dérivée de `seed` (Material 3) |
+| `tertiary` | Dossiers | Dérivée de `seed` (Material 3) |
+| `error` | Erreurs et suppressions | Rouge |
+| `surface` | Fond des écrans | Noir (`#0B0B0D`) ou gris clair (`#F3F3F5`) |
+
+Les cartes, les bordures et les textes sont des gris déduits du fond, jamais des couleurs d'accent : l'interface ne prend pas une teinte unique et les textes restent lisibles dans tous les thèmes. Le texte posé sur une couleur (un bouton, par exemple) est noir ou blanc, selon ce qui se lit le mieux. Les tests vérifient les contrastes des thèmes fournis d'après les seuils des [WCAG](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) (4,5:1 pour un texte, 3:1 pour une icône ou la bordure d'un champ).
 
 # Synchronisation
 
@@ -381,7 +391,7 @@ Quand la synchronisation s'arrête sur quelque chose que seul l'utilisateur peut
 
 Si la session du compte prend fin sans que l'utilisateur l'ait demandé (jeton expiré, ou refusé par le serveur, par exemple après une déconnexion depuis un autre appareil), le bandeau propose « Se connecter » ou « Rester déconnecté ». Une déconnexion demandée depuis l'écran du compte, comme « Rester déconnecté », met la synchronisation en pause sans rien demander : l'appareil retient que la déconnexion vient de l'utilisateur. La connexion suivante reprend la synchronisation aussitôt et envoie les modifications faites entre-temps.
 
-Sur un nouvel appareil, « Compte et synchronisation > Coffres sur le serveur > Utiliser sur cet appareil » télécharge le coffre et active la synchronisation ; le mot de passe principal ouvre l'enveloppe, puis le fichier. Si le fichier du serveur a un autre mot de passe principal, l'application le demande. Quand le coffre ouvert sur l'appareil est déjà ce coffre (une copie du même fichier), rien n'est remplacé : il est relié au coffre du serveur et fusionné avec lui, pour ne laisser aucune modification de côté. Si le coffre verrouillé de l'appareil a des modifications jamais envoyées vers ce coffre, l'application prévient avant de télécharger.
+Sur un nouvel appareil, « Récupérer mon coffre depuis mon compte » mène à « Compte et synchronisation » : toucher la carte d'un coffre, sous « Coffres sur le serveur », le récupère sur l'appareil et active la synchronisation. Une seule fenêtre demande son mot de passe principal, qui ouvre l'enveloppe, puis le fichier, et montre l'étape en cours (téléchargement, déchiffrement, enregistrement) jusqu'à l'ouverture du coffre. Si la récupération échoue, elle explique pourquoi et permet de réessayer sans ressaisir le mot de passe. Si le fichier du serveur a un autre mot de passe principal, l'application le demande. Quand le coffre ouvert sur l'appareil est déjà ce coffre (une copie du même fichier), rien n'est remplacé : il est relié au coffre du serveur et fusionné avec lui, pour ne laisser aucune modification de côté. Si le coffre verrouillé de l'appareil a des modifications jamais envoyées vers ce coffre, l'application prévient avant de télécharger.
 
 # Remplissage automatique (Android)
 

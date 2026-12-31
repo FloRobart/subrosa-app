@@ -49,7 +49,10 @@ class ThemeSection extends ConsumerWidget {
     return [
       for (final theme in themes)
         if (theme.brightness == brightness)
-          DropdownMenuItem(value: theme.id, child: Text(theme.name)),
+          DropdownMenuItem(
+            value: theme.id,
+            child: Text(theme.name, overflow: TextOverflow.ellipsis),
+          ),
     ];
   }
 
@@ -80,6 +83,7 @@ class ThemeSection extends ConsumerWidget {
 
           DropdownButtonFormField<ThemeMode>(
             initialValue: selection.mode,
+            isExpanded: true,
             decoration: const InputDecoration(labelText: 'Apparence'),
             items: const [
               DropdownMenuItem(
@@ -100,6 +104,7 @@ class ThemeSection extends ConsumerWidget {
 
           DropdownButtonFormField<String>(
             initialValue: _validValue(lightItems, selection.lightThemeId),
+            isExpanded: true,
             decoration: const InputDecoration(labelText: 'Thème clair'),
             items: lightItems,
             onChanged: (id) {
@@ -113,6 +118,7 @@ class ThemeSection extends ConsumerWidget {
 
           DropdownButtonFormField<String>(
             initialValue: _validValue(darkItems, selection.darkThemeId),
+            isExpanded: true,
             decoration: const InputDecoration(labelText: 'Thème sombre'),
             items: darkItems,
             onChanged: (id) {

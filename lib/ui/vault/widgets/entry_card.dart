@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:subrosa_app/domain/models/vault/entry_summary.dart';
+import 'package:subrosa_app/ui/core/themes/status_colors.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/card_container.dart';
 import 'package:subrosa_app/ui/vault/widgets/entry_avatar.dart';
 import 'package:subrosa_app/utils/domain_matcher.dart';
@@ -16,9 +17,6 @@ class EntryCard extends StatelessWidget {
   final EntrySummary entry;
   final VoidCallback onTap;
   final VoidCallback onCopyPassword;
-
-  /// Small text shown next to the title of an expired account.
-  String? get _badge => entry.isExpired ? 'expiré' : null;
 
   String get _subtitle {
     if (entry.username.isNotEmpty) {
@@ -52,13 +50,9 @@ class EntryCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    if (_badge != null) ...[
+                    if (entry.isExpired) ...[
                       const SizedBox(width: 8),
-                      Chip(
-                        label: Text(_badge!, style: theme.textTheme.labelSmall),
-                        visualDensity: VisualDensity.compact,
-                        padding: EdgeInsets.zero,
-                      ),
+                      const _ExpiredBadge(),
                     ],
                   ],
                 ),
@@ -80,6 +74,30 @@ class EntryCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Tells, next to its title, that an account has expired.
+class _ExpiredBadge extends StatelessWidget {
+  const _ExpiredBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    final warningColor = StatusColors.of(context).warning;
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.schedule, size: 16, color: warningColor),
+        const SizedBox(width: 4),
+        Text(
+          'expiré',
+          style: Theme.of(
+            context,
+          ).textTheme.labelMedium?.copyWith(color: warningColor),
+        ),
+      ],
     );
   }
 }

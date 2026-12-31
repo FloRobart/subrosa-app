@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:subrosa_app/ui/core/themes/theme.dart';
 
-/// Asks the user to confirm an action. Returns true when they confirm.
+/// Asks the user to confirm an action. Returns true when they confirm. A destructive
+/// action has a warning icon: its color alone would not warn every user.
 Future<bool> showConfirmationDialog(
   BuildContext context, {
   required String title,
@@ -12,9 +12,11 @@ Future<bool> showConfirmationDialog(
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (dialogContext) {
-      final theme = Theme.of(dialogContext);
+      final colorScheme = Theme.of(dialogContext).colorScheme;
 
       return AlertDialog(
+        icon: isDestructive ? const Icon(Icons.warning_amber_outlined) : null,
+        iconColor: colorScheme.error,
         title: Text(title),
         content: Text(message),
         actions: [
@@ -26,8 +28,8 @@ Future<bool> showConfirmationDialog(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             style: isDestructive
                 ? FilledButton.styleFrom(
-                    backgroundColor: theme.colorScheme.error,
-                    foregroundColor: theme.colorScheme.onError,
+                    backgroundColor: colorScheme.error,
+                    foregroundColor: colorScheme.onError,
                   )
                 : null,
             child: Text(confirmLabel),
@@ -78,7 +80,8 @@ Future<String?> askMasterPassword(
   );
 }
 
-/// Shows a short message at the bottom of the screen.
+/// Shows a short message at the bottom of the screen. An error has an icon: its color
+/// alone would not tell it from the other messages to every user.
 void showAppSnackBar(
   BuildContext context,
   String message, {
@@ -88,14 +91,38 @@ void showAppSnackBar(
     return;
   }
 
+  final colorScheme = Theme.of(context).colorScheme;
+
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
-        content: Text(message),
-        backgroundColor: isError ? AppTheme.errorColor : null,
+        content: isError
+            ? _ErrorMessage(message: message, color: colorScheme.onError)
+            : Text(message),
+        backgroundColor: isError ? colorScheme.error : null,
       ),
     );
+}
+
+class _ErrorMessage extends StatelessWidget {
+  const _ErrorMessage({required this.message, required this.color});
+
+  final String message;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(Icons.error_outline, color: color),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(message, style: TextStyle(color: color)),
+        ),
+      ],
+    );
+  }
 }
 
 class _TextInputDialog extends StatefulWidget {

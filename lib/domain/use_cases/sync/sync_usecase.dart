@@ -105,6 +105,20 @@ enum RemoteVaultAdoption {
   linkedToOpenVault,
 }
 
+/// The steps of getting a vault of the server on this device, in their order. Each one
+/// can last a few seconds on a phone: the screen shows which one is running.
+enum RemoteVaultAdoptionStep {
+  /// The envelope of the vault is on its way from the server.
+  downloading,
+
+  /// The master password is turned into a key, which opens the envelope then the file.
+  decrypting,
+
+  /// The vault becomes the file of the device, or the open one is linked to it. Nothing
+  /// changed on the device before this step.
+  saving,
+}
+
 /// What the merge of the server file decided: the credentials that opened it, the salt
 /// of the key that opened its envelope, the SHA-256 of that envelope, and the master
 /// password the merged vault keeps.
@@ -1310,33 +1324,40 @@ class SyncUseCase {
   /// synchronisation that follows merges both. Replacing the file would leave the
   /// changes of this device behind, out of the synchronisation.
   ///
+  /// [onStep] is told each step as it starts.
   /// Throws [InvalidMasterPasswordException] when [masterPassword] does not open it.
   Future<RemoteVaultAdoption> adoptRemoteVault(
     RemoteVault remote,
-    String masterPassword,
-  ) async {
-    final downloaded = await _downloadAdoptedVault(remote, masterPassword);
+    String masterPassword, {
+    void Function(RemoteVaultAdoptionStep step)? onStep,
+  }) async {
+    onStep?.call(RemoteVaultAdoptionStep.downloading);
+    final envelope = await syncRepository.downloadRemoteVault(remote.id);
 
+    onStep?.call(RemoteVaultAdoptionStep.decrypting);
+    final adopted = await _openAdoptedVault(remote, envelope, masterPassword);
+
+    onStep?.call(RemoteVaultAdoptionStep.saving);
     final openVault = session.openVaultOrNull;
     if (openVault != null &&
-        openVault.rootGroup.uuid == downloaded.kdbxFile.body.rootGroup.uuid) {
-      downloaded.kdbxFile.dispose();
-      downloaded.envelopeKey.wipe();
+        openVault.rootGroup.uuid == adopted.kdbxFile.body.rootGroup.uuid) {
+      adopted.kdbxFile.dispose();
+      adopted.envelopeKey.wipe();
       await _linkOpenVaultTo(remote, openVault);
 
       return RemoteVaultAdoption.linkedToOpenVault;
     }
 
-    await _replaceDeviceVault(downloaded);
+    await _replaceDeviceVault(adopted);
     return RemoteVaultAdoption.downloaded;
   }
 
-  /// Downloads [remote] and opens it with the password typed by the user.
-  Future<_AdoptedVault> _downloadAdoptedVault(
+  /// Opens the [envelope] downloaded for [remote] with the password typed by the user.
+  Future<_AdoptedVault> _openAdoptedVault(
     RemoteVault remote,
+    Uint8List envelope,
     String masterPassword,
   ) async {
-    final envelope = await syncRepository.downloadRemoteVault(remote.id);
     final credentials = KdbxService.buildCredentials(masterPassword);
     final (opened, envelopeKey) = await _openAdoptedEnvelope(
       envelope,

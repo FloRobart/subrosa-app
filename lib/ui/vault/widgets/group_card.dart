@@ -40,11 +40,7 @@ class GroupCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Row(
         children: [
-          Icon(
-            group.isRecycleBin ? Icons.delete_outline : Icons.folder_outlined,
-            color: theme.colorScheme.primary,
-            size: 32,
-          ),
+          _GroupIcon(isRecycleBin: group.isRecycleBin),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -57,7 +53,7 @@ class GroupCard extends StatelessWidget {
                 ),
                 Text(
                   _countLabel,
-                  style: theme.textTheme.bodySmall?.copyWith(
+                  style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
@@ -80,6 +76,38 @@ class GroupCard extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The icon of a folder, as large as the avatar of an account to align the titles of a
+/// list, but square to tell a folder from an account at a glance.
+class _GroupIcon extends StatelessWidget {
+  const _GroupIcon({required this.isRecycleBin});
+
+  final bool isRecycleBin;
+
+  static const double _side = 40;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Container(
+      width: _side,
+      height: _side,
+      decoration: BoxDecoration(
+        color: isRecycleBin
+            ? colorScheme.surfaceContainerHighest
+            : colorScheme.tertiaryContainer,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Icon(
+        isRecycleBin ? Icons.delete_outline : Icons.folder,
+        color: isRecycleBin
+            ? colorScheme.onSurfaceVariant
+            : colorScheme.tertiary,
       ),
     );
   }

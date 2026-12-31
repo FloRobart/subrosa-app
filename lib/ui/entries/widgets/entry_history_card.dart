@@ -27,7 +27,11 @@ class EntryHistoryCard extends ConsumerWidget {
         onTap: () => context.push(AppRoutes.entryHistoryPath(entryUuid)),
         child: Row(
           children: [
-            Icon(Icons.history, size: 22, color: theme.colorScheme.primary),
+            Icon(
+              Icons.history,
+              size: 22,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(

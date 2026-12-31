@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:subrosa_app/ui/core/ui/utils/readable_padding.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/base_app.dart';
 import 'package:subrosa_app/ui/settings/view_models/settings_viewmodel.dart';
 import 'package:subrosa_app/ui/settings/widgets/about_section.dart';
@@ -26,7 +27,7 @@ class SettingsScreen extends ConsumerWidget {
         behavior: HitTestBehavior.translucent,
         onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
         child: ListView(
-          padding: const EdgeInsets.all(12),
+          padding: readablePadding(context, const EdgeInsets.all(12)),
           children: [
             const ThemeSection(),
             const SizedBox(height: 12),
@@ -37,7 +38,6 @@ class SettingsScreen extends ConsumerWidget {
             const SecuritySection(),
             const SizedBox(height: 12),
             const AutofillSection(),
-            const SizedBox(height: 12),
             const VaultFileSection(),
             const SizedBox(height: 12),
             const AccountSection(),

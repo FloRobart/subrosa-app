@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:subrosa_app/domain/models/auth/auth_exceptions.dart';
 import 'package:subrosa_app/domain/models/sync/remote_vault.dart';
+import 'package:subrosa_app/domain/models/vault/vault_exceptions.dart';
 import 'package:subrosa_app/domain/use_cases/auth/account_deletion/account_deletion_usecase.dart';
 import 'package:subrosa_app/domain/use_cases/auth/login/login_usecase.dart';
 import 'package:subrosa_app/domain/use_cases/sync/sync_usecase.dart';
@@ -49,6 +50,33 @@ class DeletingSyncUseCase implements SyncUseCase {
 
   @override
   Future<bool> deleteRemoteVault(String id) async => id == linkedVaultId;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Gets a vault of the server on the device, or fails with [failure] once it is
+/// downloaded when it is set.
+class AdoptingSyncUseCase implements SyncUseCase {
+  AdoptingSyncUseCase({this.failure});
+
+  final Exception? failure;
+
+  @override
+  Future<RemoteVaultAdoption> adoptRemoteVault(
+    RemoteVault remote,
+    String masterPassword, {
+    void Function(RemoteVaultAdoptionStep step)? onStep,
+  }) async {
+    onStep?.call(RemoteVaultAdoptionStep.downloading);
+    final error = failure;
+    if (error != null) {
+      throw error;
+    }
+
+    onStep?.call(RemoteVaultAdoptionStep.saving);
+    return RemoteVaultAdoption.downloaded;
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -130,6 +158,54 @@ void main() {
       await expectLater(
         viewModel.deleteAccount(),
         throwsA(isA<AccountDeletionException>()),
+      );
+
+      expect(activation.calls, isEmpty);
+    });
+  });
+
+  group('Getting a vault of the server', () {
+    AccountViewModel createViewModel(
+      SyncUseCase syncUseCase,
+      RecordingSyncActivation activation,
+    ) {
+      return AccountViewModel(
+        loginUseCase: UnreachableServerLoginUseCase(),
+        accountDeletionUseCase: RecordingAccountDeletionUseCase(),
+        syncUseCase: syncUseCase,
+        vaultUseCase: UnusedVaultUseCase(),
+        syncActivation: activation,
+      );
+    }
+
+    test('tells its steps, then turns the synchronisation on', () async {
+      final activation = RecordingSyncActivation();
+      final viewModel = createViewModel(AdoptingSyncUseCase(), activation);
+      final steps = <RemoteVaultAdoptionStep>[];
+
+      await viewModel.adoptRemoteVault(
+        remoteVault('vault-1'),
+        'master password',
+        onStep: steps.add,
+      );
+
+      expect(steps, [
+        RemoteVaultAdoptionStep.downloading,
+        RemoteVaultAdoptionStep.saving,
+      ]);
+      expect(activation.calls, ['setEnabled(true)']);
+    });
+
+    test('leaves the synchronisation as it is when it fails', () async {
+      final activation = RecordingSyncActivation();
+      final viewModel = createViewModel(
+        AdoptingSyncUseCase(failure: const InvalidMasterPasswordException()),
+        activation,
+      );
+
+      await expectLater(
+        viewModel.adoptRemoteVault(remoteVault('vault-1'), 'wrong password'),
+        throwsA(isA<InvalidMasterPasswordException>()),
       );
 
       expect(activation.calls, isEmpty);

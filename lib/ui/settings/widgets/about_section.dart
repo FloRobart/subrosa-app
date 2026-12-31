@@ -135,11 +135,9 @@ class _ExternalLinkTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      leading: Icon(icon, color: theme.colorScheme.primary),
+      leading: Icon(icon),
       title: Text(label),
       trailing: const Icon(Icons.open_in_new, size: 18),
       onTap: onTap,

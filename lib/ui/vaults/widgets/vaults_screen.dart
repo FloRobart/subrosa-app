@@ -207,10 +207,7 @@ class _VaultTile extends StatelessWidget {
 
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      leading: Icon(
-        Icons.lock_outline,
-        color: Theme.of(context).colorScheme.primary,
-      ),
+      leading: const Icon(Icons.lock_outline),
       title: Text(vault.name, overflow: TextOverflow.ellipsis),
       subtitle: Text(
         'Modifié le ${formatDate(vault.updatedAt)}$openedLastLabel',

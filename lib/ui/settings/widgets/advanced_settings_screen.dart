@@ -5,11 +5,11 @@ import 'package:subrosa_app/config/constantes.dart';
 import 'package:subrosa_app/domain/models/vault/vault_exceptions.dart';
 import 'package:subrosa_app/domain/models/vault/vault_security_settings.dart';
 import 'package:subrosa_app/domain/use_cases/vault/vault_usecase.dart';
-import 'package:subrosa_app/ui/core/themes/theme.dart';
 import 'package:subrosa_app/ui/core/ui/forms/submit_button.dart';
+import 'package:subrosa_app/ui/core/ui/utils/readable_padding.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/app_dialogs.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/base_app.dart';
-import 'package:subrosa_app/ui/core/ui/widgets/card_container.dart';
+import 'package:subrosa_app/ui/core/ui/widgets/warning_card.dart';
 import 'package:subrosa_app/ui/settings/view_models/advanced_settings_viewmodel.dart';
 
 /// Key derivation function and cipher of the KeePass file.
@@ -163,33 +163,20 @@ class _AdvancedSettingsScreenState
           return Form(
             key: _formKey,
             child: ListView(
-              padding: const EdgeInsets.all(16),
+              padding: readablePadding(context, const EdgeInsets.all(16)),
               children: [
-                CardContainer(
-                  color: AppTheme.warningColor.withValues(alpha: 0.12),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.warning_amber_outlined,
-                        color: AppTheme.warningColor,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          'Ces options changent la façon dont le fichier est chiffré. '
-                          'Des valeurs plus élevées rendent le mot de passe plus dur à '
-                          'deviner, mais ralentissent l\'ouverture du coffre.',
-                          style: theme.textTheme.bodyMedium,
-                        ),
-                      ),
-                    ],
-                  ),
+                const WarningCard(
+                  message:
+                      'Ces options changent la façon dont le fichier est chiffré. '
+                      'Des valeurs plus élevées rendent le mot de passe plus dur à '
+                      'deviner, mais ralentissent l\'ouverture du coffre.',
                 ),
 
                 const SizedBox(height: 16),
 
                 DropdownButtonFormField<KeyDerivationKind>(
                   initialValue: _viewModel.keyDerivation,
+                  isExpanded: true,
                   decoration: const InputDecoration(
                     labelText: 'Dérivation de clé',
                   ),
@@ -222,6 +209,7 @@ class _AdvancedSettingsScreenState
 
                 DropdownButtonFormField<VaultCipher>(
                   initialValue: _viewModel.cipher,
+                  isExpanded: true,
                   decoration: const InputDecoration(
                     labelText: 'Chiffrement du fichier',
                   ),

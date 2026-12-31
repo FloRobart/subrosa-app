@@ -8,6 +8,7 @@ import 'package:subrosa_app/domain/models/vault/standard_field_names.dart';
 import 'package:subrosa_app/domain/use_cases/vault/group_usecase.dart';
 import 'package:subrosa_app/routing/routes.dart';
 import 'package:subrosa_app/ui/core/ui/utils/format_date.dart';
+import 'package:subrosa_app/ui/core/ui/utils/readable_padding.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/app_dialogs.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/base_app.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/card_container.dart';
@@ -122,7 +123,7 @@ class EntryDetailsScreen extends ConsumerWidget {
         ),
       ],
       body: ListView(
-        padding: const EdgeInsets.all(12),
+        padding: readablePadding(context, const EdgeInsets.all(12)),
         children: [
           CardContainer(
             child: Column(
@@ -131,7 +132,7 @@ class EntryDetailsScreen extends ConsumerWidget {
                 for (final field in entry.fields.where(_isInFieldsCard))
                   EntryFieldTile(
                     field: field,
-                    trailing: _buildOpenButton(context, field),
+                    extraAction: _buildOpenButton(context, field),
                   ),
               ],
             ),

@@ -22,7 +22,7 @@ class EntryFieldTile extends StatelessWidget {
     super.key,
     required this.field,
     this.maxLines,
-    this.trailing,
+    this.extraAction,
   });
 
   final EntryField field;
@@ -30,8 +30,8 @@ class EntryFieldTile extends StatelessWidget {
   /// See [CopyableField.maxLines].
   final int? maxLines;
 
-  /// See [CopyableField.trailing].
-  final Widget? trailing;
+  /// See [CopyableField.extraAction].
+  final Widget? extraAction;
 
   IconData get _icon {
     return switch (field.name) {
@@ -52,7 +52,7 @@ class EntryFieldTile extends StatelessWidget {
       value: field.value,
       isSecret: field.isProtected,
       maxLines: maxLines,
-      trailing: trailing,
+      extraAction: extraAction,
     );
   }
 }

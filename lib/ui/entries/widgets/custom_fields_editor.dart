@@ -47,14 +47,17 @@ class CustomFieldsEditor extends StatelessWidget {
                             ? Icons.lock_outline
                             : Icons.lock_open_outlined,
                         color: field.isProtected
-                            ? theme.colorScheme.primary
-                            : null,
+                            ? theme.colorScheme.secondary
+                            : theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
                     IconButton(
                       tooltip: 'Retirer ce champ',
                       onPressed: () => viewModel.removeCustomField(field),
-                      icon: const Icon(Icons.remove_circle_outline),
+                      icon: Icon(
+                        Icons.remove_circle_outline,
+                        color: theme.colorScheme.error,
+                      ),
                     ),
                   ],
                 ),

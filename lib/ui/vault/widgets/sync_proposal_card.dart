@@ -70,16 +70,13 @@ class _SyncProposalCardState extends ConsumerState<SyncProposalCard> {
       return const SizedBox.shrink();
     }
 
-    final colorScheme = Theme.of(context).colorScheme;
-
     return VaultNoticeCard(
       icon: Icons.devices_outlined,
       title: 'Synchroniser vos appareils ?',
       message:
           'Retrouvez vos mots de passe sur tous vos appareils. Le coffre est chiffré '
           'sur cet appareil avant l\'envoi : le serveur ne peut pas le lire.',
-      backgroundColor: colorScheme.secondaryContainer,
-      foregroundColor: colorScheme.onSecondaryContainer,
+      accentColor: Theme.of(context).colorScheme.secondary,
       actions: [
         TextButton(
           onPressed: _isAnswering ? null : _decline,
