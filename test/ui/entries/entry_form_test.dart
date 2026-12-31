@@ -90,8 +90,8 @@ void main() {
     late List<EntryDraft> submittedDrafts;
 
     /// Shows the form of a new account, tall enough to see it whole.
-    Future<void> pumpForm(WidgetTester tester) async {
-      tester.view.physicalSize = const Size(800, 1600);
+    Future<void> pumpForm(WidgetTester tester, {double width = 800}) async {
+      tester.view.physicalSize = Size(width, 1600);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
 
@@ -162,6 +162,19 @@ void main() {
 
       expect(find.text('PIN'), findsOneWidget);
       expect(find.text(reservedNameError), findsNothing);
+    });
+
+    testWidgets('fits a phone even with a long folder name', (tester) async {
+      final longPath = 'Racine / ${'Banque et assurances ' * 5}';
+      viewModel.dispose();
+      viewModel = EntryFormViewModel(
+        groupPaths: [GroupPath(group: rootPath.group, path: longPath)],
+      );
+
+      /* A list wider than the screen makes the test fail by itself */
+      await pumpForm(tester, width: 360);
+
+      expect(find.text(longPath), findsOneWidget);
     });
   });
 }

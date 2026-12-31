@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/card_container.dart';
 
 /// A notice at the top of the vault: an icon, a title, a message and the buttons that
-/// answer it, in the colours of the notice. Shared by the proposal of the
-/// synchronisation and the banner of its failures, so that both look alike.
+/// answer it. Shared by the proposal of the synchronisation and the banner of its
+/// failures, so that both look alike.
 class VaultNoticeCard extends StatelessWidget {
   const VaultNoticeCard({
     super.key,
@@ -11,16 +11,16 @@ class VaultNoticeCard extends StatelessWidget {
     required this.title,
     required this.message,
     required this.actions,
-    required this.backgroundColor,
-    required this.foregroundColor,
+    required this.accentColor,
   });
 
   final IconData icon;
   final String title;
   final String message;
   final List<Widget> actions;
-  final Color backgroundColor;
-  final Color foregroundColor;
+
+  /// Tells how much the notice matters: a proposal, a warning or an error.
+  final Color accentColor;
 
   @override
   Widget build(BuildContext context) {
@@ -29,18 +29,13 @@ class VaultNoticeCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
       child: CardContainer(
-        color: backgroundColor,
+        accentColor: accentColor,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _buildTitle(theme),
             const SizedBox(height: 8),
-            Text(
-              message,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: foregroundColor,
-              ),
-            ),
+            Text(message, style: theme.textTheme.bodyMedium),
             const SizedBox(height: 12),
             Wrap(alignment: WrapAlignment.end, spacing: 8, children: actions),
           ],
@@ -52,12 +47,14 @@ class VaultNoticeCard extends StatelessWidget {
   Widget _buildTitle(ThemeData theme) {
     return Row(
       children: [
-        Icon(icon, color: foregroundColor),
+        Icon(icon, color: accentColor),
         const SizedBox(width: 12),
         Expanded(
           child: Text(
             title,
-            style: theme.textTheme.titleSmall?.copyWith(color: foregroundColor),
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
       ],

@@ -110,12 +110,18 @@ class AccountViewModel {
 
   /// Gets a vault of the server on this device, and keeps it synchronised: the user got
   /// it from the account to share it with the other devices. The synchronisation turned
-  /// on merges it with the open vault when both are the same vault.
+  /// on merges it with the open vault when both are the same vault. [onStep] is told each
+  /// step as it starts.
   Future<RemoteVaultAdoption> adoptRemoteVault(
     RemoteVault vault,
-    String masterPassword,
-  ) async {
-    final adoption = await syncUseCase.adoptRemoteVault(vault, masterPassword);
+    String masterPassword, {
+    void Function(RemoteVaultAdoptionStep step)? onStep,
+  }) async {
+    final adoption = await syncUseCase.adoptRemoteVault(
+      vault,
+      masterPassword,
+      onStep: onStep,
+    );
     await syncActivation.setEnabled(true);
 
     return adoption;

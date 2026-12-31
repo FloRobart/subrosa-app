@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:subrosa_app/domain/models/sync/sync_state.dart';
 import 'package:subrosa_app/routing/routes.dart';
+import 'package:subrosa_app/ui/core/themes/status_colors.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/app_dialogs.dart';
 import 'package:subrosa_app/ui/vault/view_models/sync_failure_banner_viewmodel.dart';
 import 'package:subrosa_app/ui/vault/widgets/vault_notice_card.dart';
@@ -44,6 +45,16 @@ class SyncFailureBanner extends ConsumerWidget {
     };
   }
 
+  /// An error is red, an action expected from the user orange, like in the account
+  /// screen.
+  static Color _accentColorOf(BuildContext context, SyncState failure) {
+    if (failure.status == SyncStatus.error) {
+      return Theme.of(context).colorScheme.error;
+    }
+
+    return StatusColors.of(context).warning;
+  }
+
   Future<void> _stayLoggedOut(BuildContext context, WidgetRef ref) async {
     await ref.read(syncFailureBannerProvider.notifier).stayLoggedOut();
     if (context.mounted) {
@@ -68,11 +79,8 @@ class SyncFailureBanner extends ConsumerWidget {
       ];
     }
 
-    final textColor = Theme.of(context).colorScheme.onErrorContainer;
-
     return [
       TextButton(
-        style: TextButton.styleFrom(foregroundColor: textColor),
         onPressed: () => _stayLoggedOut(context, ref),
         child: const Text('Rester déconnecté'),
       ),
@@ -90,15 +98,13 @@ class SyncFailureBanner extends ConsumerWidget {
       return const SizedBox.shrink();
     }
 
-    final colorScheme = Theme.of(context).colorScheme;
     final description = _describe(failure);
 
     return VaultNoticeCard(
       icon: Icons.sync_problem_outlined,
       title: description.title,
       message: description.message,
-      backgroundColor: colorScheme.errorContainer,
-      foregroundColor: colorScheme.onErrorContainer,
+      accentColor: _accentColorOf(context, failure),
       actions: _buildActions(context, ref, failure),
     );
   }

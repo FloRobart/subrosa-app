@@ -67,13 +67,15 @@ class VaultScreen extends ConsumerWidget {
       return VaultBody(content: content);
     }
 
-    return Column(
-      children: [
-        const SyncFailureBanner(),
-        const SyncProposalCard(),
-        const WebsiteIconsProposalCard(),
-        Expanded(child: VaultBody(content: content)),
-      ],
+    return VaultBody(
+      content: content,
+      notices: const Column(
+        children: [
+          SyncFailureBanner(),
+          SyncProposalCard(),
+          WebsiteIconsProposalCard(),
+        ],
+      ),
     );
   }
 

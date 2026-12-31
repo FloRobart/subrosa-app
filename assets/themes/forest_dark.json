@@ -3,7 +3,10 @@
   "name": "Forêt sombre",
   "brightness": "dark",
   "colors": {
-    "seed": "#5FB07F"
+    "seed": "#2A8250",
+    "primary": "#2A8250",
+    "secondary": "#86D6A4",
+    "tertiary": "#F2B84B"
   },
   "shape": {
     "borderRadius": 12

@@ -113,4 +113,38 @@ void main() {
       expect(bridge.filledLabels, ['Banque']);
     },
   );
+
+  testWidgets('scrolls its warning, but not the search, above a keyboard', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(340, 620);
+    tester.view.devicePixelRatio = 1;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+    addTearDown(tester.view.reset);
+
+    /* The browser that SubRosa does not know has the tallest warning: if it did not
+       fit, the test would fail by itself */
+    await pumpSelection(
+      tester,
+      const AutofillRequest(
+        appId: 'org.mozilla.fennec_fdroid',
+        appIdTrusted: true,
+        webDomain: 'bank.example.com',
+        webDomainVerified: false,
+        isWebOrigin: true,
+        appIsBrowser: true,
+        isUnrecognisedBrowser: true,
+      ),
+    );
+    final warning = find
+        .textContaining('ne reconnaît pas la signature')
+        .hitTestable();
+    expect(warning, findsOneWidget);
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -400));
+    await tester.pumpAndSettle();
+
+    expect(warning, findsNothing);
+    expect(find.byType(TextField).hitTestable(), findsOneWidget);
+  });
 }

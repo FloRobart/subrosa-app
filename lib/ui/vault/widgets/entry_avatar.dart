@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:subrosa_app/domain/models/vault/entry_summary.dart';
 import 'package:subrosa_app/domain/models/website_icons/website_icon.dart';
 import 'package:subrosa_app/domain/use_cases/website_icons/website_icons_usecase.dart';
+import 'package:subrosa_app/ui/core/themes/avatar_colors.dart';
 import 'package:subrosa_app/ui/vault/view_models/website_icons_viewmodel.dart';
 
 /// The round avatar of an account: the icon of its website once the user turned the
@@ -23,7 +24,7 @@ class EntryAvatar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final icon = _iconOf(ref);
     if (icon == null) {
-      return _buildFirstLetter(context);
+      return _buildFirstLetter();
     }
 
     return icon.isOpaque
@@ -44,14 +45,13 @@ class EntryAvatar extends ConsumerWidget {
     return ref.watch(websiteIconProvider(website)).value;
   }
 
-  Widget _buildFirstLetter(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
+  Widget _buildFirstLetter() {
     return CircleAvatar(
-      backgroundColor: colorScheme.primaryContainer,
-      foregroundColor: colorScheme.onPrimaryContainer,
+      backgroundColor: avatarColorOf(entry.title),
+      foregroundColor: Colors.white,
       child: Text(
         entry.title.isEmpty ? '?' : entry.title.characters.first.toUpperCase(),
+        style: const TextStyle(fontWeight: FontWeight.w700),
       ),
     );
   }

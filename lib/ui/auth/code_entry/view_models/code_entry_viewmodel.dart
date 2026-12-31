@@ -18,6 +18,8 @@ class CodeEntryViewModel {
     required this.syncActivation,
   });
 
+  static final _whitespace = RegExp(r'\s+');
+
   final CodeEntryUseCase codeEntryUseCase;
   final SyncActivation syncActivation;
 
@@ -33,9 +35,12 @@ class CodeEntryViewModel {
     return isLoggedIn;
   }
 
+  /// The email of FlorAccess shows the code in pairs of digits (`12 34 56`): a pasted code
+  /// keeps these spaces, which the server refuses.
   Future<bool> _confirmCode(String code) async {
     try {
-      return await codeEntryUseCase.verifyCode(code.trim());
+      final codeWithoutSpaces = code.replaceAll(_whitespace, '');
+      return await codeEntryUseCase.verifyCode(codeWithoutSpaces);
     } on SecureStorageUnavailableException {
       rethrow;
     } catch (error) {

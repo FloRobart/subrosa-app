@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:subrosa_app/ui/core/themes/theme.dart';
+import 'package:subrosa_app/ui/core/themes/status_colors.dart';
 import 'package:subrosa_app/utils/password_strength.dart';
 
 /// Shows how strong a password is, as a coloured bar and a word, with what makes it
@@ -9,16 +9,16 @@ class PasswordStrengthBar extends StatelessWidget {
 
   final String password;
 
-  Color _colorOf(PasswordStrengthLevel level) {
+  Color _colorOf(BuildContext context, PasswordStrengthLevel level) {
     switch (level) {
       case PasswordStrengthLevel.veryWeak:
       case PasswordStrengthLevel.weak:
-        return AppTheme.errorColor;
+        return Theme.of(context).colorScheme.error;
       case PasswordStrengthLevel.fair:
-        return AppTheme.warningColor;
+        return StatusColors.of(context).warning;
       case PasswordStrengthLevel.strong:
       case PasswordStrengthLevel.veryStrong:
-        return AppTheme.successColor;
+        return StatusColors.of(context).success;
     }
   }
 
@@ -41,7 +41,7 @@ class PasswordStrengthBar extends StatelessWidget {
     }
 
     final strength = estimatePasswordStrength(password);
-    final color = _colorOf(strength.level);
+    final color = _colorOf(context, strength.level);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

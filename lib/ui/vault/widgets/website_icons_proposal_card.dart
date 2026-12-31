@@ -32,8 +32,6 @@ class WebsiteIconsProposalCard extends ConsumerWidget {
       return const SizedBox.shrink();
     }
 
-    final colorScheme = Theme.of(context).colorScheme;
-
     return VaultNoticeCard(
       icon: Icons.image_outlined,
       title: 'Afficher les icônes des sites ?',
@@ -41,8 +39,7 @@ class WebsiteIconsProposalCard extends ConsumerWidget {
           'Chaque compte peut afficher l\'icône de son site à la place de sa première '
           'lettre. SubRosa la demande directement au site, qui voit donc une connexion de '
           'cet appareil, puis la garde chiffrée ici.',
-      backgroundColor: colorScheme.secondaryContainer,
-      foregroundColor: colorScheme.onSecondaryContainer,
+      accentColor: Theme.of(context).colorScheme.secondary,
       actions: [
         TextButton(
           onPressed: () => _decline(context, ref),

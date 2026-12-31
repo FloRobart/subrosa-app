@@ -15,7 +15,7 @@ class CopyableField extends ConsumerStatefulWidget {
     required this.value,
     this.isSecret = false,
     this.maxLines,
-    this.trailing,
+    this.extraAction,
   });
 
   final IconData icon;
@@ -27,8 +27,9 @@ class CopyableField extends ConsumerStatefulWidget {
   /// it. The copy button always copies the whole value.
   final int? maxLines;
 
-  /// Extra action shown after the copy button, like opening a URL.
-  final Widget? trailing;
+  /// Extra action like opening a URL, shown before the copy button: this one is always
+  /// the last, so that the copy buttons of the fields line up.
+  final Widget? extraAction;
 
   @override
   ConsumerState<CopyableField> createState() => _CopyableFieldState();
@@ -84,7 +85,11 @@ class _CopyableFieldState extends ConsumerState<CopyableField> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Icon(widget.icon, size: 22, color: theme.colorScheme.primary),
+          Icon(
+            widget.icon,
+            size: 22,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -110,12 +115,12 @@ class _CopyableFieldState extends ConsumerState<CopyableField> {
                     : Icons.visibility_off_outlined,
               ),
             ),
+          if (widget.extraAction != null) widget.extraAction!,
           IconButton(
             tooltip: 'Copier',
             onPressed: widget.value.isEmpty ? null : _copy,
             icon: const Icon(Icons.copy_outlined),
           ),
-          if (widget.trailing != null) widget.trailing!,
         ],
       ),
     );

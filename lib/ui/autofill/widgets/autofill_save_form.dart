@@ -8,6 +8,7 @@ import 'package:subrosa_app/ui/autofill/widgets/unverified_origin_warning.dart';
 import 'package:subrosa_app/ui/core/ui/forms/label_field.dart';
 import 'package:subrosa_app/ui/core/ui/forms/password_field.dart';
 import 'package:subrosa_app/ui/core/ui/forms/submit_button.dart';
+import 'package:subrosa_app/ui/core/ui/utils/readable_padding.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/app_dialogs.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/base_app.dart';
 
@@ -136,7 +137,7 @@ class _AutofillSaveFormState extends ConsumerState<AutofillSaveForm> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: readablePadding(context, const EdgeInsets.all(16)),
           children: [
             Text(
               'Identifiants saisis dans ${useCase.originLabel(widget.request)}',
@@ -178,6 +179,7 @@ class _AutofillSaveFormState extends ConsumerState<AutofillSaveForm> {
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
               initialValue: _groupUuid,
+              isExpanded: true,
               decoration: const InputDecoration(
                 labelText: 'Dossier',
                 prefixIcon: Icon(Icons.folder_outlined),
@@ -186,7 +188,7 @@ class _AutofillSaveFormState extends ConsumerState<AutofillSaveForm> {
                 for (final path in _groupPaths)
                   DropdownMenuItem(
                     value: path.group.uuid,
-                    child: Text(path.path),
+                    child: Text(path.path, overflow: TextOverflow.ellipsis),
                   ),
               ],
               onChanged: (value) {

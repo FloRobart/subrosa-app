@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:subrosa_app/domain/models/vault/entry_version.dart';
 import 'package:subrosa_app/domain/use_cases/vault/entry_usecase.dart';
 import 'package:subrosa_app/ui/core/ui/utils/format_date.dart';
+import 'package:subrosa_app/ui/core/ui/utils/readable_padding.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/app_dialogs.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/base_app.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/empty_state.dart';
@@ -68,7 +69,7 @@ class EntryHistoryScreen extends ConsumerWidget {
     return BaseApp(
       title: 'Historique',
       body: ListView(
-        padding: const EdgeInsets.all(12),
+        padding: readablePadding(context, const EdgeInsets.all(12)),
         children: [
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 8),
