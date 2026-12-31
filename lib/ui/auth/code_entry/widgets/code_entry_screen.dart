@@ -128,10 +128,7 @@ class _CodeEntryScreenState extends ConsumerState<CodeEntryScreen> {
 
     return WelcomeLayout(
       title: 'Code de connexion',
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        leading: BackButton(onPressed: _goBack),
-      ),
+      appBar: AppBar(leading: BackButton(onPressed: _goBack)),
       body: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

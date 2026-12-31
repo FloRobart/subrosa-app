@@ -3,7 +3,10 @@
   "name": "Forêt clair",
   "brightness": "light",
   "colors": {
-    "seed": "#2E7D4F"
+    "seed": "#2E7D4F",
+    "primary": "#2E7D4F",
+    "secondary": "#2B6A2F",
+    "tertiary": "#8A5A00"
   },
   "shape": {
     "borderRadius": 12

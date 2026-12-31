@@ -3,7 +3,10 @@
   "name": "SubRosa clair",
   "brightness": "light",
   "colors": {
-    "seed": "#B23A5E"
+    "seed": "#A51937",
+    "primary": "#A51937",
+    "secondary": "#1D4E89",
+    "tertiary": "#8A5A00"
   },
   "shape": {
     "borderRadius": 12

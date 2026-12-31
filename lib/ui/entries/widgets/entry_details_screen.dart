@@ -2,16 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:subrosa_app/domain/models/vault/entry_details.dart';
+import 'package:subrosa_app/domain/models/vault/entry_field.dart';
 import 'package:subrosa_app/domain/models/vault/entry_summary.dart';
+import 'package:subrosa_app/domain/models/vault/standard_field_names.dart';
 import 'package:subrosa_app/domain/use_cases/vault/group_usecase.dart';
 import 'package:subrosa_app/routing/routes.dart';
 import 'package:subrosa_app/ui/core/ui/utils/format_date.dart';
+import 'package:subrosa_app/ui/core/ui/utils/readable_padding.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/app_dialogs.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/base_app.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/card_container.dart';
-import 'package:subrosa_app/ui/core/ui/widgets/copyable_field.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/empty_state.dart';
 import 'package:subrosa_app/ui/entries/view_models/entry_details_viewmodel.dart';
+import 'package:subrosa_app/ui/entries/widgets/entry_field_tile.dart';
+import 'package:subrosa_app/ui/entries/widgets/entry_history_card.dart';
 import 'package:subrosa_app/ui/vault/view_models/entry_action.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -64,6 +68,32 @@ class EntryDetailsScreen extends ConsumerWidget {
     }
   }
 
+  /// The title is already in the bar of the screen, and the notes have their own card.
+  /// The user name and the password are shown even when they are empty.
+  bool _isInFieldsCard(EntryField field) {
+    return switch (field.name) {
+      StandardFieldNames.title || StandardFieldNames.notes => false,
+      StandardFieldNames.url => field.value.isNotEmpty,
+      _ => true,
+    };
+  }
+
+  /// The button which opens a website, null for the other fields.
+  Widget? _buildOpenButton(BuildContext context, EntryField field) {
+    final isWebsite =
+        field.name == StandardFieldNames.url &&
+        !field.value.startsWith('androidapp://');
+    if (!isWebsite) {
+      return null;
+    }
+
+    return IconButton(
+      tooltip: 'Ouvrir',
+      onPressed: () => _openUrl(context, field.value),
+      icon: const Icon(Icons.open_in_new),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
@@ -93,42 +123,16 @@ class EntryDetailsScreen extends ConsumerWidget {
         ),
       ],
       body: ListView(
-        padding: const EdgeInsets.all(12),
+        padding: readablePadding(context, const EdgeInsets.all(12)),
         children: [
           CardContainer(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                CopyableField(
-                  icon: Icons.person_outline,
-                  label: 'Identifiant',
-                  value: entry.username,
-                ),
-                CopyableField(
-                  icon: Icons.password_outlined,
-                  label: 'Mot de passe',
-                  value: entry.password,
-                  isSecret: true,
-                ),
-                if (entry.url.isNotEmpty)
-                  CopyableField(
-                    icon: Icons.link_outlined,
-                    label: 'Site ou application',
-                    value: entry.url,
-                    trailing: entry.url.startsWith('androidapp://')
-                        ? null
-                        : IconButton(
-                            tooltip: 'Ouvrir',
-                            onPressed: () => _openUrl(context, entry.url),
-                            icon: const Icon(Icons.open_in_new),
-                          ),
-                  ),
-                for (final field in entry.customFields)
-                  CopyableField(
-                    icon: Icons.label_outline,
-                    label: field.name,
-                    value: field.value,
-                    isSecret: field.isProtected,
+                for (final field in entry.fields.where(_isInFieldsCard))
+                  EntryFieldTile(
+                    field: field,
+                    extraAction: _buildOpenButton(context, field),
                   ),
               ],
             ),
@@ -147,6 +151,8 @@ class EntryDetailsScreen extends ConsumerWidget {
               ),
             ),
           ],
+
+          EntryHistoryCard(entryUuid: entry.uuid),
 
           const SizedBox(height: 12),
 

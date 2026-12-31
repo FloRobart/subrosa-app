@@ -1,12 +1,16 @@
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:collection/collection.dart' show IterableExtension;
+import 'package:collection/collection.dart'
+    show IterableExtension, MapEquality, mergeSort;
 import 'package:kdbx/src/crypto/protected_value.dart';
 import 'package:kdbx/src/internal/extension_utils.dart';
 import 'package:kdbx/src/kdbx_binary.dart';
 import 'package:kdbx/src/kdbx_consts.dart';
 import 'package:kdbx/src/kdbx_custom_data.dart';
+import 'package:kdbx/src/kdbx_entry_content.dart';
+import 'package:kdbx/src/kdbx_entry_timeline.dart';
 import 'package:kdbx/src/kdbx_exceptions.dart';
 import 'package:kdbx/src/kdbx_file.dart';
 import 'package:kdbx/src/kdbx_format.dart';
@@ -27,11 +31,11 @@ class KdbxKeyCommon {
   static const KEY_PASSWORD = 'Password';
   static const KEY_OTP = 'OTPAuth';
 
-  static const KdbxKey TITLE = KdbxKey._(KEY_TITLE, 'title');
-  static const KdbxKey URL = KdbxKey._(KEY_URL, 'url');
-  static const KdbxKey USER_NAME = KdbxKey._(KEY_USER_NAME, 'username');
-  static const KdbxKey PASSWORD = KdbxKey._(KEY_PASSWORD, 'password');
-  static const KdbxKey OTP = KdbxKey._(KEY_OTP, 'otpauth');
+  static const KdbxKey TITLE = KdbxKey(KEY_TITLE);
+  static const KdbxKey URL = KdbxKey(KEY_URL);
+  static const KdbxKey USER_NAME = KdbxKey(KEY_USER_NAME);
+  static const KdbxKey PASSWORD = KdbxKey(KEY_PASSWORD);
+  static const KdbxKey OTP = KdbxKey(KEY_OTP);
 
   static const List<KdbxKey> all = [
     TITLE,
@@ -42,34 +46,22 @@ class KdbxKeyCommon {
   ];
 }
 
-// this is called during initialization of [KdbxFormat] to make sure there are
-// no typos in the constant declared above.
-bool kdbxKeyCommonAssertConsistency() {
-  assert(
-    (() {
-      for (final key in KdbxKeyCommon.all) {
-        assert(key.key.toLowerCase() == key._canonicalKey);
-      }
-      return true;
-    })(),
-  );
-  return true;
-}
-
-/// Represents a case insensitive (but case preserving) key.
+/// Name of a string or of an attachment of an entry.
+///
+/// The case matters, like in KeePass, KeePassXC and KeePassDX: an entry may
+/// hold both `Email` and `email`, or a custom `password` next to the standard
+/// `Password`. Upstream ignored the case, so one string replaced the other as
+/// soon as the file was read, and it was lost at the next save (SubRosa patch).
 class KdbxKey {
-  KdbxKey(this.key) : _canonicalKey = key.toLowerCase();
-  const KdbxKey._(this.key, this._canonicalKey);
+  const KdbxKey(this.key);
 
   final String key;
-  final String _canonicalKey;
 
   @override
-  bool operator ==(Object other) =>
-      other is KdbxKey && _canonicalKey == other._canonicalKey;
+  bool operator ==(Object other) => other is KdbxKey && key == other.key;
 
   @override
-  int get hashCode => _canonicalKey.hashCode;
+  int get hashCode => key.hashCode;
 
   @override
   String toString() {
@@ -98,6 +90,15 @@ extension KdbxEntryInternal on KdbxEntry {
     backgroundColor,
     overrideURL,
     tags,
+    ..._carriedNodes,
+  ];
+
+  /// What other applications set and SubRosa only carries from one file to another: how
+  /// they type the entry in a window, and whether their reports check its password.
+  /// SubRosa patch: upstream left it out of the entries it copied.
+  List<KdbxSubNode<dynamic>> get _carriedNodes => [
+    AutoTypeNode(this),
+    StringNode(this, 'QualityCheck'),
   ];
 
   void _overwriteFrom(
@@ -128,13 +129,7 @@ extension KdbxEntryInternal on KdbxEntry {
     _strings.clear();
     _strings.addAll(other._strings);
     // overwrite all binaries
-    final newBinaries = other._binaries.map(
-      (key, value) => MapEntry(
-        key,
-        ctx.findBinaryByValue(value) ??
-            (value..let((that) => ctx.addBinary(that))),
-      ),
-    );
+    final newBinaries = _ownBinariesOf(other);
     _binaries.clear();
     _binaries.addAll(newBinaries);
     customData.overwriteFrom(other.customData);
@@ -146,6 +141,17 @@ extension KdbxEntryInternal on KdbxEntry {
         history.add(historyEntry.cloneInto(parent!, toHistoryEntry: true));
       }
     }
+  }
+
+  /// The attachments of [version], with the binaries of this file.
+  Map<KdbxKey, KdbxBinary> _ownBinariesOf(KdbxEntry version) {
+    return version._binaries.map(
+      (key, value) => MapEntry(
+        key,
+        ctx.findBinaryByValue(value) ??
+            (value..let((that) => ctx.addBinary(that))),
+      ),
+    );
   }
 
   List<String> _diffMap(Map<Object, Object?> a, Map<Object, Object?> b) {
@@ -259,15 +265,13 @@ class KdbxEntry extends KdbxObject {
   @override
   void onBeforeModify() {
     super.onBeforeModify();
-    history.add(
-      KdbxEntry.read(
-        ctx,
-        parent,
-        toXml(),
-        isHistoryEntry: true,
-      )..file = file,
-    );
+    history.add(_toHistoryEntry());
     applyHistoryLimits();
+  }
+
+  KdbxEntry _toHistoryEntry() {
+    return KdbxEntry.read(ctx, parent, toXml(), isHistoryEntry: true)
+      ..file = file;
   }
 
   /// Drops the oldest history entries which exceed the `HistoryMaxItems` and
@@ -329,9 +333,9 @@ class KdbxEntry extends KdbxObject {
   /// one in the list when several share it.
   void _removeOldestHistoryEntry() {
     var oldestIndex = 0;
-    var oldestTime = _historyModificationTime(history[0]);
+    var oldestTime = history[0]._modificationTime;
     for (var index = 1; index < history.length; index++) {
-      final time = _historyModificationTime(history[index]);
+      final time = history[index]._modificationTime;
       if (time.isBefore(oldestTime)) {
         oldestIndex = index;
         oldestTime = time;
@@ -340,8 +344,8 @@ class KdbxEntry extends KdbxObject {
     history.removeAt(oldestIndex);
   }
 
-  static DateTime _historyModificationTime(KdbxEntry historyEntry) =>
-      historyEntry.times.lastModificationTime.get() ?? DateTimeUtcNode.minDate;
+  DateTime get _modificationTime =>
+      times.lastModificationTime.get() ?? DateTimeUtcNode.minDate;
 
   @override
   XmlElement toXml() {
@@ -499,53 +503,281 @@ class KdbxEntry extends KdbxObject {
     throw StateError('Unable to find unique name for $fileName');
   }
 
-  static KdbxEntry? _findHistoryEntry(
-    List<KdbxEntry> history,
-    DateTime? lastModificationTime,
-  ) => history.firstWhereOrNull(
-    (history) =>
-        history.times.lastModificationTime.get() == lastModificationTime,
-  );
-
+  /// Merges the version of another file into this entry.
+  ///
+  /// When one of the two versions was made from the other one, it replaces it. When
+  /// both files changed the entry since their last common version, the changes of
+  /// both are kept, see [_mergeChangesOf]. The history receives every version of the
+  /// two files, within its limits.
+  ///
+  /// SubRosa patch: upstream kept the version with the latest date as a whole. The
+  /// values that only the other one held were left in the history.
   @override
   void merge(MergeContext mergeContext, KdbxEntry other) {
     assertSameUuid(other, 'merge');
-    if (other.wasModifiedAfter(this)) {
+    final lastMove = times.lastMoveWith(other.times);
+    final carriedSettings = _mergeCarriedSettingsOf(other);
+
+    if (_hasVersion(other)) {
+      _logger.finest('$this has no incoming changes.');
+    } else if (other._hasVersion(this)) {
       _logger.finest('$this has incoming changes.');
-      // other object is newer, create new history entry and copy fields.
-      modify(() => _overwriteFrom(mergeContext, other));
-    } else if (wasModifiedAfter(other)) {
-      _logger.finest('$this has outgoing changes.');
-      // we are newer. check if the old revision lives on in our history.
-      final ourLastModificationTime = times.lastModificationTime.get();
-      final historyEntry = _findHistoryEntry(history, ourLastModificationTime);
-      if (historyEntry == null) {
-        // it seems like we don't know about that state, so we have to add
-        // it to history.
-        history.add(other.cloneInto(parent!, toHistoryEntry: true));
-      }
+      _replaceWith(mergeContext, other);
     } else {
-      _logger.finest('$this has no changes.');
+      _logger.finest('$this was changed in both files.');
+      _mergeChangesOf(mergeContext, other);
     }
-    // copy missing history entries.
-    for (final otherHistoryEntry in other.history) {
-      final meHistoryEntry = _findHistoryEntry(
-        history,
-        otherHistoryEntry.times.lastModificationTime.get(),
-      );
-      if (meHistoryEntry == null) {
-        mergeContext.trackChange(
-          this,
-          debug:
-              'merge in history '
-              '${otherHistoryEntry.times.lastModificationTime.get()}',
-        );
-        history.add(otherHistoryEntry.cloneInto(parent!, toHistoryEntry: true));
-      }
-    }
+
+    /* The groups are merged apart from the content: whichever version was kept, the
+       entry is where the last move put it */
+    times.locationChanged.set(lastMove);
+    _writeCarriedSettings(mergeContext, carriedSettings);
+    _mergeHistoryOf(mergeContext, other);
     // the imported revisions count against the limits of this file.
     applyHistoryLimits();
     mergeContext.markAsMerged(this);
+  }
+
+  /// Whether [version], found in another file, is the current version of this entry
+  /// or one of its history.
+  bool _hasVersion(KdbxEntry version) =>
+      [this, ...history].any((known) => known._isSameVersionAs(version));
+
+  /// Whether two files hold the same version of an entry. The date is not enough to
+  /// tell: it has a precision of one second.
+  ///
+  /// Only the texts and the attachments are compared. When it saves a file, another
+  /// application may write an empty value, a protection or an icon in its own way,
+  /// without changing the entry.
+  bool _isSameVersionAs(KdbxEntry other) {
+    return _modificationTime == other._modificationTime &&
+        const MapEquality<KdbxKey, String>().equals(_texts, other._texts) &&
+        _hasSameBinariesAs(other);
+  }
+
+  /// The strings which are not empty.
+  Map<KdbxKey, String> get _texts => {
+    for (final MapEntry(:key, :value) in _strings.entries)
+      if (value?.getText() case final text? when text.isNotEmpty) key: text,
+  };
+
+  bool _hasSameBinariesAs(KdbxEntry other) {
+    return _binaries.length == other._binaries.length &&
+        _binaries.entries.every(
+          (attachment) =>
+              other._binaries[attachment.key]?.valueEqual(attachment.value) ??
+              false,
+        );
+  }
+
+  /// Takes [version], from the other file, as it is and with its dates. Dated from
+  /// the merge, it would win over a change made in the other file in between.
+  void _replaceWith(MergeContext mergeContext, KdbxEntry version) {
+    modify(() => _overwriteFrom(mergeContext, version));
+    times.overwriteFrom(version.times);
+  }
+
+  /// Merges the version of a file which changed this entry too: what changed in one file
+  /// only is kept, and the last change wins for a value which changed in both.
+  void _mergeChangesOf(MergeContext mergeContext, KdbxEntry other) {
+    final timeline = _timelineOf(this, _contentOf);
+    final otherTimeline = _timelineOf(other, _contentOf);
+    final isSameVersionDatedAgain =
+        timeline.current == otherTimeline.current &&
+        !history.any((version) => version.wasModifiedAfter(other));
+    if (isSameVersionDatedAgain) {
+      /* Even an older date: the next merges must recognise the version of the other
+         file as a common one */
+      times.overwriteFrom(other.times);
+      return;
+    }
+    final comesFromThisVersion =
+        !mergeContext.hasOwnChanges &&
+        other.wasModifiedAfter(this) &&
+        !timeline.sharesVersionWith(otherTimeline);
+    if (comesFromThisVersion) {
+      /* The history of the other version is too short to show it */
+      _replaceWith(mergeContext, other);
+      return;
+    }
+
+    final localVersion = _toHistoryEntry();
+    final merged = timeline.mergeWith(otherTimeline);
+    final hasEveryChange =
+        wasModifiedAfter(other) && merged == timeline.current;
+    final otherHasEveryChange =
+        other.wasModifiedAfter(this) && merged == otherTimeline.current;
+
+    if (otherHasEveryChange) {
+      _replaceWith(mergeContext, other);
+    } else if (!hasEveryChange) {
+      _writeMergedVersion(mergeContext, merged, other);
+    }
+
+    history
+      ..add(localVersion)
+      ..add(other.cloneInto(parent!, toHistoryEntry: true));
+  }
+
+  /// What to keep of the settings of [_carriedNodes] in the two files.
+  ///
+  /// They are merged on their own, even when one file has every change of the other
+  /// one. Until patch 20, a device left them out of the entries it received: the most
+  /// recent version may lack settings that nobody removed, and which would then be lost
+  /// on the last device which has them.
+  Map<String, Object> _mergeCarriedSettingsOf(KdbxEntry other) {
+    final settings = _valuesOf(_carriedNodes);
+    final otherSettings = _valuesOf(other._carriedNodes);
+    if (_haveSameValues(settings, otherSettings)) {
+      return settings;
+    }
+
+    KdbxEntryContent settingsOf(KdbxEntry version) =>
+        KdbxEntryContent(properties: _valuesOf(version._carriedNodes));
+
+    return _timelineOf(
+      this,
+      settingsOf,
+    ).mergeWith(_timelineOf(other, settingsOf)).properties;
+  }
+
+  /// Writes [settings] in the current version. This does not make another version: the
+  /// entry keeps its date, and its history does not receive a copy.
+  void _writeCarriedSettings(
+    MergeContext mergeContext,
+    Map<String, Object> settings,
+  ) {
+    if (_haveSameValues(settings, _valuesOf(_carriedNodes))) {
+      return;
+    }
+    final modificationTime = times.lastModificationTime.get();
+    final previousVersions = List.of(history);
+
+    modify(() => _writeValues(_carriedNodes, settings));
+    history
+      ..clear()
+      ..addAll(previousVersions);
+    times.lastModificationTime.set(modificationTime);
+    mergeContext.trackChange(this, debug: 'settings of other applications');
+  }
+
+  /// The versions of [entry], which may come from another file, read with [contentOf].
+  KdbxEntryTimeline _timelineOf(
+    KdbxEntry entry,
+    KdbxEntryContent Function(KdbxEntry version) contentOf,
+  ) {
+    return KdbxEntryTimeline([
+      for (final version in [...entry.history, entry])
+        (date: version._modificationTime, content: contentOf(version)),
+    ]);
+  }
+
+  /// The content of [version], which may come from another file, with the binaries of
+  /// this file.
+  KdbxEntryContent _contentOf(KdbxEntry version) {
+    return KdbxEntryContent(
+      strings: {
+        for (final MapEntry(:key, :value) in version._strings.entries)
+          key: ?value,
+      },
+      binaries: _ownBinariesOf(version),
+      properties: _valuesOf(version._properties),
+      customData: Map.fromEntries(version.customData.entries),
+    );
+  }
+
+  /// What the user sets besides the strings and the attachments.
+  List<KdbxSubNode<dynamic>> get _properties => [
+    ..._overwriteNodes,
+    times.expires,
+    times.expiryTime,
+  ];
+
+  /// The values of [nodes] by name, without the ones which were never set.
+  static Map<String, Object> _valuesOf(List<KdbxSubNode<dynamic>> nodes) => {
+    for (final node in nodes)
+      if (!node.isUnset) node.name: node.get() as Object,
+  };
+
+  static bool _haveSameValues(
+    Map<String, Object> values,
+    Map<String, Object> otherValues,
+  ) => const MapEquality<String, Object>().equals(values, otherValues);
+
+  /// Writes [values] in [nodes], and removes the ones which are not in it.
+  static void _writeValues(
+    List<KdbxSubNode<dynamic>> nodes,
+    Map<String, Object> values,
+  ) {
+    for (final node in nodes) {
+      final value = values[node.name];
+      if (value != null) {
+        node.set(value);
+      } else if (!node.isUnset) {
+        node.remove();
+      }
+    }
+  }
+
+  /// Writes a version which exists in none of the two files.
+  ///
+  /// It is dated just after both: every application sees it as the most recent one.
+  /// Dated from the merge, it would win over a change that the user really made in
+  /// between on another device.
+  void _writeMergedVersion(
+    MergeContext mergeContext,
+    KdbxEntryContent content,
+    KdbxEntry other,
+  ) {
+    final lastChange = wasModifiedAfter(other)
+        ? _modificationTime
+        : other._modificationTime;
+
+    modify(() => _overwriteContent(content, other));
+    times.lastModificationTime.set(lastChange.add(const Duration(seconds: 1)));
+    mergeContext.trackChange(this, debug: 'changes of both files merged');
+  }
+
+  /// Replaces the values with [content], merged from this entry and from [other].
+  void _overwriteContent(KdbxEntryContent content, KdbxEntry other) {
+    _strings
+      ..clear()
+      ..addAll(content.strings);
+    _binaries
+      ..clear()
+      ..addAll(content.binaries);
+    customData.applyMergedItems(content.customData, other.customData);
+    _writeValues(_properties, content.properties);
+  }
+
+  /// Adds the versions which only the history of [other] holds. The history then
+  /// holds each version once, without the current one, the oldest first.
+  void _mergeHistoryOf(MergeContext mergeContext, KdbxEntry other) {
+    final knownVersions = HashSet<KdbxEntry>(
+      equals: (first, second) => first._isSameVersionAs(second),
+      hashCode: (version) => version._modificationTime.hashCode,
+    )..add(this);
+    history.retainWhere(knownVersions.add);
+
+    for (final version in other.history) {
+      if (!knownVersions.add(version)) {
+        continue;
+      }
+      mergeContext.trackChange(
+        this,
+        debug: 'merge in history ${version._modificationTime}',
+      );
+      history.add(version.cloneInto(parent!, toHistoryEntry: true));
+    }
+
+    final modificationTimes = {
+      for (final version in history) version: version._modificationTime,
+    };
+    mergeSort(
+      history,
+      compare: (first, second) =>
+          modificationTimes[first]!.compareTo(modificationTimes[second]!),
+    );
   }
 
   @override

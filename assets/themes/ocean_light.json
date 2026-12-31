@@ -3,7 +3,10 @@
   "name": "Océan clair",
   "brightness": "light",
   "colors": {
-    "seed": "#1E6FA8"
+    "seed": "#1E6FA8",
+    "primary": "#1E6FA8",
+    "secondary": "#0B6B75",
+    "tertiary": "#8A5A00"
   },
   "shape": {
     "borderRadius": 12

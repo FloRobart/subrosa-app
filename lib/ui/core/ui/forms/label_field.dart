@@ -25,6 +25,19 @@ class LabelField extends StatelessWidget {
   final int maxLines;
   final bool autofocus;
 
+  static const double _lineHeight = 24;
+
+  /// Material centers the icon of a field: beside a text of several lines, it is brought
+  /// back to the first one.
+  Widget _buildIcon(BuildContext context, IconData icon) {
+    final lineHeight = MediaQuery.textScalerOf(context).scale(_lineHeight);
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: lineHeight * (maxLines - 1)),
+      child: Icon(icon),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return TextFormField(
@@ -36,7 +49,7 @@ class LabelField extends StatelessWidget {
       decoration: InputDecoration(
         labelText: label,
         hintText: hintText,
-        prefixIcon: icon == null ? null : Icon(icon),
+        prefixIcon: icon == null ? null : _buildIcon(context, icon!),
         alignLabelWithHint: maxLines > 1,
       ),
       validator: (value) {

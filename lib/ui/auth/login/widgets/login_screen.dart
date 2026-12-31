@@ -24,7 +24,6 @@ class LoginScreen extends ConsumerWidget {
     return WelcomeLayout(
       title: isWeb ? null : 'Mon compte',
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
         automaticallyImplyLeading: false,
         leading: context.canPop()
             ? BackButton(onPressed: () => context.pop())

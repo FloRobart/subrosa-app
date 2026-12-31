@@ -16,6 +16,8 @@ class CustomFieldsEditor extends StatelessWidget {
       children: [
         for (final field in viewModel.customFields)
           Padding(
+            /* The error of a removed field must not move to the field that follows it */
+            key: ObjectKey(field),
             padding: const EdgeInsets.only(bottom: 12),
             child: Column(
               children: [
@@ -25,8 +27,12 @@ class CustomFieldsEditor extends StatelessWidget {
                       child: TextFormField(
                         controller: field.nameController,
                         textInputAction: TextInputAction.next,
+                        autovalidateMode: AutovalidateMode.onUnfocus,
+                        validator: (_) =>
+                            viewModel.validateCustomFieldName(field),
                         decoration: const InputDecoration(
                           labelText: 'Nom du champ',
+                          errorMaxLines: 2,
                         ),
                       ),
                     ),
@@ -41,14 +47,17 @@ class CustomFieldsEditor extends StatelessWidget {
                             ? Icons.lock_outline
                             : Icons.lock_open_outlined,
                         color: field.isProtected
-                            ? theme.colorScheme.primary
-                            : null,
+                            ? theme.colorScheme.secondary
+                            : theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
                     IconButton(
                       tooltip: 'Retirer ce champ',
                       onPressed: () => viewModel.removeCustomField(field),
-                      icon: const Icon(Icons.remove_circle_outline),
+                      icon: Icon(
+                        Icons.remove_circle_outline,
+                        color: theme.colorScheme.error,
+                      ),
                     ),
                   ],
                 ),

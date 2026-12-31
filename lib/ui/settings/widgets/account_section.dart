@@ -48,6 +48,7 @@ class AccountSection extends ConsumerWidget {
             child: TextButton.icon(
               onPressed: () => context.push(AppRoutes.account),
               icon: const Icon(Icons.chevron_right),
+              iconAlignment: IconAlignment.end,
               label: const Text('Gérer'),
             ),
           ),

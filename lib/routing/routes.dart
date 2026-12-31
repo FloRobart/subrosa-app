@@ -20,6 +20,7 @@ class AppRoutes {
   static const String newEntry = '/entries/new';
   static const String entryDetails = '/entries/:uuid';
   static const String editEntry = '/entries/:uuid/edit';
+  static const String entryHistory = '/entries/:uuid/history';
 
   /* Settings */
   static const String settings = '/settings';
@@ -71,6 +72,9 @@ class AppRoutes {
 
   static String editEntryPath(String uuid) =>
       '/entries/${_encodeUuid(uuid)}/edit';
+
+  static String entryHistoryPath(String uuid) =>
+      '/entries/${_encodeUuid(uuid)}/history';
 
   static String newEntryPath({String? groupUuid}) {
     if (groupUuid == null) {

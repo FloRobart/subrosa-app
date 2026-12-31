@@ -5,6 +5,7 @@ import 'package:subrosa_app/ui/core/activity/user_activity_notifier.dart';
 import 'package:subrosa_app/ui/core/ui/forms/label_field.dart';
 import 'package:subrosa_app/ui/core/ui/forms/password_field.dart';
 import 'package:subrosa_app/ui/core/ui/forms/submit_button.dart';
+import 'package:subrosa_app/ui/core/ui/utils/readable_padding.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/password_strength_bar.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/section_title.dart';
 import 'package:subrosa_app/ui/entries/view_models/entry_form_viewmodel.dart';
@@ -59,7 +60,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
           /* Typing a long note is an activity, even without touching the screen */
           onChanged: () => ref.read(userActivityProvider.notifier).report(),
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: readablePadding(context, const EdgeInsets.all(16)),
             children: [
               LabelField(
                 controller: viewModel.titleController,
@@ -110,6 +111,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
 
               DropdownButtonFormField<String>(
                 initialValue: viewModel.selectedGroupUuid,
+                isExpanded: true,
                 decoration: const InputDecoration(
                   labelText: 'Dossier',
                   prefixIcon: Icon(Icons.folder_outlined),

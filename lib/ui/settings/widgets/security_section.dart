@@ -169,6 +169,7 @@ class SecuritySection extends ConsumerWidget {
 
           DropdownButtonFormField<int>(
             initialValue: settings.lockAfterBackgroundSeconds,
+            isExpanded: true,
             decoration: const InputDecoration(
               labelText: 'Verrouiller en arrière-plan',
             ),
@@ -194,6 +195,7 @@ class SecuritySection extends ConsumerWidget {
 
           DropdownButtonFormField<int>(
             initialValue: settings.lockAfterInactivitySeconds,
+            isExpanded: true,
             decoration: const InputDecoration(
               labelText: 'Verrouiller sans activité',
             ),
@@ -219,6 +221,7 @@ class SecuritySection extends ConsumerWidget {
 
           DropdownButtonFormField<int>(
             initialValue: settings.clipboardClearSeconds,
+            isExpanded: true,
             decoration: const InputDecoration(
               labelText: 'Effacer le presse-papiers',
             ),

@@ -11,6 +11,7 @@ import 'package:subrosa_app/domain/use_cases/vault/entry_usecase.dart';
 import 'package:subrosa_app/ui/autofill/view_models/autofill_viewmodel.dart';
 import 'package:subrosa_app/ui/autofill/widgets/autofill_save_form.dart';
 import 'package:subrosa_app/ui/autofill/widgets/unverified_origin_warning.dart';
+import 'package:subrosa_app/ui/core/ui/utils/readable_padding.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/app_dialogs.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/base_app.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/empty_state.dart';
@@ -217,14 +218,11 @@ class _AutofillSelectionScreenState
   /// announced by an application could not be verified, only the accounts of the
   /// application itself are proposed.
   Widget _buildSelection(BuildContext context, AutofillRequest request) {
-    final theme = Theme.of(context);
     final useCase = ref.read(autofillUseCaseProvider);
     final matches = useCase.findMatches(request);
     final allEntries = ref.read(entryUseCaseProvider).getAllEntries();
-    final unverifiedWebDomain = useCase.unverifiedWebDomain(request);
-    final unrecognisedBrowser = useCase.unrecognisedBrowser(request);
-    final isOriginTrusted = unverifiedWebDomain == null;
-    final needsWarningToShowAll = matches.isEmpty || !isOriginTrusted;
+    final needsWarningToShowAll =
+        matches.isEmpty || useCase.unverifiedWebDomain(request) != null;
     final shownEntries = _filter(_showAllEntries ? allEntries : matches);
 
     return BaseApp(
@@ -234,75 +232,116 @@ class _AutofillSelectionScreenState
         onPressed: _cancel,
         icon: const Icon(Icons.close),
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Pour : ${useCase.originLabel(request)}',
-                  style: theme.textTheme.titleSmall,
+      /* The warnings scroll with the accounts: fixed, they would leave no room for them
+         above the keyboard */
+      body: CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: readablePadding(
+              context,
+              const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            ),
+            sliver: SliverToBoxAdapter(child: _buildOrigin(context, request)),
+          ),
+          PinnedHeaderSliver(child: _buildSearchField(context)),
+          SliverPadding(
+            padding: readablePadding(
+              context,
+              const EdgeInsets.symmetric(horizontal: 16),
+            ),
+            sliver: SliverToBoxAdapter(
+              child: SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Afficher tous les comptes'),
+                value: _showAllEntries,
+                onChanged: (value) => _setShowAllEntries(
+                  value,
+                  needsWarning: needsWarningToShowAll,
                 ),
-                if (unrecognisedBrowser != null)
-                  UnrecognisedBrowserWarning(
-                    browserPackage: unrecognisedBrowser,
-                    onTrust: () => trustBrowserOf(
-                      context,
-                      ref,
-                      request,
-                      unrecognisedBrowser,
-                    ),
-                  ),
-                if (unverifiedWebDomain != null && unrecognisedBrowser == null)
-                  UnverifiedOriginWarning(
-                    claimedWebDomain: unverifiedWebDomain,
-                  ),
-                const SizedBox(height: 8),
-                TextField(
-                  onChanged: (value) => setState(() => _query = value),
-                  decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.search),
-                    hintText: 'Rechercher',
-                    isDense: true,
-                  ),
-                ),
-                SwitchListTile.adaptive(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Afficher tous les comptes'),
-                  value: _showAllEntries,
-                  onChanged: (value) => _setShowAllEntries(
-                    value,
-                    needsWarning: needsWarningToShowAll,
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
-          Expanded(
-            child: shownEntries.isEmpty
-                ? EmptyState(
-                    icon: Icons.search_off,
-                    title: _showAllEntries
-                        ? 'Aucun compte trouvé'
-                        : 'Aucun compte enregistré pour ${useCase.originLabel(request)}',
-                  )
-                : ListView.separated(
-                    padding: const EdgeInsets.all(12),
-                    itemCount: shownEntries.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 8),
-                    itemBuilder: (context, index) {
-                      final entry = shownEntries[index];
-                      return EntryCard(
-                        entry: entry,
-                        onTap: () => _fill(request, entry),
-                        onCopyPassword: () => _fill(request, entry),
-                      );
-                    },
-                  ),
-          ),
+          if (shownEntries.isEmpty)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: EmptyState(
+                icon: Icons.search_off,
+                title: _showAllEntries
+                    ? 'Aucun compte trouvé'
+                    : 'Aucun compte enregistré pour ${useCase.originLabel(request)}',
+              ),
+            )
+          else
+            _buildEntries(context, request, shownEntries),
         ],
+      ),
+    );
+  }
+
+  /// What the account is for, with the warnings to read before choosing one.
+  Widget _buildOrigin(BuildContext context, AutofillRequest request) {
+    final useCase = ref.read(autofillUseCaseProvider);
+    final unverifiedWebDomain = useCase.unverifiedWebDomain(request);
+    final unrecognisedBrowser = useCase.unrecognisedBrowser(request);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Pour : ${useCase.originLabel(request)}',
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
+        if (unrecognisedBrowser != null)
+          UnrecognisedBrowserWarning(
+            browserPackage: unrecognisedBrowser,
+            onTrust: () =>
+                trustBrowserOf(context, ref, request, unrecognisedBrowser),
+          ),
+        if (unverifiedWebDomain != null && unrecognisedBrowser == null)
+          UnverifiedOriginWarning(claimedWebDomain: unverifiedWebDomain),
+      ],
+    );
+  }
+
+  /// Stays at the top of the accounts, which scroll under its opaque background.
+  Widget _buildSearchField(BuildContext context) {
+    return ColoredBox(
+      color: Theme.of(context).colorScheme.surface,
+      child: Padding(
+        padding: readablePadding(
+          context,
+          const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        ),
+        child: TextField(
+          onChanged: (value) => setState(() => _query = value),
+          decoration: const InputDecoration(
+            prefixIcon: Icon(Icons.search),
+            hintText: 'Rechercher',
+            isDense: true,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEntries(
+    BuildContext context,
+    AutofillRequest request,
+    List<EntrySummary> entries,
+  ) {
+    return SliverPadding(
+      padding: readablePadding(
+        context,
+        const EdgeInsets.fromLTRB(16, 4, 16, 16),
+      ),
+      sliver: SliverList.separated(
+        itemCount: entries.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 8),
+        itemBuilder: (context, index) => EntryCard(
+          entry: entries[index],
+          onTap: () => _fill(request, entries[index]),
+          onCopyPassword: () => _fill(request, entries[index]),
+        ),
       ),
     );
   }

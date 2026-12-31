@@ -3,7 +3,10 @@
   "name": "SubRosa sombre",
   "brightness": "dark",
   "colors": {
-    "seed": "#D9607F"
+    "seed": "#C82846",
+    "primary": "#C82846",
+    "secondary": "#8CB8FF",
+    "tertiary": "#F2B84B"
   },
   "shape": {
     "borderRadius": 12

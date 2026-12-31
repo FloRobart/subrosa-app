@@ -47,6 +47,7 @@ Android est la cible principale, Linux et Windows sont également supportés.
 - [x] Création d'un coffre protégé par un mot de passe principal (un estimateur du type zxcvbn refuse les mots de passe trop faciles à deviner)
 - [x] Ouverture d'un fichier KeePass existant (copie dans le stockage privé sur téléphone, utilisation en place sur ordinateur)
 - [x] Comptes : ajout, modification, suppression (corbeille KeePass), champs supplémentaires, notes
+- [x] Historique d'un compte : anciennes valeurs à consulter ou à copier, restauration d'une version précédente
 - [x] Dossiers : création, renommage, suppression, fil d'Ariane
 - [x] Recherche par nom, identifiant ou site
 - [x] Générateur de mots de passe (longueur, majuscules, chiffres, symboles)
@@ -356,13 +357,23 @@ Les thèmes sont des fichiers JSON (`assets/themes/`). L'utilisateur peut import
   "id": "mon_theme_sombre",
   "name": "Mon thème sombre",
   "brightness": "dark",
-  "colors": { "seed": "#7C4DFF", "primary": "#B39DFF", "secondary": "#64DDBB", "surface": "#15131F", "error": "#FF6B6B" },
+  "colors": { "seed": "#7C4DFF", "primary": "#B39DFF", "secondary": "#64DDBB", "tertiary": "#F2B84B", "surface": "#15131F", "error": "#FF6B6B" },
   "shape": { "borderRadius": 16 },
   "typography": { "fontFamily": "Roboto" }
 }
 ```
 
-Seule la couleur `seed` est obligatoire : les autres couleurs sont dérivées de la graine (Material 3) sauf si elles sont données. `brightness` vaut `light` ou `dark`.
+`brightness` vaut `light` ou `dark`. Seule la couleur `seed` est obligatoire ; chacune des autres a un seul rôle :
+
+| Couleur | Rôle | Si elle n'est pas donnée |
+| --- | --- | --- |
+| `primary` | Action principale d'un écran (« Déverrouiller », « Enregistrer », le bouton +) | Dérivée de `seed` (Material 3) |
+| `secondary` | Tout le reste de ce qui s'actionne (liens, interrupteurs, champ actif, boutons des dialogues) et icônes des sections | Dérivée de `seed` (Material 3) |
+| `tertiary` | Dossiers | Dérivée de `seed` (Material 3) |
+| `error` | Erreurs et suppressions | Rouge |
+| `surface` | Fond des écrans | Noir (`#0B0B0D`) ou gris clair (`#F3F3F5`) |
+
+Les cartes, les bordures et les textes sont des gris déduits du fond, jamais des couleurs d'accent : l'interface ne prend pas une teinte unique et les textes restent lisibles dans tous les thèmes. Le texte posé sur une couleur (un bouton, par exemple) est noir ou blanc, selon ce qui se lit le mieux. Les tests vérifient les contrastes des thèmes fournis d'après les seuils des [WCAG](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) (4,5:1 pour un texte, 3:1 pour une icône ou la bordure d'un champ).
 
 # Synchronisation
 
@@ -373,14 +384,14 @@ Chaque coffre de l'appareil garde son propre lien avec le serveur. Quand l'utili
 1. **Avant le déverrouillage** (au démarrage, après chaque verrouillage et à chaque retour dans l'application), l'application demande au serveur la version du coffre (`GET /vaults/:id`, quelques centaines d'octets). Si elle est plus récente que la dernière version synchronisée par l'appareil, l'enveloppe est téléchargée tout de suite, toujours scellée : seul le mot de passe principal l'ouvre. L'écran de déverrouillage indique « À jour avec vos autres appareils » ou « Modifications de vos autres appareils récupérées ». Ce sont les numéros de version qui sont comparés, pas des dates : le résultat ne dépend pas de l'horloge des appareils.
 2. **Juste après le déverrouillage**, la synchronisation s'exécute : l'enveloppe téléchargée avant le déverrouillage est ouverte et fusionnée sans nouveau téléchargement. Une fenêtre d'ordinateur qui reprend simplement le focus ne déclenche rien.
 3. **Après chaque modification**, le fichier chiffré est enfermé dans une enveloppe chiffrée sur l'appareil (voir [Sécurité](#sécurité)) et envoyé au serveur avec la version qu'il connaissait (`If-Match`).
-4. Si un autre appareil a envoyé une version entre-temps, le serveur refuse (`409`) : l'application télécharge l'enveloppe du serveur, l'ouvre avec le mot de passe principal, ouvre le fichier qu'elle contient et le **fusionne compte par compte** (règles de synchronisation de KeePass) : pour chaque compte, la version la plus récente gagne et l'autre est conservée dans son historique. Les comptes créés d'un côté ou de l'autre sont tous gardés. Aucun mot de passe récent n'est écrasé par un fichier plus ancien.
+4. Si un autre appareil a envoyé une version entre-temps, le serveur refuse (`409`) : l'application télécharge l'enveloppe du serveur, l'ouvre avec le mot de passe principal, ouvre le fichier qu'elle contient et le **fusionne compte par compte, valeur par valeur** : ce qui n'a changé que d'un côté (un champ, le mot de passe, le dossier…) est gardé. Si la même valeur a changé des deux côtés, la dernière saisie l'emporte, d'après l'horloge des appareils, et l'autre reste dans l'historique du compte ; une valeur supprimée d'un côté mais modifiée de l'autre est gardée. Les comptes créés d'un côté ou de l'autre sont tous gardés. Aucun mot de passe récent n'est écrasé par un fichier plus ancien. Un dossier n'a pas d'historique dans le format KeePass : son dernier nom et son dernier emplacement l'emportent, chacun de son côté, et ce qu'il contient ne compte pas comme un changement du dossier. Un dossier supprimé sur un appareil va donc dans la corbeille de tous, avec les comptes qui y ont été ajoutés entre-temps. Si deux appareils ont créé chacun leur corbeille, les deux sont réunies en une seule. Les réglages que SubRosa n'affiche pas, comme l'Auto-Type de KeePassXC, sont fusionnés aussi. C'est l'historique des comptes qui dit ce que chaque appareil a changé : dans un coffre réglé pour en garder très peu, un champ supprimé peut revenir, mais aucune valeur n'est perdue.
 5. Le résultat fusionné est enregistré localement. Il n'est renvoyé au serveur que s'il contient quelque chose que le serveur n'a pas : une modification locale pas encore envoyée, ou le mot de passe principal local que l'utilisateur a choisi de garder. Un appareil qui n'a fait que recevoir des modifications ne crée pas de nouvelle version : sinon chaque appareil en créerait une à chaque ouverture, et aucun ne trouverait jamais le serveur à jour.
 
 Quand la synchronisation s'arrête sur quelque chose que seul l'utilisateur peut régler, un bandeau l'indique en haut de la liste des comptes, et « Résoudre » ouvre l'écran du compte. C'est le cas quand le fichier du serveur a un autre mot de passe principal, souvent changé sur un autre appareil, ou après une erreur, comme un serveur revenu à une version plus ancienne. Le bandeau reste affiché pendant les nouvelles tentatives, pour ne pas disparaître et revenir à chaque déverrouillage. Il s'en va dès qu'une synchronisation aboutit, ou quand la synchronisation est désactivée, le coffre dissocié ou un autre fichier ouvert. Un serveur injoignable ou occupé n'affiche pas de bandeau : la synchronisation réessaie seule, à la prochaine modification, au retour dans l'application ou après le délai demandé par le serveur.
 
 Si la session du compte prend fin sans que l'utilisateur l'ait demandé (jeton expiré, ou refusé par le serveur, par exemple après une déconnexion depuis un autre appareil), le bandeau propose « Se connecter » ou « Rester déconnecté ». Une déconnexion demandée depuis l'écran du compte, comme « Rester déconnecté », met la synchronisation en pause sans rien demander : l'appareil retient que la déconnexion vient de l'utilisateur. La connexion suivante reprend la synchronisation aussitôt et envoie les modifications faites entre-temps.
 
-Sur un nouvel appareil, « Compte et synchronisation > Coffres sur le serveur > Utiliser sur cet appareil » télécharge le coffre et active la synchronisation ; le mot de passe principal ouvre l'enveloppe, puis le fichier. Si le fichier du serveur a un autre mot de passe principal, l'application le demande. Quand le coffre ouvert sur l'appareil est déjà ce coffre (une copie du même fichier), rien n'est remplacé : il est relié au coffre du serveur et fusionné avec lui, pour ne laisser aucune modification de côté. Si le coffre verrouillé de l'appareil a des modifications jamais envoyées vers ce coffre, l'application prévient avant de télécharger.
+Sur un nouvel appareil, « Récupérer mon coffre depuis mon compte » mène à « Compte et synchronisation » : toucher la carte d'un coffre, sous « Coffres sur le serveur », le récupère sur l'appareil et active la synchronisation. Une seule fenêtre demande son mot de passe principal, qui ouvre l'enveloppe, puis le fichier, et montre l'étape en cours (téléchargement, déchiffrement, enregistrement) jusqu'à l'ouverture du coffre. Si la récupération échoue, elle explique pourquoi et permet de réessayer sans ressaisir le mot de passe. Si le fichier du serveur a un autre mot de passe principal, l'application le demande. Quand le coffre ouvert sur l'appareil est déjà ce coffre (une copie du même fichier), rien n'est remplacé : il est relié au coffre du serveur et fusionné avec lui, pour ne laisser aucune modification de côté. Si le coffre verrouillé de l'appareil a des modifications jamais envoyées vers ce coffre, l'application prévient avant de télécharger.
 
 # Remplissage automatique (Android)
 

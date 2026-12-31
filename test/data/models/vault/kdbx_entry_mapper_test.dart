@@ -100,6 +100,51 @@ void main() {
       expect(fields.single.value, '5678');
     });
 
+    test('tells apart the custom fields that only differ by their case', () {
+      const customFields = [
+        EntryField(name: 'Code (Carte)', value: '1234', isProtected: true),
+        EntryField(name: 'Code (carte)', value: '5678', isProtected: false),
+      ];
+
+      entry.applyDraft(draft(customFields: customFields));
+
+      expect(entry.toDetails().customFields, customFields);
+    });
+
+    test('keeps a custom field named like a standard one in another case', () {
+      const customFields = [
+        EntryField(name: 'title', value: 'other title', isProtected: false),
+        EntryField(name: 'username', value: 'other user', isProtected: false),
+        EntryField(name: 'password', value: 'other p@ss', isProtected: true),
+        EntryField(name: 'url', value: 'other url', isProtected: false),
+        EntryField(name: 'notes', value: 'other notes', isProtected: false),
+      ];
+
+      entry.applyDraft(draft(customFields: customFields));
+
+      final details = entry.toDetails();
+      expect(details.customFields, customFields);
+      expect(details.title, 'Bank');
+      expect(details.username, 'john');
+      expect(details.password, 'p@ss');
+      expect(details.url, 'https://bank.example.com');
+      expect(details.notes, 'notes');
+    });
+
+    test('renames a custom field when only its case changes', () {
+      const originalField = EntryField(
+        name: 'pin',
+        value: '1234',
+        isProtected: true,
+      );
+      final renamedField = originalField.copyWith(name: 'PIN');
+
+      entry.applyDraft(draft(customFields: const [originalField]));
+      entry.applyDraft(draft(customFields: [renamedField]));
+
+      expect(entry.toDetails().customFields, [renamedField]);
+    });
+
     test('reads the Android package from the URL or the AndroidApp field', () {
       entry.applyDraft(draft());
       expect(entry.toSummary().androidPackage, isNull);

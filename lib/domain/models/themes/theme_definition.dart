@@ -31,8 +31,9 @@ abstract class ThemeDefinition with _$ThemeDefinition {
       _$ThemeDefinitionFromJson(json);
 }
 
-/// Colors of a theme, as `#RRGGBB` strings. Only the seed is required: the other
-/// colors are derived from it unless they are given.
+/// Colors of a theme, as `#RRGGBB` strings. Only the seed is required: the accents are
+/// derived from it unless they are given, and the surface, the background of the screens,
+/// is black or light grey by default.
 @freezed
 abstract class ThemeColors with _$ThemeColors {
   const factory ThemeColors({

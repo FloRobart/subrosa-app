@@ -132,6 +132,20 @@ class KdbxCustomData extends KdbxNode implements KdbxNodeContext {
     }
   }
 
+  /// Replaces the items with [mergedItems], where a value which is not the one of
+  /// this custom data comes from [other], along with its date.
+  ///
+  /// SubRosa patch, see `KdbxEntry.merge`.
+  void applyMergedItems(Map<String, String> mergedItems, KdbxCustomData other) {
+    for (final MapEntry(:key, :value) in mergedItems.entries) {
+      if (_data[key] != value) {
+        _set(key, value, other._lastModificationTimes[key]);
+      }
+    }
+    _data.removeWhere((key, _) => !mergedItems.containsKey(key));
+    _lastModificationTimes.removeWhere((key, _) => !_data.containsKey(key));
+  }
+
   void overwriteFrom(KdbxCustomData other) {
     _data.clear();
     _data.addAll(other._data);

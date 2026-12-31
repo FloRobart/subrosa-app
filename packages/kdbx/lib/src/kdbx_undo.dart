@@ -212,6 +212,6 @@ class _CapturedObject {
 
     object.parent?.internalDetachChild(object);
     parent.internalAttachChild(object, _indexInParent);
-    object.restoreParent(parent);
+    object.replaceParent(parent);
   }
 }

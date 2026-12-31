@@ -50,7 +50,13 @@ class _EntryFormScreenState extends ConsumerState<EntryFormScreen> {
       if (entryUuid == null) {
         await ref.read(entryUseCaseProvider).createEntry(draft);
       } else {
-        await ref.read(entryUseCaseProvider).updateEntry(entryUuid, draft);
+        await ref
+            .read(entryUseCaseProvider)
+            .updateEntry(
+              entryUuid,
+              draft,
+              initialEntry: _viewModel.initialEntry,
+            );
       }
 
       if (mounted) {

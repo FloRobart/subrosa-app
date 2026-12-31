@@ -150,8 +150,9 @@ extension KdbxObjectInternal on KdbxObject {
   /// Puts back a value of [dirtySince]. SubRosa patch, for `KdbxUndo`.
   void restoreDirtySince(TimeSequence? dirtySince) => _isDirty = dirtySince;
 
-  /// Puts back the parent without dating a move. SubRosa patch, for `KdbxUndo`.
-  void restoreParent(KdbxGroup parent) => _parent = parent;
+  /// Changes the parent and nothing else: neither the dates nor the history. SubRosa
+  /// patch, for `KdbxUndo` and `KdbxRecycleBinMerge`.
+  void replaceParent(KdbxGroup parent) => _parent = parent;
 
   void assertSameUuid(KdbxObject other, String debugAction) {
     if (uuid != other.uuid) {

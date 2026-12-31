@@ -14,6 +14,7 @@ import 'package:subrosa_app/ui/account/view_models/account_viewmodel.dart';
 import 'package:subrosa_app/ui/account/widgets/account_deletion_dialog.dart';
 import 'package:subrosa_app/ui/account/widgets/remote_vaults_card.dart';
 import 'package:subrosa_app/ui/account/widgets/sync_status_card.dart';
+import 'package:subrosa_app/ui/core/ui/utils/readable_padding.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/app_dialogs.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/base_app.dart';
 import 'package:subrosa_app/ui/core/ui/widgets/card_container.dart';
@@ -171,15 +172,19 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     final isUnlocked =
         ref.watch(vaultSessionProvider).status == VaultStatus.unlocked;
 
+    /* Not context.canPop(), which is also true while a dialog is open: a screen built
+       again behind a dialog would lose its way back */
+    final hasNoPreviousScreen = ModalRoute.of(context)?.isFirst ?? false;
+
     return BaseApp(
       title: 'Compte et synchronisation',
       /* Reached after the login, the screen has no previous one: the way back leads to
          the vault, or to the screen the state of the vault calls for */
-      leading: context.canPop()
-          ? null
-          : BackButton(onPressed: () => context.go(AppRoutes.home)),
+      leading: hasNoPreviousScreen
+          ? BackButton(onPressed: () => context.go(AppRoutes.home))
+          : null,
       body: ListView(
-        padding: const EdgeInsets.all(12),
+        padding: readablePadding(context, const EdgeInsets.all(12)),
         children: [
           CardContainer(
             child: Column(

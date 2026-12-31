@@ -92,9 +92,9 @@ cannot open the databases created by recent versions of KeePassXC and KeePassDX.
      not applied. The size of a history entry is estimated as the UTF-8 length of the keys and
      values of its strings plus the length of its binaries.
    - Not fixed, by design of the format: KDBX dates have a 1-second precision. Two
-     modifications of the same object in the same second compare as equal in a merge, so
-     neither "wins": the local version is kept, and the imported one is not added to the
-     history either.
+     modifications of the same group in the same second compare as equal in a merge, so
+     neither "wins": the local version is kept. Entries are compared by their content too
+     since patch 18.
    - Tests: `test/kdbx41_roundtrip_test.dart`, `test/kdbx_history_limits_test.dart`.
 7. Memory wiping (audit finding M7): the application erases the secrets of a vault when it is
    locked, instead of leaving them to the garbage collector.
@@ -191,6 +191,120 @@ cannot open the databases created by recent versions of KeePassXC and KeePassDX.
     - `lib/src/kdbx_object.dart`, `lib/src/kdbx_entry.dart`, `lib/src/kdbx_group.dart`,
       `lib/src/kdbx_format.dart`: the internal accessors it needs.
     - Tests: `test/kdbx_undo_test.dart`.
+
+16. Case sensitive names. Upstream compared the names of the strings and of the attachments
+    of an entry without their case, while KeePass, KeePassXC and KeePassDX tell them apart.
+    Of two names that only differ by their case (`Email` and `email`), only one was kept when
+    the file was read, with the value of the other: a custom `password` replaced the standard
+    `Password`. The next save, whatever it changed, then lost the other one for good.
+    - `lib/src/kdbx_entry.dart` (`KdbxKey`): the names are compared as they are written.
+    - `lib/src/kdbx_format.dart` (`KdbxFormat`): the check of the lowercase names of
+      `KdbxKeyCommon` is gone with them.
+    - Tests: `test/case_sensitive_names_test.dart`.
+
+17. Empty protected values. Upstream skipped the protected values which are empty when it read
+    a file: the string had no value at all, and the next save wrote it without its protection.
+    What the user typed later in this field (a PIN, for example) was then shown in clear.
+    - `lib/src/kdbx_format.dart` (`_loadXml`): an empty value is read as an empty
+      `ProtectedValue`.
+    - Tests: `test/empty_protected_value_test.dart`.
+
+18. Merge of an entry changed in both files. Upstream kept the version with the latest date as a
+    whole: a string added on one device disappeared as soon as another device had moved the entry
+    or changed anything else in it later, and only the history still held it. A version received
+    was dated from the merge on top of that, and so was an entry moved like in the other file. The
+    old content of the entry could then look like the most recent one, and replace the new content
+    on every device: a string and a new password were lost by moving the entry to a group.
+    - `lib/src/kdbx_entry.dart` (`merge`): a version that this file already knows brings nothing;
+      a version made from the current one replaces it, with its own dates; two versions changed
+      apart are merged value by value (strings, attachments, icon, colors, tags, expiry, custom
+      data). The merged version is dated one second after both. The history receives every version
+      of the two files once, the oldest first, within its limits.
+    - `lib/src/kdbx_entry_timeline.dart` (`KdbxEntryTimeline`), `lib/src/kdbx_entry_content.dart`
+      (`KdbxEntryContent`), `lib/src/utils/three_way_merge.dart` (`mergeThreeWays`): the histories
+      tell what each file changed. A value that both files had is the old one. When both files have
+      a new one, the last one typed wins, and a removal never wins over a value it did not know.
+    - `lib/src/kdbx_file.dart`, `lib/src/kdbx_format.dart`: `KdbxFile.merge` takes `hasOwnChanges`.
+      Without any common version in the histories (`HistoryMaxItems` at 0, for example), it tells
+      a string removed in the other file from a string added in this one.
+    - `lib/src/kdbx_group.dart` (`_followMove`), `lib/src/kdbx_times.dart` (`lastMoveWith`): a move
+      made in the other file keeps its date, and does not count as a change of the content.
+    - `lib/src/kdbx_format.dart` (`MergeContext.deletionWinsOver`): two files may hold the same
+      content under two dates, when both devices moved the entry for example. It then takes the date
+      of the other file, even an older one, so that the next merges find their common version. The
+      last move is therefore read apart from this date: an entry moved after its permanent deletion
+      is kept.
+    - `lib/src/kdbx_xml.dart` (`isUnset`, equality of `KdbxColor`),
+      `lib/src/kdbx_custom_data.dart` (`applyMergedItems`): what the comparison needs.
+    - Limits: when the history is too short to tell what changed (five versions or less), or when
+      the clock of a device is wrong by many minutes, a removed string may come back. No value is
+      lost.
+    - Tests: `test/merge/kdbx_merge_entry_test.dart`,
+      `test/merge/kdbx_merge_deleted_objects_test.dart`, `test/three_way_merge_test.dart`.
+
+19. Dates of the groups. A group has no history: the most recent of two versions wins as a
+    whole. Upstream dated a group from any change of what it held, and from its moves: a device
+    which added an entry to it, or only received one, brought back its old name after another
+    device had renamed it. The other version also came with its older place: a group moved to
+    the recycle bin on one device stayed where it was on the others when one of them had renamed
+    it or added an entry to it. Emptying the recycle bin then deleted this entry everywhere.
+    - `lib/src/kdbx_group.dart` (`_modifyKeepingDate`): `LastModificationTime` only tells when the
+      name, the notes, the icon or the settings of the group last changed. An entry or a group
+      added to it, moved or removed does not change it, and neither does a move of the group,
+      which has its own date (`LocationChanged`).
+    - `lib/src/kdbx_group.dart` (`merge`): the last change of the content and the last move are
+      merged apart, whichever file each one comes from.
+    - `lib/src/kdbx_group.dart` (`_mergeMovedObject`): a move which is not followed (patch 13) does
+      not give its date to the place kept by this file. Both files had the same date for two
+      places, and stayed different even once the user had moved one of the groups again.
+    - `lib/src/kdbx_group.dart` (`_isPlaceToFollow`): an object already in two places with the same
+      date, in the recycle bin of one file only, leaves it. This repairs the vaults merged before
+      this patch: emptying that recycle bin deleted the object from every file.
+    - Moving a group is no longer a change made after its permanent deletion
+      (`MergeContext.deletionWinsOver`): only the entries and the groups created or modified later
+      bring it back.
+    - Limits: KeePassXC and the versions of SubRosa before this patch still date a group from the
+      entries added to it. An object already in two places with the same date, both out of the
+      recycle bin, stays so until it is moved again.
+    - Tests: `test/merge/kdbx_merge_group_test.dart`, `test/merge/kdbx_merge_entry_test.dart`.
+
+20. Settings of other applications. Upstream only copies the elements it knows: an entry received
+    from another file lost its Auto-Type settings (`AutoType`) and the mark which leaves it out of
+    the reports of KeePassXC (`QualityCheck`), a group lost its `Tags` and its `CustomData`.
+    - `lib/src/kdbx_xml.dart` (`XmlContentNode`, `AutoTypeNode`): an element carried as it is, and
+      compared without its indentation. The default Auto-Type settings, which KeePassXC writes in
+      every entry, count as missing.
+    - `lib/src/kdbx_entry.dart` (`_carriedNodes`, `_mergeCarriedSettingsOf`): the settings of an
+      entry are merged apart from the rest, with the rules of patch 18, and written without making
+      a new version. The most recent version may come from a device which had lost them: they
+      would otherwise be lost on the last device which has them. The ones already lost come back
+      from any file which still has them.
+    - `lib/src/kdbx_group.dart` (`_mergeCarriedSettingsOf`): the settings of the most recent version
+      of a group win, unless it has none.
+    - Limit: without any history, nothing tells whether the tags and the custom data of a group were
+      removed or lost: once removed, they may come back.
+    - Tests: `test/merge/kdbx_merge_carried_settings_test.dart`.
+
+21. Only one recycle bin. A file gets its recycle bin at its first deletion, and a new one after the
+    previous one was deleted for good: two files may each have their own. Upstream kept both groups
+    and named the last one. The other one became an ordinary group, and the entries deleted on that
+    device were back among the others, on every device.
+    - `lib/src/kdbx_recycle_bin_merge.dart` (`KdbxRecycleBinMerge`), called by `KdbxFile.merge`: a
+      recycle bin that only one file holds is emptied into the one that the merged file names, then
+      removed. The objects keep their dates, their history and the group they come from: an object
+      restored meanwhile on another device leaves the recycle bin, and every device finds the same
+      result on its own. The removal is not recorded as a deletion: a device which still uses this
+      recycle bin may have put something else in it.
+    - When the merged file names none, because a device deleted its own for good, the one which still
+      holds something is named again.
+    - A recycle bin that the other file holds as an ordinary group stays as it is: the user chose
+      another one, as KeePass 2 allows.
+    - `lib/src/kdbx_object.dart`: `restoreParent` is now `replaceParent`, `KdbxUndo` uses it too.
+    - Limits: the ordinary group left by a merge made before this patch looks like any group of the
+      user: it stays until it is deleted by hand. Other applications, and the versions of SubRosa
+      before this patch, may still leave two recycle bins when they merge. Two devices which created
+      theirs within the same second each keep their own, with everything in it.
+    - Tests: `test/merge/kdbx_merge_recycle_bin_test.dart`, `test/kdbx_undo_test.dart`.
 
 ## Prebuilt native library used by the tests
 

@@ -23,10 +23,7 @@ class CreateVaultScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return WelcomeLayout(
       title: 'Créer mon coffre',
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        leading: BackButton(onPressed: () => _goBack(context)),
-      ),
+      appBar: AppBar(leading: BackButton(onPressed: () => _goBack(context))),
       body: const CreateVaultForm(),
     );
   }

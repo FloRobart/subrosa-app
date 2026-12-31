@@ -3,7 +3,10 @@
   "name": "Océan sombre",
   "brightness": "dark",
   "colors": {
-    "seed": "#4FA3E0"
+    "seed": "#2B78B8",
+    "primary": "#2B78B8",
+    "secondary": "#7CCBF2",
+    "tertiary": "#F2B84B"
   },
   "shape": {
     "borderRadius": 12

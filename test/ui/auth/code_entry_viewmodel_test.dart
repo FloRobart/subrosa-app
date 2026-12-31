@@ -10,8 +10,14 @@ class FakeCodeEntryUseCase implements CodeEntryUseCase {
 
   final bool acceptsCode;
 
+  /// The codes which would have been sent to the server.
+  final List<String> sentCodes = [];
+
   @override
-  Future<bool> verifyCode(String code) async => acceptsCode;
+  Future<bool> verifyCode(String code) async {
+    sentCodes.add(code);
+    return acceptsCode;
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -44,4 +50,26 @@ void main() {
 
     expect(activation.calls, isEmpty);
   });
+
+  const typedCodes = {
+    'the pairs of digits of the email': '12 34 56',
+    'spaces around the code': '  123456  ',
+    'tabs and line breaks': '\t123\r\n456\n',
+    'the no-break spaces of an email client': '12\u00A034\u202F56',
+  };
+
+  for (final MapEntry(key: description, value: typedCode)
+      in typedCodes.entries) {
+    test('the code is sent without $description', () async {
+      final codeEntryUseCase = FakeCodeEntryUseCase(acceptsCode: true);
+      final viewModel = CodeEntryViewModel(
+        codeEntryUseCase: codeEntryUseCase,
+        syncActivation: RecordingSyncActivation(),
+      );
+
+      await viewModel.verifyCode(typedCode);
+
+      expect(codeEntryUseCase.sentCodes, ['123456']);
+    });
+  }
 }
